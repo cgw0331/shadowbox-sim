@@ -1,0 +1,19 @@
+.partsHeading,.partsTabs{display:flex;align-items:center;gap:5px}
+.partsHeading{justify-content:space-between;color:#284f41;font-size:15px}
+.partsHeading span{color:#5b756a;font-size:12px}
+.partsTabs{margin-top:10px}
+.partsTabs button{height:32px;flex:1;white-space:nowrap;border-radius:10px;background:#efeedd;color:#456556;font-size:13px;padding-inline:3px}
+.partsTabs button[aria-pressed=true],#properties #partsTake:not(:disabled){background:#2c7160;color:#fffcef}
+.finding #properties p.partsHelp{font-size:13px;line-height:1.5;margin:9px 0;color:#557264}
+.partsGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.partsGrid button{position:relative;border-radius:10px;aspect-ratio:1;padding:6px;min-width:0;border:1px solid #d7dccc;background-color:#ecece1;background-image:conic-gradient(#dde3d7 25%,transparent 25% 50%,#dde3d7 50% 75%,transparent 75%);background-size:16px 16px}
+.partsGrid canvas{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 1px #163f3447)}
+.partsGrid small{position:absolute;bottom:1px;left:1px;z-index:1;min-width:15px;line-height:15px;border-radius:7px;background:#fffdf1e0;color:#39594c;font-size:11px;font-variant-numeric:tabular-nums}
+.partsGrid button.over,.partsGrid button:hover,.partsGrid button:focus-visible{box-shadow:inset 0 0 0 2px #e39239}
+.partsGrid button[aria-pressed=true]{background:#d2edce;box-shadow:inset 0 0 0 2px #27735e}
+.partsGrid button[aria-pressed=true] small{background:#226552;color:white}
+.partsGrid button[aria-pressed=true] small:before{content:"✓ "}
+#properties #partReturn{margin:0 0 10px;color:#2c6657;background:#e1ebd9}
+@media(max-width:980px){#context .choice:has([data-finder=parts]) button[data-finder]{padding-inline:9px}}
+@media(max-width:410px){#context .choice:has([data-finder=parts]) button[data-finder]{padding-inline:5px;min-width:0;font-size:11px}}
+@media(max-width:350px){.finding #context:has([data-finder=parts]){left:50%}}

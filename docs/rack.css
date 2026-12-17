@@ -1,0 +1,175 @@
+/* A recessed beech shelf. Each grid row and its wooden lip scroll together. */
+#rack {
+ --row:82px;
+ --lip:22px;
+ --wood:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='302' height='102' viewBox='0 0 302 102'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.016 .41' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.9 0 0 0 .05 0 .65 0 0 .06 0 0 .4 0 .03 0 0 0 .37 0'/%3E%3C/filter%3E%3Cpath filter='url(%23grain)' d='M0 0h302v102H0z'/%3E%3Cg fill='none' stroke='%23703b1c' stroke-opacity='.15' stroke-width='.9'%3E%3Cpath d='M0 12q40 0 78 2t85-1Q210 7 302 12M0 24c50 0 84 8 121 2s142-2 181-2M0 32c33 0 42 10 100 4S221 31 302 32M0 60C118 58 141 54 202 59S268 60 302 60M0 64c80 0 157-7 208 0s68-1 94 0M0 83c94-6 113 4 181 0s84-1 121 0M0 89c58-6 88 0 168-2s100 2 134 2'/%3E%3Cellipse cx='92' cy='31.5' rx='10' ry='1.9'/%3E%3Cellipse cx='94' cy='31.5' rx='4' ry='.65'/%3E%3C/g%3E%3C/svg%3E");
+ min-width:0;
+}
+#rack .rackhead {gap:5px}
+#rack .rackhead h2 {line-height:1.2}
+#rack #enlargeRack {width:24px;height:24px;color:#285646;background:#ebe9da}
+#rack #enlargeRack:hover {background:#ddddca}
+#rack #enlargeRack[hidden],#rack.folded #enlargeRack,#rack:not(.folded):has(#enlargeRack:not([hidden])) .rackhead>svg {display:none}
+#rack:not(.folded) #enlargeRack:not([hidden])+#foldRack {margin-left:0}
+#rack .rackTip {display:none}
+#rack #pieces {
+ grid-auto-rows:var(--row);gap:0 3px;
+ padding:0 5px;margin-inline:-4px;
+ max-height:var(--row);overflow-x:hidden;
+ background:
+  linear-gradient(to bottom,#45271766,#55301611 16%,transparent 46%,#48231344 calc(100% - var(--lip) - 6px),#4e251a70 calc(100% - var(--lip) - 5px),#ebbc87 calc(100% - var(--lip) - 4px),#f2c88f calc(100% - var(--lip) - 1px),#ffdeb6 calc(100% - var(--lip)),transparent calc(100% - var(--lip) + 1px),#6f412244 calc(100% - 3px),#9b5f33 calc(100% - 2px),#794426),
+  var(--wood),
+  linear-gradient(to bottom,#bd8454,#d6a56c calc(100% - var(--lip)),#dfa876 calc(100% - var(--lip)),#d9a369);
+ background-size:100% var(--row),302px 102px,100% var(--row);
+ background-attachment:local;
+ box-shadow:inset 0 2px 3px #45251157,inset 5px 0 6px -4px #43210f82,inset -4px 0 6px -3px #43210f82,0 1px 0 #fff;
+ border-radius:10px;
+ scrollbar-color:#855633 #c99663;scrollbar-width:thin;
+ scroll-snap-type:y proximity
+}
+#rack .emptyTray {
+ grid-column:1/-1;min-height:0;align-self:center;justify-self:center;
+ padding:0 2px 1px;width:93%;height:calc(100% - var(--lip) - 12px);max-height:54px;
+ position:relative;top:calc(-.5 * var(--lip));gap:2px;
+ border:0;border-radius:2px;
+ background:linear-gradient(128deg,#fff8db,#f6e7c2);
+ color:#5b472c;font-size:12px;line-height:1.25;
+ box-shadow:0 1px #c9a572,1px 3px 3px #54301963;
+ transform:rotate(-2deg)
+}
+#rack .emptyTray:before {
+ content:'';position:absolute;left:calc(50% - 16px);top:-3px;
+ width:32px;height:8px;background:#f8ebc3b3;
+ transform:rotate(5deg);box-shadow:0 1px 1px #65321825
+}
+#rack .emptyTray svg {width:19px;height:19px;color:#795638}
+#rack .addCell {scroll-snap-align:start;isolation:isolate}
+#rack .piece {
+ position:relative;display:flex;justify-content:flex-end;align-items:center;
+ border-radius:7px;gap:0;padding:0;background:none;box-shadow:none;
+ outline-offset:-3px
+}
+#rack .piece:before {
+ content:'';position:absolute;left:10%;bottom:calc(var(--lip) + 1px);
+ width:80%;height:5px;
+ background:radial-gradient(ellipse,#48271b8f,transparent 69%)
+}
+#rack .piece canvas {
+ width:min(95%,calc(var(--row) - var(--lip) - 6px));height:auto;
+ max-height:none;aspect-ratio:1;
+ transform-origin:50% 99%;transform:translateY(var(--seat)) rotate(var(--lean));
+ filter:drop-shadow(0 1px 0 #ffedcdbf) drop-shadow(1px 2px 1.6px #45241480);
+ transition:transform .17s ease-out,filter .14s
+}
+#rack .piece span {
+ display:block;position:relative;width:100%;flex:none;
+ padding:0 2px;line-height:calc(var(--lip) - 6px);margin:5px 0;
+ border-radius:3px;font-size:11px;font-weight:650;color:#573c26;
+ background:linear-gradient(114deg,#fff5d9,#f8e8c9);
+ box-shadow:0 1px 0 #9b653e,0 2px 2px #62391848
+}
+#rack .piece.chosen span {
+ color:#fffcef;background:linear-gradient(116deg,#2d8066,#1d6153);
+ box-shadow:0 0 0 1px #f2d8a0,0 2px 2px #40200b66
+}
+#rack .piece.target {outline:2px dashed #fff4c3;background:#ffefb044}
+#rack .piece:focus-visible {outline:2px solid #fff4c3}
+#rack .piece:hover canvas,#rack .piece:focus-visible canvas,#rack .piece.target canvas {
+ transform:translateY(calc(var(--seat) - 3px)) rotate(0deg) scale(1.04);
+ filter:drop-shadow(0 1px 0 #fff9de) drop-shadow(1px 4px 2.3px #43251280)
+}
+#rack .piece:active {cursor:grabbing}
+#rack .quickJoin,#rack .quickCopy {top:3px}
+#rack .quickCopy {background:#fff6e0;color:#425446;border:1px solid #fffdf4}
+#rack .quickCopy:is(:hover,:focus-visible) {background:#226758;color:#fff}
+#rack .stackTag {bottom:calc(var(--lip) + 2px);right:0;pointer-events:none}
+@media(hover:hover) and (pointer:fine) {
+ #desk:not(.largeRack) #rack .quickCopy {opacity:0;pointer-events:none}
+ #desk:not(.largeRack) #rack .addCell:is(:hover,:focus-within) .quickCopy {opacity:1;pointer-events:auto}
+}
+@media(prefers-reduced-motion:no-preference) {
+ #rack .arrived .piece canvas {animation:shelfSettle .28s ease-out}
+ @keyframes shelfSettle {
+  0% {opacity:0;transform:translateY(calc(var(--seat) - 8px)) rotate(-8deg)}
+  65% {opacity:1;transform:translateY(calc(var(--seat) + 1px)) rotate(var(--lean))}
+ }
+}
+@media(max-height:800px) {#rack {--row:68px;--lip:20px}#rack .emptyTray {font-size:11px}}
+@media(max-height:650px) and (min-width:651px) {
+ #rack {--row:58px;--lip:19px}
+ #rack .emptyTray {flex-direction:row;gap:4px}
+ #rack .emptyTray svg {width:14px}
+}
+@media(min-height:935px) and (min-width:651px) {
+ #rack #pieces {max-height:calc(var(--row) * 2)}
+}
+@media(min-width:651px) {
+ #desk.largeRack:not(.reverse) #leftSide {
+  --wide:clamp(188px,23vw,300px);
+  left:max(9px,calc(var(--leftX) + var(--leftW) - var(--wide)));
+  width:var(--wide)
+ }
+ #desk.largeRack:not(.reverse) #leftSide #tools {display:none}
+ #desk.largeRack #rack {--row:clamp(104px,10vw,146px);--lip:25px}
+ #desk.largeRack #rack #pieces {
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:0 7px;padding:0 8px;
+  max-height:max(var(--row),calc(100dvh - var(--head) - 246px))
+ }
+ #desk.largeRack #rack .piece span {font-size:13px}
+ #desk.largeRack #rack #enlargeRack {width:auto;border-radius:9px;padding:0 7px;gap:3px;font-size:12px}
+ #desk.largeRack #rack .rackTip {
+  display:block;padding:8px 2px 0;font-size:12px;text-align:center;word-break:keep-all;color:#506759
+ }
+ #desk.largeRack #rack .quickCopy,#desk.largeRack #rack .quickJoin {top:5px;width:24px;height:24px}
+ #desk.largeRack #foldRack {display:none}
+}
+@media(max-width:650px) {
+ #rack {--row:90px;--lip:23px}
+ #rack #pieces {max-height:clamp(var(--row),30dvh,calc(100dvh - var(--head) - 352px))}
+ #rack #enlargeRack:not([hidden]) {display:none}
+ #rack:not(.folded) #enlargeRack:not([hidden])+#foldRack {margin-left:auto;width:28px}
+ #rack:not(.folded):has(#enlargeRack:not([hidden])) .rackhead>svg {display:block}
+ #rack .piece span {font-size:12px}
+ #rack .quickJoin,#rack .quickCopy {width:23px;height:23px}
+}
+
+/* Temporary dry fit. No extra controls on the compact shelf. */
+#mockTray {display:none}
+@media(min-width:651px) {
+ #desk.largeRack #mockTray {
+  display:flex;width:100%;height:30px;margin-top:8px;
+  border-radius:10px;background:#e2ede1;color:#215947;font-size:14px;gap:6px
+ }
+ #desk.largeRack #mockTray:hover {background:#cfdfcd}
+ #desk.largeRack #mockTray svg {width:17px}
+}
+#modal:has(.mockShelf) {width:min(816px,calc(100vw - 32px))}
+.mockShelf {display:grid;grid-template-columns:minmax(0,1fr) minmax(188px,30%);height:clamp(238px,55dvh,520px);gap:17px}
+.mockMat {
+ min-height:0;min-width:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;border-radius:15px;padding:14px;
+ background:radial-gradient(#9d816335 .75px,transparent 1px) 50% 50% / 16px 16px,#eee6d4;
+ box-shadow:inset 0 1px 5px #5e4c3530
+}
+#mockCanvas {width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
+.mockChecklist {display:flex;flex-direction:column;min-height:0;gap:7px}
+.mockChecklist>div:first-child,.mockFooter {display:flex;align-items:center;justify-content:space-between}
+#mockCount {font-size:14px}
+#mockAll {font-size:13px;color:#215f53;background:#e0ecdf;padding:5px 10px;border-radius:9px}
+#mockList {display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;gap:4px}
+#mockList label,.mockFooter label {display:flex;align-items:center;gap:7px;font-size:14px;cursor:pointer}
+#mockList label {padding:5px;border-radius:9px}
+#mockList label:has(:checked) {background:#ede9da}
+#mockList label:hover {background:#deeedf}
+#mockList label:not(:has(:checked)) canvas {opacity:.43}
+#mockList canvas {width:40px;height:40px;filter:drop-shadow(1px 1px 1px #4b33293b)}
+#mockList span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mockList input,.mockFooter input {accent-color:var(--teal);width:17px;height:17px;cursor:pointer;flex:none}
+.mockFooter {margin-top:16px;flex-wrap:wrap;gap:10px}
+.mockFooter .dialogActions {margin:0}
+.mockNote {margin-top:7px;font-size:13px}
+@media(max-width:580px) {
+ .mockShelf {grid-template-columns:1fr;height:auto}
+ .mockMat {height:32dvh}
+ .mockChecklist {max-height:23dvh}
+ .mockFooter .dialogActions {margin-left:auto}
+}

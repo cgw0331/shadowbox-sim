@@ -1,0 +1,196 @@
+'use strict';
+// A fragment stores its own immutable outline in design coordinates. The mask
+// is run-length encoded so that repeated cuts do not duplicate full images.
+const Recut=(()=>{
+ function alphaOf(c){return c.getContext('2d').getImageData(0,0,c.width,c.height).data}
+ function splitMask(tex,mask,invert=false,threshold=invert?1:128){
+  const pix=alphaOf(tex),sel=alphaOf(mask),w=tex.width,n=w*tex.height;
+  const pieces=[{runs:[],area:0},{runs:[],area:0}];
+  for(let i=0;i<n;){
+   if(!pix[i*4+3]){i++;continue}
+   let start=i,end=i-i%w+w,k=sel[i*4+3]>=threshold;
+   while(++i<end&&pix[i*4+3]&&(sel[i*4+3]>=threshold)===k){}
+   let piece=pieces[k!==invert?0:1];
+   piece.runs.push(start,i-start);piece.area+=i-start
+  }
+  return pieces
+ }
+ function byPath(m,path,outline=false){
+  let c=surface(m.w,m.h),g=c.getContext('2d');g.translate(-m.x,-m.y);g.fill(path,outline?'nonzero':'evenodd');
+  return splitMask(m.tex,c,false,outline?1:128)
+ }
+ function byOutline(m,path,x,y){
+  const [u,v]=[x-m.x,y-m.y];
+  if(!Pieces.pick(m.tex,u,v))return null;
+  if(path&&path!==m.path){
+   const out=byPath(m,path,true);
+   // An antialiased outline alone must never become a second piece.
+   const data=alphaOf(m.tex);
+   if(out.every(({runs})=>{
+    let solid=0;
+    for(let k=0;k<runs.length;k+=2)for(let i=runs[k];i<runs[k]+runs[k+1];i++){
+     if(data[i*4+3]>=128&&++solid>=8)return true
+    }
+    return false
+   }))return out
+  }
+  if(!Pieces.disconnect(m.tex,u,v))return null;
+  const rest=Pieces.raster(m.tex,[{mode:'erasePart',points:[[u,v]]}]);
+  return splitMask(m.tex,rest,true)
+ }
+ function byStroke(m,pts,closed){
+  const local=pts.map(([x,y])=>[x-m.x,y-m.y]);
+  if(!closed)return SplitLine.partition(m.tex,local);
+  const path=new Path2D();
+  pts.forEach(([x,y],i)=>i?path.lineTo(x,y):path.moveTo(x,y));path.closePath();
+  return SplitLine.regions(m.tex,byPath(m,path))
+ }
+ function encode(alpha){
+  let chars='';
+  for(let i=0;i<alpha.length;){
+   const value=alpha[i],start=i;
+   while(++i<alpha.length&&alpha[i]===value){}
+   chars+=String.fromCharCode(value);
+   let n=i-start;while(n>=128){chars+=String.fromCharCode((n&127)|128);n>>>=7}
+   chars+=String.fromCharCode(n)
+  }
+  return btoa(chars)
+ }
+ function decode(data,rgba,index=3,stride=4){
+  const raw=atob(data);
+  for(let i=0;i<raw.length;){
+   const value=raw.charCodeAt(i++);let n=0,shift=0,chunk;
+   do{chunk=raw.charCodeAt(i++);n|=(chunk&127)<<shift;shift+=7}while(chunk&128);
+   for(let j=0;j<n;j++,index+=stride)rgba[index]=value
+  }
+ }
+ // Capture the parent's actual relief, including the pressure at its old
+ // edges. Replaying a perimeter operation would flatten every new cut too.
+ function imprint(field,x,y,w,h){
+  const {cols,rows,dx,dy}=field;
+  const left=Math.floor(x/dx),up=Math.floor(y/dy);
+  const width=Math.min(cols-1,Math.ceil((x+w)/dx))-left+1;
+  const height=Math.min(rows-1,Math.ceil((y+h)/dy))-up+1;
+  const low=new Uint8Array(width*height),high=new Uint8Array(width*height);
+  let used=false;
+  for(let j=0,k=0;j<height;j++)for(let i=0;i<width;i++,k++){
+   const q=(j+up)*cols+i+left;
+   const z=Math.max(-1024,Math.min(1023,Math.round((field.top[q]-(field.curl?.[q]||0))*16)));
+   const p=Math.round(field.press[q]*31);
+   if(z||p)used=true;
+   low[k]=z&255;high[k]=((z>>8)&7)|(p<<3)
+  }
+  if(used)return {dx,dy,width,height,x:x-left*dx,y:y-up*dy,low:encode(low),high:encode(high)}
+ }
+ function unpack(saved){
+  if(!saved)return;
+  const n=saved.width*saved.height;
+  const low=new Uint8Array(n),high=new Uint8Array(n);
+  decode(saved.low,low,0,1);decode(saved.high,high,0,1);
+  const top=new Float32Array(n),press=new Float32Array(n);
+  for(let i=0;i<n;i++){
+   const z=low[i]|((high[i]&7)<<8);
+   top[i]=(z>=1024?z-2048:z)/16;press[i]=(high[i]>>3)/31
+  }
+  return {...saved,top,press}
+ }
+ function original(fragment,art,W,H,b){
+  const {x,y,w,h,data,frame}=fragment;
+  const tex=surface(w,h),c=tex.getContext('2d');
+  if(frame)c.drawImage(MatFrame.make(art,W,H,b,frame),-x-b,-y-b);
+  else c.drawImage(art,-x,-y,W,H);
+  const pixels=c.getImageData(0,0,w,h);
+  decode(data,pixels.data);c.putImageData(pixels,0,0);
+  return {tex,x,y,w,h,seed:unpack(fragment.relief)}
+ }
+ function children(l,m,parts,number){
+  const pixels=alphaOf(m.tex);
+  return parts.map(({runs})=>{
+   let x0=m.w,y0=m.h,x1=0,y1=0;
+   for(let k=0;k<runs.length;k+=2){
+    let i=runs[k],x=i%m.w,y=Math.floor(i/m.w);
+    x0=Math.min(x,x0);x1=Math.max(x+runs[k+1],x1);y0=Math.min(y,y0);y1=Math.max(y+1,y1)
+   }
+   const w=x1-x0,h=y1-y0,alpha=new Uint8Array(w*h);
+   for(let k=0;k<runs.length;k+=2){
+    const start=runs[k],offset=(Math.floor(start/m.w)-y0)*w+start%m.w-x0;
+    for(let j=0;j<runs[k+1];j++)alpha[offset+j]=pixels[(start+j)*4+3]
+   }
+   const fragment={x:m.x+x0,y:m.y+y0,w,h,data:encode(alpha),frame:l.frame||l.fragment?.frame};
+   if(m.field)fragment.relief=imprint(m.field,x0,y0,w,h);
+   const offset=op=>({...op,points:op.points.map(([x,y])=>[x-x0,y-y0]),
+    ...(op.mask?{mask:{...op.mask,x:op.mask.x-x0,y:op.mask.y-y0}}:{})});
+   // Keep a bend on both sides of a cut through its radius, even when
+   // the control point itself lies on the other half. Ignore distant pins.
+   const reachesChild=op=>{
+    if(op.mode!=='bend')return ['paint','unpaint','curl'].includes(op.mode);
+    const [x,y]=op.points[0],r=op.radius;
+    if(x+r<=x0||x-r>=x1||y+r<=y0||y-r>=y1)return false;
+    for(let k=0;k<runs.length;k+=2){
+     const u=runs[k]%m.w,v=Math.floor(runs[k]/m.w);
+     const dx=Math.max(0,u-x,x-u-runs[k+1]),dy=Math.max(0,v-y,y-v-1);
+     if(dx*dx+dy*dy<r*r)return true
+    }
+    return false
+   };
+   const ops=(l.ops||[]).filter(reachesChild).map(offset);
+   const backOps=l.backOps?.map(offset);
+   // Varnish is in paper coordinates. Rebase it just like painted strokes.
+   const glaze=l.glaze?.map(op=>({...op,points:op.points.map(([x,y])=>[x-x0,y-y0])}));
+   const rootName=l.rootName||l.name;
+   const index=number++;
+   return {id:makeid(),rev:makeid(),part:l.part,rootName,name:index+' · '+rootName,
+    index,fragment,ops,backOps,glaze,...(l.stock?{stock:true}:{}),edgeInk:l.edgeInk,x:l.x,y:l.y,gap:l.gap,bond:l.bond,resin:l.resin,hidden:false}
+  })
+ }
+ return {encode,decode,original,children,byStroke,byOutline}
+})();
+
+function splitPiece(parts,keepFirst=tool==='free'&&splitMode==='line',onCut=null,saveBoth=false){
+ const l=Assembly.pick();if(!l)return;
+ const grouped=Assembly.editing(),whole=!grouped&&isTray(l);
+ if(parts&&tool!=='free'&&!saveBoth)parts=SplitLine.regions(S.sprite(l).tex,parts,!isTray());
+ const useful=parts||[];
+ const minimum=isTray()?1:tool==='free'?Math.min(32,Math.max(8,Math.floor(useful.reduce((sum,p)=>sum+p.area,0)/3000))):8;
+ if(useful.length!==2||useful.some(p=>(p.core??p.area)<minimum)){
+  toast(tool==='cut'?'이곳은 자유 재단으로 나눠 보세요.':splitMode==='line'?'한쪽 끝에서 반대쪽 끝까지 그어 주세요.':'조각의 일부만 둘러 그려 주세요.',2200);return
+ }
+ if(isTray()&&!saveBoth){ShelfTrim.offer(l,useful,onCut,keepFirst);return}
+ if(Assembly.all().length-1+useful.length>(current?.pieceLimit||32)+1){toast('선반에 자리가 부족해요. 조각은 그대로 뒀어요.');return}
+ const start=1+Math.max(0,...Assembly.all().map(p=>p.index||0));
+ const kids=Recut.children(l,S.sprite(l),useful,start);
+ if(onCut)kids.forEach(onCut);
+ edit(()=>{
+  cancelPoints();S.focusUntil=0;S.anim=null;S.pour=null;
+  if(grouped){
+   const keep=keepFirst?kids.shift():kids.pop();
+   for(const k of ['plane','rim','fromBase','forceTop','tapedTo','tapeLift'])if(k in l)keep[k]=l[k];
+   for(const part of S.solo.attached)if(part.tapedTo===l.id)part.tapedTo=keep.id;
+   if(l===S.solo){
+    keep.attached=l.attached;
+    const list=isTray(l)?S.tray:S.layers;
+    list.splice(list.indexOf(l),1,keep);
+    if(selected===l.id)selected=keep.id;
+    if(trayPick===l.id)trayPick=keep.id;
+    S.solo=keep
+   }else{
+    const sub=S.solo.attached;
+    sub.splice(sub.indexOf(l),1,keep)
+   }
+   if(l.tapedTo)kids.forEach(Tape.clear);
+   S.joint=keep.id;S.tray.unshift(...kids);tool='move';S.home();return
+  }
+  if(whole){S.tray.splice(S.tray.indexOf(l),1);if(!keepFirst)kids.reverse()}
+  else{
+   const keep=keepFirst?kids.shift():kids.pop();
+   for(const k of ['plane','rim','fromBase','forceTop','tapedTo','tapeLift'])if(k in l)keep[k]=l[k];
+   S.layers.splice(S.layers.indexOf(l),1,keep);selected=keep.id
+  }
+  if(l.tapedTo)kids.forEach(Tape.clear);
+  S.tray.unshift(...kids);S.solo=kids[0];trayPick=S.joint=S.solo.id;
+  S.home()
+ });
+ newInTray();sound('cut');
+ const note=grouped?'떼어 낸 조각을 선반에 뒀어요.':whole?'두 조각으로 나눠 선반에 뒀어요.':'한 조각은 선반에, 나머지는 카드에 뒀어요.';
+ toast(parts.discarded>=8?'두 조각을 남기고 파편을 정리했어요. · Ctrl/⌘ Z로 복구':note,parts.discarded>=8?2500:1800)
+}

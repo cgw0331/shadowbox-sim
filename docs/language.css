@@ -1,0 +1,151 @@
+/* Keep the view controls between the two groups, even with long design names. */
+header{gap:12px;padding-inline:clamp(12px,1.9vw,40px)}
+header #modes{position:static;transform:none;flex:none}
+header .home,header #choose{min-width:0}
+header .home #choose b{max-width:11.5vw}
+header .actions,#openArt,#choose svg,.home .wordmark{flex:none}
+header .actions{gap:5px}
+header .actions .vr{margin:0 6px}
+header .home .vr{margin:0 12px}
+#language{display:inline-flex;align-items:center;padding:3px;gap:1px;background:#eae8da;border:1px solid #e0ddcd;border-radius:22px}
+#language button{font:700 12px/1.2 system-ui,sans-serif;letter-spacing:.01em;color:#65716a;border-radius:20px;padding:7px 8px}
+#language button:hover{background:#faf7ee}
+#language button[aria-pressed=true]{background:#236351;color:#fffef3;box-shadow:0 1px 3px #274a4150}
+#help{display:inline-flex;gap:6px;padding:9px 11px;background:#e2edde;border:1px solid #c8ddc6;border-radius:12px;color:#275c4c;font-size:14px}
+#help svg{width:18px;height:18px}
+#help:hover{background:#cde3cb}
+#modal:has(#lessons){width:min(578px,calc(100vw - 24px));background:#fffdf4}
+#modal:has(#lessons) .modalhead{margin-bottom:6px}
+#lessons{display:grid;gap:12px;margin:18px 0}
+.lessonCard{display:flex;align-items:center;width:100%;gap:16px;padding:14px 16px;text-align:left;white-space:normal;color:#21483f}
+#beginLesson,.lessonFeature{border:1px solid #bdd9c1;background:#eaf4e5;border-radius:17px;overflow:hidden}
+#beginLesson:hover{background:#dbeed7}
+.lessonCard img{width:61px;aspect-ratio:5/7;object-fit:cover;border-radius:6px;box-shadow:0 3px 5px #4c3b2926;transform:rotate(-4deg)}
+.lessonCard>span{flex:1;min-width:0;display:grid;gap:3px;font-size:13px;font-weight:500;line-height:1.42;word-break:keep-all}
+.lessonCard small{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#377355}
+.lessonCard b{font-size:17px;letter-spacing:-.025em}
+.lessonCard strong{padding:10px 13px;background:#246453;color:#fffdef;white-space:nowrap;border-radius:11px;font-size:14px}
+.lessonFeature{background:#fcf1da;border-color:#ead5af}
+.lessonFeature .lessonCard{color:#473b2b}
+.lessonFeature .lessonCard:hover{background:#fae9c8}
+.lessonFeature small{color:#91581e}
+.lessonFeature strong{background:#744624}
+.lessonFeature>div{display:flex;justify-content:flex-end;border-top:1px solid #ead5af;padding:0 10px;gap:12px}
+.lessonFeature>div button{font-size:13px;padding:9px 7px;color:#724927}
+.lessonFeature>div button:hover{text-decoration:underline}
+.lessonFeature>div button svg{width:16px;height:16px}
+.toolNotes{border-top:1px solid #e0dccc;border-bottom:1px solid #e0dccc}
+.toolNotes summary{padding:14px 4px;cursor:pointer;font-size:15px;font-weight:700}
+.toolNotes .guide{margin-top:10px}
+:lang(en) #tools .tool{font-size:12.5px;letter-spacing:-.02em}
+html:lang(en) .solo #inspector .panelhead h2:after{content:"Edit Piece"}
+html:lang(en) body.dropArt:after{content:"Drop an image here"}
+html:lang(en) .finding #inspector .panelhead h2:after{content:"Outline Cut"}
+html:lang(en) .solo.assembled #inspector .panelhead h2:after{content:"Assemble"}
+html:lang(en) .solo.assembled.oneSheet #inspector .panelhead h2:after{content:"Cut Layer"}
+html:lang(en) #desk.keepPreview #inspector .panelhead h2:after{content:"Preview Cut"}
+html:lang(en) #desk.reverse #inspector .panelhead h2:after{content:"Emboss Back"}
+html:lang(en) #desk.reversePaint #inspector .panelhead h2:after{content:"Paint Back"}
+html:lang(en) #desk.reverse.bending #inspector .panelhead h2:after{content:"Bend Back"}
+@media(max-width:1470px){
+ header .wordmark{font-size:24px;gap:7px}
+ header .wordmark img{width:36px}
+ header .actions .vr{display:none}
+ header .actions #finish{padding-inline:15px}
+ header #modes button{padding-inline:10px;gap:6px;font-size:14px}
+ header #letter{margin:0;padding-inline:5px}
+ header #letter span{display:none}
+ header #openArt{padding-inline:9px}
+ header .actions{gap:4px}
+ header #choose{font-size:15px;gap:5px}
+}
+@media(max-width:1240px){
+ header .wordmark{font-size:0;gap:0}
+ header .home .vr{display:none}
+ header #openArt span,header #choose svg:first-child{display:none}
+ header #openArt{margin-left:3px}
+ header #help{font-size:13px;padding:8px}
+ header #help svg{display:none}
+ header .actions #finish{padding-inline:12px;font-size:14px}
+ header #choose b{font-size:14px}
+ header .actions .round{width:30px}
+}
+@media(max-width:1100px){
+ header #modes button{padding:0;gap:0}
+ header #language button{padding:7px 6px}
+ header .actions{gap:3px}
+}
+@media(max-width:850px){
+ :root{--head:96px}
+ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;grid-template-rows:47px 46px;gap:0 5px;padding:0 12px}
+ header .actions{display:contents}
+ header .home{grid-area:1/1/2/3}
+ header .home #choose b{max-width:32vw}
+ header #language{grid-area:1/3}
+ header #help{grid-area:1/4}
+ header #finish{grid-area:1/5}
+ header #modes{grid-area:2/1/3/4;justify-self:start;margin:0}
+ header #modes button{width:clamp(32px,8vw,47px);height:30px}
+ header #modes button span{display:none}
+ header #letter,header #lessonSwitch{grid-area:2/4;justify-self:center}
+ header .actions #shelf{grid-area:2/5;justify-self:center;display:flex}
+ header .actions #sound{display:none}
+ header .actions #letter span{display:inline}
+ header .actions #finish{height:34px;padding-inline:10px;font-size:13px;margin:0}
+ header .actions #finish svg{display:none}
+}
+@media(max-width:560px){
+ header{padding:0 7px;column-gap:3px}
+ header .home .wordmark{display:none}
+ header .home #choose{margin:0;padding:0;gap:2px}
+ header .home #choose b{max-width:25vw;font-size:12px}
+ header #language button{padding:6px 5px;font-size:11px}
+ header #help,header .actions #finish{padding:7px 6px;font-size:12px}
+ header .actions #letter,header .actions #lessonSwitch{font-size:11px;padding:6px 4px}
+ header .actions #letter span{display:none}
+ header .home #openArt{display:flex;padding:6px;margin:0}
+ header .home #openArt svg{width:16px}
+ .lessonCard{padding:11px;display:grid;grid-template-columns:49px 1fr;gap:7px 13px}
+ .lessonCard img{width:48px;grid-row:1/3}
+ .lessonCard b{font-size:15px}
+ .lessonCard>span{font-size:12px}
+ .lessonCard strong{font-size:12px;justify-self:start;padding:6px 10px}
+ :lang(en) #tools .tool{font-size:11px}
+ #modal:has(#lessons) .dialogActions button{font-size:13px;padding-inline:10px}
+}
+/* Longer English support names get a full row of their own. */
+html:lang(en) .seatLine{display:grid;grid-template-columns:1fr 1fr}
+html:lang(en) .seatLine span{grid-column:span 2}
+html:lang(en) #layers .layername b{letter-spacing:-.025em}
+header [hidden]{display:none!important}
+
+/* The creator link sits in the clear margin below the layer panel. */
+header .home .wordmark{font-size:clamp(21px,1.72vw,28px);letter-spacing:-.04em;gap:6px}
+#credits{position:fixed;bottom:3px;right:var(--gutter);z-index:5;display:flex;align-items:center;justify-content:center;width:var(--rail);pointer-events:none}
+#credits a{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:25px;padding:3px 8px;color:#fffbed;font-size:13px;text-decoration:none;text-shadow:0 1px 3px #0d3f35;white-space:nowrap;border-radius:8px}
+#credits a:hover,#credits a:focus-visible{background:#163f36cc;text-decoration:underline;text-underline-offset:3px}
+#credits a:focus-visible{outline:2px solid #ffd989;outline-offset:1px}
+#credits b{font-weight:750;color:#ffe7a9;letter-spacing:.005em}
+@media(max-width:1340px){
+ header .home .wordmark{font-size:21px;letter-spacing:-.045em}
+ header .home .vr{margin:0 6px}
+ header .actions #finish{padding-inline:11px}
+ header .home #choose b{max-width:9.5vw}
+}
+@media(max-width:1270px){
+ header .home .wordmark{font-size:0;gap:0}
+ header .home #choose b{max-width:13vw}
+}
+@media(max-width:1050px),(max-height:780px){
+ :root{--creditH:calc(27px + env(safe-area-inset-bottom,0px))}
+ .desk{height:calc(100dvh - var(--head) - var(--creditH))}
+ #credits{width:100%;height:var(--creditH);padding-bottom:env(safe-area-inset-bottom,0px);bottom:0;right:0;background:#215349}
+}
+@media(max-width:850px){
+ header .home .wordmark{font-size:20px;gap:3px}
+ header .home #choose b{max-width:19vw}
+}
+@media(max-width:680px){
+ header .home .wordmark{display:none}
+ header .home #choose b{max-width:27vw}
+}

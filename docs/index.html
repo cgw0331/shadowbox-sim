@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ShadowBox Sim</title>
+<meta name="description" content="ShadowBox Sim · 쉐도우 박스 공방. Cut, emboss and layer illustrated cards in a free 3D paper craft studio.">
+<meta name="theme-color" content="#255b53">
+<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./workbench.css">
+<link rel="stylesheet" href="./finder.css">
+<link rel="stylesheet" href="./assembly.css">
+<link rel="stylesheet" href="./finish.css">
+<link rel="stylesheet" href="./shelf.css">
+<link rel="stylesheet" href="./depth.css">
+<link rel="stylesheet" href="./parts.css">
+<link rel="stylesheet" href="./rack.css">
+<link rel="stylesheet" href="./reverse.css">
+<link rel="stylesheet" href="./tutorial.css">
+<link rel="stylesheet" href="./precision.css">
+<link rel="stylesheet" href="./exhibit.css">
+<link rel="stylesheet" href="./frontpanel.css">
+<link rel="stylesheet" href="./output.css">
+<link rel="stylesheet" href="./lesson.css">
+<link rel="stylesheet" href="./height-browser.css">
+<link rel="stylesheet" href="./bend.css">
+<link rel="stylesheet" href="./language.css">
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+</head>
+<body>
+<header>
+  <div class="home">
+    <div class="wordmark"><img src="mark.svg" alt="">ShadowBox Sim</div>
+    <i class="vr"></i>
+    <button id="choose" title="도안 선택" class="textbtn"><i data-i="cards"></i><b id="cardName">별밤의 여우</b><i data-i="down"></i></button>
+    <button id="openArt" title="내 그림 불러오기"><i data-i="upload"></i><span>내 그림</span></button>
+  </div>
+  <nav id="modes" aria-label="카드 시점">
+    <button id="flat" title="평면 보기" class="active"><i data-i="front"></i><span>평면</span></button>
+    <button id="turn" title="드래그 회전"><i data-i="turn"></i><span>회전</span></button>
+    <button id="spread" title="겹친 종이 펼치기"><i data-i="layers"></i><span>펼치기</span></button>
+    <button id="flipSide" title="뒷면 보기 (F)" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v9M6 19v1a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1M2.8 10.2C-2 16 20 18.3 21.6 13c.3-1-.2-2-1-2.6M11 13l-3 2.7 2.4 3"/></svg><span>뒷면</span></button>
+  </nav>
+  <div class="actions">
+    <button id="lessonSwitch" hidden>조립 연습</button>
+    <button id="letter" title="제작 의뢰" aria-label="제작 의뢰"><svg viewBox="0 0 26 23" fill="none" stroke="#495d4c" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><rect x="2" y="4" width="22" height="16" rx="3" fill="#ffdfa7"/><path d="m3.5 18 8-7h3l8 7" fill="#ffedbf"/><path d="M3 6l9 7q1 .75 2 0l9-7" fill="#ffefc6"/><path d="M13 15c-7-4-2-8 0-5 2-3 7 1 0 5Z" fill="#e97951" stroke="#be633e" stroke-width="1"/></svg><span>의뢰서</span></button>
+    <button class="round" id="sound" title="소리 끄기"><i data-i="sound"></i></button>
+    <div id="language" role="group" aria-label="Language" data-no-i18n><button data-language="ko" lang="ko" aria-pressed="true" aria-label="KO">KO</button><button data-language="en" lang="en" aria-pressed="false" aria-label="ENG">ENG</button></div>
+    <button id="help" title="튜토리얼"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>튜토리얼</button>
+    <button class="round" id="shelf" title="내 작품 보관함"><i data-i="gallery"></i></button>
+    <i class="vr"></i>
+    <button id="finish" class="cta"><i data-i="spark"></i>완성하기</button>
+  </div>
+</header>
+<main id="desk" class="desk">
+  <div class="grain"></div>
+  <div id="props" aria-hidden="true">
+    <div class="prop rolls"></div><div class="prop leaf"></div>
+    <div class="prop pens"></div><div class="prop scissors"></div>
+    <div class="bits"><em></em><em></em><em></em><em></em><em></em></div>
+  </div>
+  <canvas id="scene" aria-label="카드를 오리고 겹치는 작업대"></canvas>
+  <div id="leftSide">
+    <section id="tools" class="paper" aria-label="공예 도구"></section>
+    <section id="monitor" class="paper" aria-label="앞면 보기"></section>
+    <section id="rack" class="paper" aria-label="조각 선반">
+      <div class="rackhead"><i data-i="rack"></i><h2>조각 선반</h2><span id="nr">0</span><button id="foldRack" class="round" title="조각 선반 접기"><i data-i="down"></i></button></div>
+      <div id="pieces"></div>
+      <div id="rackAction"></div>
+    </section>
+  </div>
+  <button id="rackMini" class="round" title="조각 선반"><i data-i="rack"></i><span id="miniNr">0</span></button>
+  <section id="inspector" class="paper">
+    <div class="washi"></div>
+    <div class="panelhead"><i data-i="layers"></i><h2>레이어</h2><span id="count"></span><button id="refresh" class="round" title="이 도안을 처음부터 만들기"><i data-i="refresh"></i></button><button id="closePanel" class="round" title="레이어 닫기"><i data-i="x"></i></button></div>
+    <div id="properties"></div>
+    <div id="layers"></div>
+    <div id="settings"></div>
+  </section>
+  <section id="lessonLesson" aria-label="여우 조립 연습" aria-live="polite" hidden></section>
+  <div id="soloBar"></div><div id="context"></div><button id="objective" hidden></button>
+  <div id="hint"><i data-i="mouse"></i><span></span></div>
+  <div class="paper dock" id="dock">
+    <button class="round" id="undo" title="실행 취소 (Ctrl/⌘ Z)"><i data-i="undo"></i></button>
+    <button class="round" id="redo" title="다시 실행 (Ctrl/⌘ Shift Z)"><i data-i="redo"></i></button>
+    <i class="vr"></i>
+    <button class="round" id="minus" title="축소"><i data-i="minus"></i></button><button id="scale" title="화면에 맞추기">100%</button><button class="round" id="plus" title="확대"><i data-i="plus"></i></button>
+    <button class="round" id="fit" title="화면에 맞추기"><i data-i="fit"></i></button>
+    <i class="vr"></i>
+    <button id="snapToggle" aria-label="자동 맞춤" aria-pressed="true" title="자동 맞춤"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M3 4h6v9a3 3 0 0 0 6 0V4h6v9a9 9 0 0 1-18 0ZM3 9h6m6 0h6"/></svg><span>자동 맞춤</span><i class="switchMark"></i></button>
+    <button id="gravityToggle" aria-label="카드 중력" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h16M6 21h12M8 11l4 4 4-4M12 3v12M5 4v3M19 4v3"/></svg><span>중력</span><i class="switchMark"></i></button>
+    <i class="vr snapDivider"></i>
+    <button class="round" id="orbit" title="자동 회전"><i data-i="play"></i></button>
+    <button class="round" id="compare" title="원본 비교"><i data-i="compare"></i></button>
+    <button class="round" id="export" title="현재 각도를 PNG로 저장"><i data-i="camera"></i></button>
+    <i class="vr mini"></i><button class="round" id="togglePanel" title="레이어와 도구 설정"><i data-i="layers"></i></button>
+  </div>
+  <div id="tip"></div>
+  <div id="toast" role="status"></div>
+</main>
+<footer id="credits">
+  <a href="https://github.com/cgw0331" target="_blank" rel="noopener noreferrer">
+    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="m7 6-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/></svg>
+    <span>제작자 GitHub</span><b>@cgw0331</b>
+  </a>
+</footer>
+<dialog id="modal" aria-labelledby="modalTitle">
+ <div class="modalhead"><h2 id="modalTitle"></h2><button class="round" id="close" title="닫기"><i data-i="x"></i></button></div>
+ <div id="content"></div>
+</dialog>
+<input type="file" id="projectIn" accept=".SB" hidden>
+<input type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp" hidden id="import">
+<input type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp" id="backFile" hidden>
+<script src="language.js"></script><script src="en-workshop.js"></script><script src="en-designs.js"></script><script src="en-extras.js"></script><script src="en-pieces.js"></script>
+<script src="data.js"></script><script src="lesson.js"></script><script src="icons.js"></script><script src="pieces.js"></script><script src="edgefield.js"></script><script src="soft-paper.js"></script><script src="paper-mesh.js"></script><script src="frame.js"></script><script src="split-line.js"></script><script src="recut.js"></script><script src="assembly.js"></script><script src="black-tape.js"></script><script src="renderer.js"></script><script src="letters.js"></script><script src="imports.js"></script><script src="subject.js"></script><script src="livewire.js"></script><script src="aide.js"></script><script src="curve.js"></script><script src="gravity.js"></script><script src="seating.js"></script><script src="weave.js"></script><script src="depth.js"></script><script src="tape.js"></script><script src="height-browser.js"></script><script src="bend-tool.js"></script><script src="local-parts.js"></script><script src="finder.js"></script><script src="shelf-trim.js"></script><script src="back-art.js"></script><script src="reverse.js"></script><script src="rack.js"></script><script src="tutorial.js"></script><script src="varnish.js"></script><script src="precision.js"></script><script src="exhibit.js"></script><script src="frontpanel.js"></script><script src="surface-brush.js"></script><script src="project-file.js"></script><script src="glb.js"></script><script src="output.js"></script><script src="lesson-guide.js"></script><script src="game.js"></script>
+</body></html>

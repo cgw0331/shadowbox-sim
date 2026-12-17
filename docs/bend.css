@@ -1,0 +1,38 @@
+/* The tool tray stays five rows high, with the bend tool beside the stylus. */
+#desk.bending #inspector{overflow:auto;scrollbar-width:thin}
+#desk.bending #layers{min-height:96px}
+#desk.bending.solo:not(.assembled) #layers{min-height:0}
+#desk.reverse.bending #inspector .panelhead h2:after{content:"뒷면 구부리기"}
+.bendTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#294f42;font-size:15px;line-height:22px}
+.bendTitle b{flex:none}
+#bendName{font-size:13px;background:#e4eee1;padding:1px 9px;color:#2f6858;border-radius:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bendProfile{margin:6px 0;background:linear-gradient(#f3f4e9,#e9efdf);border-radius:10px}
+#bendProfile svg{display:block;width:100%;height:44px}
+#desk.bending .propSlider{gap:8px;line-height:29px}
+#desk.bending .propSlider output{min-width:61px;font-variant-numeric:tabular-nums}
+#desk.bending .propSlider input{min-width:32px}
+#properties #bendHelp{font-size:13px;line-height:1.46;margin:8px 0 2px}
+.bendActions button{white-space:nowrap}
+#desk.bending #context .choice button{gap:6px;padding-inline:14px}
+#desk.bending #context #bendShow{min-width:36px;padding:0 10px}
+#desk.bending #context #bendShow svg{width:18px;height:18px}
+#desk.bending #context #bendSide{margin-left:3px}
+#desk.bending #context #bendShow:after{display:none}
+@media(max-height:830px) and (min-width:651px){
+ #bendProfile svg{height:32px}
+ #desk.bending #layers{min-height:77px}
+ #desk.bending .propSlider{line-height:24px}
+ #desk.bending #properties{padding-bottom:8px;margin-bottom:6px}
+}
+@media(max-width:1100px){
+ #desk.bending #context .choice button{gap:4px;padding-inline:9px}
+ #desk.bending #context .choice svg{width:16px;height:16px}
+}
+@media(max-width:650px){
+ #desk.bending #context .choice #bendLift svg,#desk.bending #context .choice #bendMove svg{display:none}
+ #desk.bending #context .choice button{font-size:12px;padding-inline:8px;gap:3px}
+ #desk.bending:not(.reverse) #context{left:50%}
+ #desk.bending #context #bendShow,#desk.bending #context #tune{padding:0 5px;min-width:28px}
+ #desk.bending #hint{font-size:12px}
+}
+@media(max-width:380px){#desk.bending #context #bendSide svg{display:none}}

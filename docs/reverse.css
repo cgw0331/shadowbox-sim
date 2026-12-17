@@ -1,0 +1,74 @@
+#modes button{padding-inline:13px}
+#flipSide{gap:5px}
+#monitor,#desk.reverse #count,#desk.reverse #refresh,#desk.reverse #layers,#desk.reverse #settings,#desk.reverse #rack,#desk.reverse #rackMini,#desk.reverse #soloBar,#desk.reverse #snapToggle,#desk.reverse .snapDivider,#desk.reverse #compare{display:none}
+#desk.reverse #monitor{display:block;grid-row:1;min-width:0;overflow:hidden;padding:10px 12px;border-radius:17px;color:#284f43}
+#monitor>div{display:flex;align-items:center;gap:2px}
+#monitor b{font-size:14px;margin-right:auto;white-space:nowrap;letter-spacing:-.5px}
+#monitor b:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#36a783;margin-right:6px;vertical-align:2px}
+#monitor>div button{width:25px;height:24px;border-radius:9px;color:#39685e}
+#monitor>div button:hover{background:#eee7d4}
+#monitor>div svg{width:16px}
+#monitor canvas{display:block;width:100%;height:clamp(124px,23vh,255px);margin:6px auto 1px;background:radial-gradient(ellipse at 48% 40%,#f4efde,#dddac7);box-shadow:inset 0 2px 4px #5c4b302b;border-radius:10px;object-fit:contain}
+#monitorAll{font-size:12px;margin:5px auto 0;width:100%;color:#336a5a;height:21px}
+#monitorAll:hover{text-decoration:underline}
+#monitorAll[hidden],#monitor.collapsed #monitorAll,#monitor.collapsed canvas,#monitor.collapsed #monitorZoom{display:none}
+#monitor.collapsed #monitorFold{transform:rotate(180deg)}
+#desk.reverse #monitor.bigger:not(.collapsed){position:absolute;left:0;top:0;width:min(35vw,366px);z-index:5}
+#desk.reverse #monitor.bigger canvas{height:min(46vh,445px)}
+#desk.reverse #inspector .panelhead h2{font-size:0}
+#desk.reverse #inspector .panelhead h2:after{content:"뒷면 엠보싱";font-size:18px}
+#desk.reverse #closePanel{margin-left:auto}
+#desk.reverse #properties{border-bottom:none;padding:2px 2px 0;margin:0;overflow-y:auto;scrollbar-width:thin}
+#desk.reverse #properties .rearHint{font-size:13px;margin:7px 0 12px;color:#487367}
+.rearLabel{display:block;color:#557365;font-size:13px;margin-bottom:6px}
+#rearPick{width:100%;background:#f7f4e7;color:#26594d;border:1px solid #d3d1bd;border-radius:10px;font:inherit;font-size:14px;padding:7px}
+.reverseAction,#rearLight,.rearChoices button{width:100%;padding:8px;gap:6px;min-height:33px;font-size:14px;color:#2e6657;background:#e9eedd;border-radius:10px;margin:9px 0 0}
+.reverseAction:hover,#rearLight:hover,.rearChoices button:hover{background:#d9e8d2}
+#flipPiece{margin:0 0 10px}
+#flipPiece,#rearLight[aria-pressed=true],.rearChoices button[aria-pressed=true]{background:#286c5b;color:#fff9e7}
+#flipPiece:hover{background:#235748}
+.reverseAction svg{width:16px}
+#resetPress{color:#984733;background:#f5e0d3}
+.rearOptions{padding-top:12px;border-top:1px dashed #d0cdb9;margin-top:13px}
+.rearChoices{display:flex;gap:5px}
+.rearChoices button{font-size:13px;margin:0}
+.rearChoices [data-back]:before{content:"";display:block;width:15px;height:19px;border-radius:3px;background:#fff9ec;border:1px solid #b9aa8877}
+.rearChoices [data-back=default]:before{background:radial-gradient(circle,#ffe0a4 0 22%,#225155 25%);border-color:#d9ac67}
+.rearChoices [data-back=custom]:before{background:linear-gradient(145deg,#99bbca 45%,#f5b880 45% 60%,#799454 60%)}
+#rearLight{background:#efeada}
+#rearLight[aria-pressed=true] .switchMark{background:#91c699}
+#rearLight[aria-pressed=true] .switchMark:before{transform:translateX(11px)}
+#desk.brushTool #inspector{overflow:auto;scrollbar-width:thin}
+#desk.brushTool #properties{flex-shrink:0}
+#desk.reverse #properties{flex-shrink:1}
+#desk.reverse #tools .tool[data-tool=press]{box-shadow:inset 0 0 0 1px #31736033}
+@media(max-width:1360px){#modes button{padding-inline:10px;gap:5px}}
+@media(max-width:1220px){#modes button{padding-inline:9px;font-size:14px}#modes svg{width:16px}#desk.brushTool #context .choice button{padding-inline:12px}}
+@media(max-width:1100px) and (min-width:651px){#modes button{padding:0;width:44px;gap:0}#modes span{display:none}#modes svg{width:20px}#desk.brushTool #context .choice button{padding-inline:8px;font-size:13px}}
+@media(max-height:800px){#monitor canvas{height:19vh}#desk.reverse #monitor{padding:7px 10px}}
+@media(max-height:670px) and (min-width:651px){#monitor canvas{height:17vh}#desk.reverse #leftSide{gap:7px}#desk.reverse #monitor{padding:4px 9px}#desk.reverse #tools .tool{height:clamp(32px,8vh,49px)}}
+@media(max-height:565px) and (min-width:651px){#desk.reverse #leftSide #tools{display:none}#desk.reverse #leftSide{width:150px}#monitor canvas{height:32vh}}
+@media(max-width:880px){#desk.reverse #monitor{padding:7px}#monitor b{font-size:12px}#monitor b:before{display:none}#monitor>div button{width:20px}#monitor canvas{height:18vh}}
+@media(max-width:650px){
+ #modes button{padding:0;width:clamp(25px,8vw,39px);font-size:0;gap:0}
+ #modes button span{display:none}
+ #modes button svg{width:18px}
+ #desk.reverse #monitor,#desk.reverse #monitor.bigger:not(.collapsed){position:absolute;z-index:2;left:7px;top:54px;width:117px;padding:6px;border-radius:11px}
+ #desk.reverse #monitor.bigger:not(.collapsed){width:min(255px,64vw)}
+ #monitor b{font-size:11px;letter-spacing:-1px}
+ #monitor>div button{height:20px;width:17px}
+ #monitor canvas{height:116px}
+ #monitorAll{font-size:11px}
+ #desk.brushTool #context .choice button{padding:0 5px;font-size:11px}
+ #desk.brushTool:not(.reverse) #context{left:calc(50% - 16px)}
+ #desk.reverse #hint:not(.teaching){font-size:11px;max-width:96vw;white-space:normal;text-align:center}
+ #desk.reverse #hint:not(.teaching) svg{display:none}
+}
+#frontPreview{cursor:zoom-in}
+#frontPreview.zooming{cursor:zoom-out;outline:2px solid #358471}
+#frontPreview:focus-visible{outline:2px solid #de894d}
+.edgeInk{display:flex;gap:5px;margin-top:10px}
+.edgeInk button{flex:1;background:#e9eedd;border-radius:9px;font-size:13px;height:33px;color:#245d50;gap:7px}
+.edgeInk button:first-child{flex:1.9}
+.edgeInk button:hover{background:#d4e6d3}
+.edgeInk .dot{border:1px solid #31382d33;width:15px;height:15px;border-radius:50%}

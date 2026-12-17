@@ -1,0 +1,57 @@
+/* A second, independent workbench for the assembly lesson. */
+.lessonPicker{display:flex;gap:16px;align-items:center;border-radius:17px;background:linear-gradient(114deg,#135658,#20585d 64%,#184754);padding:12px 17px;margin:8px 0 18px;color:#fcf5d9;text-align:left;box-shadow:inset 0 0 0 1px #0e403a22}
+.lessonPicker img{width:70px;aspect-ratio:1061/1483;transform:rotate(-6deg);border-radius:5px;box-shadow:1px 4px 9px #0425206b}
+.lessonPicker>div{flex:1;min-width:0}
+.lessonPicker b{display:block;font-size:19px;line-height:1.28}
+.lessonPicker small{display:block;font-size:13px;margin:2px 0 10px;color:#d2e7d6}
+.lessonPicker>div>div{display:flex;gap:7px}
+.lessonPicker button,#lessonSwitch,#lessonIndex,#lessonLesson button{border-radius:10px;padding:8px 13px;font-size:14px;font-weight:700;line-height:1.2}
+#lessonExample,#lessonApply{background:#ffdc94;color:#412e1e;box-shadow:0 2px #ba884f}
+#lessonTry,#lessonMore{background:#fff9e824;color:#fffbee;border:1px solid #f2f6dc52}
+#lessonTry:hover,#lessonMore:hover{background:#fff9e844}
+#lessonExample:hover,#lessonApply:hover{background:#ffeabc}
+#lessonSwitch{background:#ffe6ac;color:#714916;margin-right:8px;white-space:nowrap}
+#lessonSwitch:hover{background:#ffdc8e}
+#lessonIndex{width:100%;background:#e0ecdf;color:#205449;gap:6px;margin:2px 0 8px}
+#lessonIndex svg{height:17px;width:17px}
+#lessonIndex:hover{background:#ccdfcf}
+#lessonLesson{position:absolute;top:10px;left:var(--center);transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:9px;padding:12px 14px 12px 18px;background:#143f38f5;border:1px solid #fcefc344;border-radius:18px;box-shadow:0 4px 12px #0c322c40;color:#fffef6;width:min(518px,calc(100% - 2 * (var(--gutter) + var(--rail) + 18px)));text-align:left}
+#lessonLesson[hidden],#lessonSwitch[hidden],.lessonFlow #context{display:none}
+.lessonFlow{--top:116px}
+.lessonCopy{flex:1}
+.lessonCopy div{display:flex;align-items:center;gap:10px}
+.lessonCopy b{font-size:13px;color:#ffdb88;letter-spacing:.03em}
+.lessonCopy strong{font-size:16px}
+.lessonCopy span{display:block;word-break:keep-all;font-size:13px;color:#d9ebdc;line-height:1.45;margin-top:4px}
+#lessonLesson button{white-space:nowrap;flex:none;padding:10px 12px}
+#lessonLesson #lessonMore{padding:8px}
+#lessonMore svg{width:18px;height:18px}
+.lessonFlow .piece.upNext{background:#fff2cf;box-shadow:inset 0 0 0 2px #e4ae58}
+.lessonSteps{display:grid;gap:8px;margin-bottom:12px}
+.lessonSteps section{padding:11px 14px;border-radius:13px;background:#efeddf}
+.lessonSteps b{color:#20574b;font-size:15px}
+.lessonSteps section p{font-size:13px;margin:5px 0 8px;color:#55594e;line-height:1.42}
+.lessonSteps section div{display:flex;flex-wrap:wrap;gap:5px}
+.lessonSteps button{border-radius:9px;background:#d9e7d6;color:#244c43;line-height:1.1;font-size:13px;padding:7px 10px;border:1px solid #21452b1f}
+.lessonSteps button.waiting{background:#ffe9b4}
+.lessonSteps button:hover{background:#276951;color:white}
+@media(max-width:1150px){#lessonSwitch{font-size:13px;margin-right:1px;padding:7px 9px}.actions:has(#lessonSwitch:not([hidden])){gap:1px}header:has(#lessonSwitch:not([hidden])) .wordmark{font-size:0;gap:0}}
+@media(max-width:990px){#lessonLesson{width:calc(100% - 2 * (var(--gutter) + var(--rail) + 34px));padding:10px 12px;gap:6px}.lessonCopy span{font-size:12px}#lessonLesson button{font-size:13px;padding:9px}.lessonFlow{--top:122px}}
+@media(max-width:880px){#lessonLesson{width:min(500px,72vw)}#lessonSwitch{font-size:12px;padding:6px 7px}.lessonFlow{--top:109px}}
+@media(max-width:650px){
+ #lessonLesson{width:calc(100% - 18px);top:6px;border-radius:14px}
+ .lessonCopy strong{font-size:14px}.lessonCopy span{font-size:12px}
+ #lessonSwitch{font-size:11px;margin:0;padding:6px 5px}
+ .lessonPicker{padding:11px 12px;gap:12px}.lessonPicker img{width:61px}.lessonPicker button{font-size:13px;padding:8px 10px}
+ .lessonFlow{--top:110px}.lessonFlow #hint{opacity:0}
+ header:has(#lessonSwitch:not([hidden])) .wordmark,header:has(#lessonSwitch:not([hidden])) #sound{display:none}
+}
+@media(max-width:490px){
+ header:has(#lessonSwitch:not([hidden])) #openArt{display:none}
+ #lessonLesson #lessonMore{padding:6px}#lessonMore svg{width:15px;height:15px}
+ .lessonFlow{--top:123px}
+}
+.lessonPlace{display:grid;gap:4px}
+#lessonLesson #lessonBatch{padding:4px 8px;background:transparent;font-size:12px;color:#fce9c7}
+#lessonLesson #lessonBatch:hover{background:#ffffff1a}
+@media(max-width:420px){#lessonLesson .lessonPlace button{padding-inline:6px}#lessonLesson .lessonCopy span{font-size:11px}}

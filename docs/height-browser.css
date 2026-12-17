@@ -1,0 +1,25 @@
+#inspector .panelhead:has(#heightSwitch){gap:5px}
+#heightSwitch{font-size:14px;color:#28594d;font-weight:700;background:#ecf0e1;padding:6px 9px;border-radius:9px;flex:none}
+#heightSwitch:hover{background:#dfeada}
+#heightSwitch[aria-pressed=true]{background:#286b5c;color:#fffdf3}
+#heightBands{display:flex;gap:5px;margin-bottom:7px;flex:none}
+#heightBands select{min-width:0;max-width:100%;color:var(--pine);font:inherit;font-weight:650;font-size:13px;appearance:none;background:linear-gradient(45deg,transparent 50%,#376758 50%) calc(100% - 10px) 50%/4px 4px no-repeat,linear-gradient(135deg,#376758 50%,transparent 50%) calc(100% - 6px) 50%/4px 4px no-repeat,#f3f5ea;border:1px solid #c1ceba;border-radius:8px;padding:5px 17px 5px 6px;cursor:pointer;font-variant-numeric:tabular-nums}
+#heightBands select:first-child{flex:0 1 86px}
+#heightBands select:last-child{flex:1 1 112px}
+#heightBands select:focus-visible{outline:2px solid #eb9e49;outline-offset:1px}
+#heightBands[hidden],#desk:is(.solo,.reverse,.finding,.keepPreview) :is(#heightBands,#heightSwitch){display:none}
+#layers .heightBand{background:#e9efdf;color:#315e4f;display:flex;justify-content:space-between;gap:5px;align-items:center;font-size:13px;font-weight:750;font-variant-numeric:tabular-nums;padding:4px 8px;border-radius:7px;flex:none}
+#layers .heightBand span{font-weight:600;color:#506759}
+#layers .heightPiece{width:100%;min-height:42px;padding:3px 5px;gap:4px}
+#layers .heightPiece .thumb{width:34px;height:34px}
+#layers .heightPiece .layername b{font-size:14px}
+#layers .heightPiece strong{font-size:13px;font-weight:700;color:#2e6556;font-variant-numeric:tabular-nums}
+#layers .heightParent{font-size:12px;color:#627165;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
+@media(max-width:1130px),(max-height:570px){
+ #desk:not(.solo,.reverse,.finding,.keepPreview) #inspector .panelhead:has(#heightSwitch)>svg{display:none}
+ #heightSwitch{padding-inline:7px}
+}
+@media(max-width:1050px) and (min-width:881px){
+ #heightBands select{font-size:12px}
+ #heightBands select:first-child{flex-basis:74px}
+}

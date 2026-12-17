@@ -1,0 +1,59 @@
+#openArt{display:flex;gap:6px;padding:8px 13px;margin-left:8px;font-size:14px;color:#246a56;background:#e5f0df;border:1px solid #ccdfc5;border-radius:13px}
+#openArt:hover{background:#d1e8cf}
+#openArt svg{width:17px;height:17px}
+#choose b{max-width:clamp(78px,calc(46vw - 508px),205px)}
+#content .importbtn{margin-top:0;gap:9px}
+#content .importbtn:hover,body.dropArt .importbtn{background:#dbf0df;border-color:#307e6f}
+#importBtn+.modalnote{margin:10px 0 20px;color:#56736a;text-align:center;word-break:keep-all}
+.localDeck{position:relative;min-width:0}
+.localDeck .deck{width:100%;height:100%}
+.localDeck .deck img{object-fit:contain;background:#f2efe3}
+.localDeck .removeArt{position:absolute;top:10px;left:10px;width:25px;height:25px;border-radius:50%;background:#fffffa;color:#795a49;box-shadow:0 1px 5px #664e2c47}
+.localDeck .removeArt:hover{color:#faf0e2;background:#ae4c37}
+.localDeck .removeArt svg{width:15px;height:15px}
+body.dropArt:after{content:"여기에 그림을 놓으세요";pointer-events:none;position:fixed;inset:16px;display:grid;place-items:center;background:#194c42cc;z-index:100;backdrop-filter:blur(6px);border:2px dashed #ffedb7;border-radius:25px;color:#fff7dd;font-size:22px;font-weight:700}
+.finding #layers,.finding #settings,.finding #count,.finding #refresh{display:none}
+.finding #inspector .panelhead h2{font-size:0}
+.finding #inspector .panelhead h2:after{content:"윤곽 재단";font-size:18px}
+.finding #inspector{overflow:auto;scrollbar-width:thin}
+.finding #properties{border:0;padding:0;margin:0}
+.finding #closePanel{margin-left:auto}
+.finding #properties p{margin:0 0 15px;font-size:14px;line-height:1.66}
+.finding #properties .propSlider{margin:9px 0}
+.finding #properties input{min-width:0;flex:1}
+.finding #properties output{min-width:36px}
+.maskView{overflow:hidden;width:100%;border-radius:13px;background-color:#eae9de;background-image:conic-gradient(#d8ddcf 25%,transparent 25% 50%,#d8ddcf 50% 75%,transparent 75%);background-size:24px 24px;border:1px solid #dfdfd0}
+.maskView canvas{width:100%;display:block;filter:drop-shadow(0 3px 3px #28332f42)}
+#correct,.destination{display:flex;gap:5px;align-items:center;margin-top:12px}
+#correct button,.destination button,.outlineBtn{border-radius:10px;gap:4px;font-size:13px;height:33px;flex:1;background:#efeedd;color:#456556}
+#correct button:hover,.destination button:hover,.outlineBtn:hover{background:#dee8d6}
+#correct button.active,.destination button.active{background:#2c7160;color:#fffcef}
+#correct button.active[data-correct=remove]{background:#b6583d}
+#correct svg,.destination svg,.outlineBtn svg{width:16px;height:16px}
+.destination{border-top:1.5px dashed #d8d5c4;padding-top:13px;margin-top:15px;gap:7px}
+.destination button{font-size:14px;gap:6px}
+.outlineBtn{width:100%;margin-top:10px;background:#f6ebcf;color:#74572b;gap:7px}
+.findingAction #soloBar button{height:35px;border-radius:12px;font-size:14px;gap:5px;background:#fff9e9;color:#2c574c;box-shadow:0 2px #d4cbb9;padding:0 14px}
+.findingAction #soloBar button svg{width:17px;height:17px}
+.findingAction #soloBar #traceGo,.findingAction #soloBar #traceSeal{background:#ee814c;color:white;box-shadow:0 2px #984829}
+.findingAction #soloBar button:hover:not(:disabled){filter:brightness(1.05)}
+.findingAction #hint{bottom:124px}
+#desk.findingAction #toast.show{bottom:117px}
+@media(max-height:800px){.findingAction #hint{bottom:115px}#desk.findingAction #toast.show{bottom:110px}}
+@media(max-width:1270px){#openArt{padding:8px;margin-left:3px}#openArt span{display:none}#choose b{max-width:clamp(76px,calc(50vw - 455px),135px)}}
+@media(max-width:1030px){#choose b{max-width:75px}#openArt{margin-left:1px}header .home .vr{margin:0 8px}.home .wordmark{font-size:21px;gap:4px}.home .wordmark img{width:32px}}
+@media(max-width:965px){.home .wordmark{font-size:0}.home #choose b{max-width:12vw}}
+@media(max-width:880px){#openArt{height:31px;width:30px;padding:5px}}
+@media(max-width:650px){
+ #openArt{border:0;background:none;margin:0;width:25px;padding:0}
+ .home .wordmark{display:none}
+ #choose b,.home #choose b{max-width:16vw}
+ #context .choice button[data-finder]{padding-inline:8px}
+ .finding #hint{bottom:calc(225px + env(safe-area-inset-bottom))}
+ #desk.findingAction #toast.show{bottom:calc(218px + env(safe-area-inset-bottom))}
+ .findingAction #soloBar button{padding:0 9px;font-size:12px;gap:4px}
+ .findingAction #soloBar{gap:6px}
+ .finding #hint{font-size:12px;max-width:96vw;text-align:center;white-space:normal;word-break:keep-all}
+}
+@media(max-width:410px){#context .choice button[data-finder]{font-size:11px;padding-inline:6px}}
+@media(max-width:350px){#openArt{display:none}.finding #context{left:44%}}

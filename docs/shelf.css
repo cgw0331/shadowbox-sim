@@ -1,0 +1,36 @@
+/* Attach and copy remain separate targets for dragging and editing. */
+.quickCopy{position:absolute;left:-2px;top:-2px;display:inline-flex;width:21px;height:21px;align-items:center;justify-content:center;color:#245c52;background:#fffff7;border:1px solid #c2d8ca;border-radius:7px;box-shadow:0 1px 3px #173d3233}
+.quickCopy svg{width:13px;height:13px;stroke-width:2.1}
+.quickCopy:hover,.quickCopy:focus-visible{background:#267563;color:#fffbe9}
+.addCell .stackTag{top:auto;left:auto;right:0;bottom:19px}
+#copyTray{height:35px;background:#d8eddf;color:#215848;box-shadow:0 2px #8cae98;gap:5px;padding:0 12px;border-radius:11px;font-size:14px}
+#copyTray:hover{background:#c5e7d3}
+#copyTray svg{width:17px;height:17px}
+@media(max-width:650px){.quickCopy{width:25px;height:25px}.quickCopy svg{width:15px;height:15px}}
+@media(max-width:350px){#soloBar:has(#copyTray) button{padding-inline:4px;gap:2px}#soloBar:has(#copyTray) button svg{display:none}}
+#desk.shelfCut #inspector{overflow-y:auto;scrollbar-width:thin}
+#desk.keepPreview #settings,#desk.keepPreview #layers,#desk.keepPreview #count{display:none}
+#desk.keepPreview #properties{display:block;margin:0;border:0;padding:0}
+#desk.keepPreview #inspector .panelhead h2:after{content:'재단 미리보기'}
+#desk.keepPreview .quickCopy{display:none}
+#desk.keepPreview #saveKeep,#desk #traceSlice{font-size:14px;border-radius:12px;color:#fff9e9;background:#f17d48;box-shadow:0 2px #984829;gap:5px;height:36px;padding:0 14px}
+#desk.keepPreview #saveKeep:hover,#desk #traceSlice:hover:not(:disabled){background:#e9703c}
+#desk.keepPreview #cancelKeep{font-size:14px;border-radius:12px;background:#fff9e9;color:#265947;height:36px;box-shadow:0 2px #c5bfa8;padding:0 16px}
+#soloBar #saveKeep svg,#desk #traceSlice svg{height:17px;width:17px}
+#context .choice #keepPin{background:#ffffff1c;color:#fff1c4;font-size:13px;gap:5px}
+#context .choice #keepPin[aria-pressed=true]{background:#ffe093;color:#50401d}
+.remainChoices{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 12px}
+.remainChoices button{min-width:0;display:grid;gap:0;border-radius:12px;overflow:hidden;border:2px solid #d7b6a5;background:#f8ede1;color:#984b37}
+.remainChoices button[aria-pressed=true]{background:#def0e6;border-color:#23816a;color:#235e4e}
+.remainChoices button:hover{box-shadow:0 0 0 2px #33695633}
+.remainChoices canvas{display:block;max-width:100%;width:100%;background:repeating-conic-gradient(#e8e6db 0 25%,#faf9f0 25% 50%) 0 0/18px 18px}
+.remainChoices span{display:flex;align-items:center;justify-content:center;font-size:14px;gap:4px;height:30px}
+.remainChoices svg{width:15px;height:15px}
+#desk.solo #context .choice:has(#keepPin) button{padding:0 11px}
+@media(max-width:1150px){#desk.solo #context .choice:has(#keepPin) button{font-size:13px;padding:0 8px}}
+@media(max-width:1020px){#desk.solo #context .choice:has(#keepPin) button{font-size:12px;padding:0 6px;min-width:0}#desk.solo #soloBar button{font-size:13px;padding:0 9px}#desk.solo #soloBar{gap:6px}}
+@media(max-width:650px){#desk.solo #context:has(#keepPin){left:calc(50% - 23px)}#desk.solo #context .choice:has(#keepPin) button{font-size:11px;padding:0 5px}#desk.solo #context .choice #keepPin svg{display:none}#desk.solo #soloBar button{font-size:12px;padding:0 7px;gap:3px}#desk.solo #soloBar button svg{display:none}#desk.solo #hint{font-size:12px;white-space:normal;width:93vw;text-align:center;word-break:keep-all}#desk.solo #context .choice:has(#keepPin) #tune{display:none}}
+@media(max-width:398px){#desk.solo #context .choice:has(#keepPin) button{letter-spacing:-.06em;padding:0 4px}#desk.solo #soloBar button{font-size:11px;padding-inline:6px}}
+
+#settings .shelfSpacing{display:flex;align-items:center;gap:6px;border-radius:9px;background:#eef2e5;color:#315b51;padding:9px 7px;font-size:13px;font-weight:650;cursor:pointer;margin-top:8px;line-height:1.45;word-break:keep-all}
+.shelfSpacing input{flex:none;width:16px;height:16px;accent-color:#286958;margin:0}

@@ -1,0 +1,12 @@
+#content:has(.formats) .finishPreview img{height:clamp(150px,min(45dvh,94dvh - 415px),460px)}
+.formats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0 8px}
+.formats button{border:1px solid #cfdbce;min-height:56px;gap:12px;background:#e8f0e3;border-radius:13px;color:#275749;font-size:15px;text-align:left}
+.formats button:hover{background:#dce9d7}
+.formats svg{width:24px;height:24px}
+.formats small{display:block;margin-top:3px;font-size:12px;color:#436956;letter-spacing:0}
+#exportInfo{line-height:1.4;font-size:13px;color:#476454;word-break:keep-all}
+#openProject{margin-top:8px;background:#e6eee4;color:#22564d}
+#openProject small{color:#517063;font-size:13px}
+#desk.reversePaint #inspector .panelhead h2:after{content:"뒷면 색칠"}
+@media(max-width:520px){.formats button{font-size:14px;gap:6px}.formats svg{width:17px}.formats small{font-size:11px}}
+@media(max-width:400px){.formats svg{display:none}}

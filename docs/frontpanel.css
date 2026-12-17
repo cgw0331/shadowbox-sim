@@ -1,0 +1,65 @@
+/* The floating panel is a sibling of the tools, so it never changes the
+   canvas bounds, zoom, or rotation origin when enlarged, folded or moved. */
+@media(min-width:651px){
+ #desk.reverse #leftSide{top:auto;bottom:clamp(18px,4vh,58px);transform:none}
+}
+#desk.reverse #monitor,#desk.reverse #monitor.bigger:not(.collapsed){
+ position:absolute;z-index:4;display:grid;
+ grid-template-rows:29px minmax(0,1fr) 29px 28px;
+ gap:6px;padding:8px 10px 10px;left:12px;top:12px;
+ width:210px;height:280px;min-width:0;border-radius:17px;
+ box-shadow:0 3px 0 #d7d2be,0 8px 18px #18363244,0 12px 36px #122f2b26;
+ container-type:inline-size;overscroll-behavior:contain
+}
+#desk #monitor span{display:flex;align-items:stretch;justify-content:space-between;gap:3px}
+#desk #monitor button{
+ border-radius:9px;font-size:14px;color:#235949;gap:3px;letter-spacing:-.04em;
+ min-width:26px;line-height:1.2;touch-action:manipulation
+}
+#desk #monitor button:hover:not(:disabled){background:#e4e8d6;color:#225446}
+#desk #monitor button svg{width:17px;height:17px}
+#desk #monitor #frontGrip{flex:1;justify-content:flex-start;cursor:grab;touch-action:none;font-size:15px;gap:4px}
+#desk #monitor #frontGrip:active{cursor:grabbing;transform:none}
+#desk #monitor #frontGrip svg{color:#71887d;width:14px}
+#desk #monitor #monitorZoom{background:#e2eddc}
+#desk #monitor #frontPreview{
+ display:block;width:100%;height:100%;margin:0;min-height:0;min-width:0;
+ object-fit:fill;cursor:zoom-in;touch-action:none;border-radius:11px;
+ background:radial-gradient(ellipse at 50% 40%,#f8f4e8,#e7e4d3);
+ box-shadow:inset 0 1px 4px #614c3030
+}
+#desk #monitor #frontPreview.canPan{cursor:grab}
+#desk #monitor #frontPreview.panning{cursor:grabbing}
+#desk #monitor .frontZoom{background:#efeddf;border-radius:10px;gap:0;align-items:stretch}
+#desk #monitor .frontZoom button{flex:1}
+#desk #monitor #frontFit{flex:1.45;background:#dfebdb;font-size:13px}
+#desk #frontPercent{
+ display:flex;align-items:center;justify-content:center;min-width:53px;
+ color:#315648;font-size:14px;letter-spacing:-.01em;font-weight:700;
+ font-variant-numeric:tabular-nums
+}
+#desk #monitor .frontModes{gap:4px}
+#desk #monitor .frontModes button{
+ margin:0;flex:1;height:100%;min-width:0;background:#efeadd;
+ color:#3a6458;font-size:13px;text-decoration:none
+}
+#desk #monitor .frontModes button[aria-pressed=true]{background:#276d5d;color:#fffdf1}
+#desk #monitor #monitorAll[hidden]{display:none}
+#desk.reverse #monitor.collapsed{
+ display:flex;align-items:stretch;justify-content:stretch;padding:5px 9px;
+ border-radius:14px
+}
+#desk #monitor.collapsed .frontHead{width:100%}
+#desk #monitor.collapsed :is(.frontZoom,.frontModes,#monitorZoom,#frontPreview){display:none}
+@container(max-width:167px){
+ #desk #monitor #frontGrip{font-size:14px;gap:2px}
+ #desk #monitor .frontModes button{font-size:12px}
+ #desk #monitor #frontFit{font-size:12px}
+ #desk #monitor #frontPercent{font-size:13px;min-width:48px}
+}
+@media(max-width:650px),(max-height:670px){
+ #desk.reverse #monitor,#desk.reverse #monitor.bigger:not(.collapsed){
+  grid-template-rows:26px minmax(0,1fr) 26px 26px;
+  padding:5px 7px 7px;gap:4px;border-radius:13px
+ }
+}
