@@ -116,7 +116,7 @@ class Studio {
  sprite(l){
   const cached=this.sprites.get(l.id),ops=l.ops||[],token=l.rev||'';
   const sameSource=cached&&cached.stock===l.stock&&cached.fragment===l.fragment&&cached.spec===l.frame;
-  if(sameSource&&cached.token===token)return cached;
+  if(sameSource&&cached.token===token&&(!l.edgeStrokes?.length||cached.edgeBond===l.bond))return cached;
   const source=sameSource&&cached.source?cached.source:this.original(l);
   const inkOps=ops.filter(op=>!reliefMode(op));
   const shaped=!!l.fragment||ops.some(op=>['erasePart','inside','outside','restore','trim'].includes(op.mode));
@@ -128,6 +128,7 @@ class Studio {
   const m={...source,tex,source,token,stock:l.stock,backOps:l.backOps,spec:l.frame,fragment:l.fragment,shaped,shapeKey,rasterKey};
   m.edgeTint=l.edgeInk||(l.id==='base'?'#c4aa7c':l.frame||l.fragment?.frame?'#ead5a0':'#ffefc6');
   m.edge=reuse&&cached.edgeTint===m.edgeTint?cached.edge:l.id==='base'&&!l.edgeInk?this.base.edge:colorCopy(tex,m.edgeTint);
+  m.edgeBond=l.bond;EdgeInk.bind(m,l,cached);
   if(l.id!=='base')m.shadow=reuse?cached.shadow:softShadow(tex);
   const reliefOps=ops.filter(reliefMode);
   if(reliefOps.length||m.seed){
@@ -156,6 +157,14 @@ class Studio {
     m.range=[zmin,zmax]
    }
   }
+  // Recolouring a wall cannot move a contact. During a stroke preserve
+  // the identity used by the seating, pressure and tape contour caches.
+  if(reuse&&typeof gesture!=='undefined'&&gesture?.type==='wall'&&gesture.l===l&&
+     m.field===cached.field&&m.tex===cached.tex&&m.edgeTint===cached.edgeTint){
+   Object.assign(cached,{edgePaint:m.edgePaint,supportInk:m.supportInk,wallKey:m.wallKey,token});
+   if(cached.bleedView){cached.bleedView=null}
+   return cached
+  }
   this.sprites.set(l.id,m);return m
  }
  // A thin frame may expose the old printed margin. Extend just the backing,
@@ -172,7 +181,9 @@ class Studio {
   }
   const ops=l.ops||[];
   const tex=ops.some(op=>!reliefMode(op))?Pieces.raster(this.bleedSource,ops):this.bleedSource;
-  return m.bleedView={...m,tex,front:null,coated:null,shine:null}
+  const layer=m.bleedView={...m,tex,front:null,coated:null,shine:null};
+  if(l.edgeMatch)EdgeInk.bind(layer,l);
+  return layer
  }
  // Thumbnails reuse the front of the same mesh rendered on the table.
  shaded(m,layer){
@@ -320,6 +331,8 @@ class Studio {
   const wide=Math.abs(a)*extent.w+Math.abs(skew)*extent.h+Math.abs(projX)*distance,high=extent.h*d+Math.abs(projY)*distance;
   const [avW,avH]=this.viewport;
   let scale=output?Math.min(vw/(wide+110),vh/(high+118)):Math.min(avW/Math.max(extent.w,wide),avH/Math.max(extent.h,high))*this.zoom;
+  // Keep the entire turn in frame at a constant camera distance.
+  if(output&&this.stableTurn)scale=Math.min(scale,vw/(Math.hypot(extent.w,Math.abs(sn)*extent.h+d*distance)+110));
   if(one&&!output)scale=Math.min(scale*.89,5*this.zoom);
   const cx=output?vw/2:this.mx+this.pan[0],cy=output?vh/2:this.my+this.pan[1];
   if(!output){this.ports.clear();this.rearSprites.clear();this.unit=scale}
@@ -339,7 +352,7 @@ class Studio {
    const x=one&&!joined?0:l.x,y=one&&!joined?0:l.y;
    return {l,i,base,m,raw,x,y,z:zAt(i)}
   });
-  const inMotion=!!this.turning&&!output;
+  const inMotion=!!this.turning&&(!output||!!this.turning.preview);
   const dense=inMotion&&surfaces.filter(s=>s.m.field&&!s.raw).length>=8;
   const weave=held?last.weave:Weave.resolve(surfaces,{stepX,stepY,back,spread});
   if(!output){
@@ -347,7 +360,8 @@ class Studio {
    if(!held)this.bendFrame=layers.length>=5?{seating,layers,yaw,pitch,back,spread,weave}:null
   }
   // First cast each plane's shadows onto its backing, then draw the sheets.
-  function shadow({l,i,base,m,raw,x,y,z}){
+  function shadow(sheet){
+   const {l,i,base,m,raw,x,y,z}=sheet;
    if(back)return;
    if(base){
     plane(z);c.save();c.shadowColor='rgba(5,30,27,'+(.48*Math.abs(a))+')';c.shadowOffsetX=scale*dpr*14;c.shadowOffsetY=scale*dpr*30;c.shadowBlur=Math.max(1,scale*dpr*44);
@@ -365,7 +379,7 @@ class Studio {
     const thickness=bulk(l);
     plane(z,x,y);
     c.save();weave?.clip(c,i);
-    BlackTape.draw(c,m,stepX,stepY,contacts[i].height,thickness,contacts[i],false);
+    sheet.edgePads=BlackTape.draw(c,m,stepX,stepY,contacts[i].height,thickness,contacts[i],false);
     // Tight contact shadow in front view. The side walls take over on tilt.
     const contact=1-Math.min(1,Math.hypot(stepX,stepY)*3);
     if(contact>0&&l.bond==='black'&&l.gap>0&&!m.field){
@@ -409,11 +423,12 @@ class Studio {
    const live=!output&&this.glazing?.id===l.id?this.glazing.op:null;
    const local=!back&&!pure&&(l.glaze?.length||live);
    const tex=local?Varnish.texture(l,m,live,yaw,pitch):stock.tex;
-   const field=stock.field&&!raw;
+   // Varying pigment needs a real contour even on unembossed paper.
+   const field=(stock.field||m.edgePaint?.rgb)&&!raw;
    const preview=inMotion||adjusting===l;
    if(field&&(Math.abs(yaw)>1.18||preview&&PaperMesh.software())){
     const opposite=back?m.tex:Reverse.rear(this,m,thickness,false).tex;
-    const view=Grazing.render(stock,tex,dir*yaw,dir*pitch,thickness,m.edgeTint,opposite,dense?'stack':preview);
+    const view=Grazing.render(stock,tex,dir*yaw,dir*pitch,thickness,m.edgePaint,opposite,dense?'stack':preview);
     if(!output)this.ports.get(l.id).raster={view,direct:true};
     c.save();c.translate(m.x,m.y);
     // Remove in-plane foreshortening: the direct renderer already includes it.
@@ -422,7 +437,7 @@ class Studio {
     if(!back&&l.resin&&!pure&&!local)this.coat(c,l,{x:view.x,y:view.y,w:view.canvas.width,h:view.canvas.height,tex:view.canvas},now,output);
     c.restore()
    }else if(field){
-    const view=PaperMesh.render(stock.field,tex,dir*yaw,dir*pitch,thickness,m.edgeTint,stock.tex);
+    const view=PaperMesh.render(stock.field,tex,dir*yaw,dir*pitch,thickness,m.edgePaint,stock.tex);
     if(!output)this.ports.get(l.id).raster={view,direct:false};
     const px=m.x+view.x,py=m.y+view.y;
     c.drawImage(view.canvas,px,py);
@@ -441,7 +456,8 @@ class Studio {
     c.drawImage(tex,m.x,m.y);
     if(!back&&!pure&&!local)this.coat(c,l,m,now,output)
    }
-   if(back&&i>0&&(l.bond||l.gap>0)&&contacts[i].height>.05)BlackTape.draw(c,m,-stepX,-stepY,contacts[i].height,0,contacts[i],true);
+   if(back&&i>0&&(l.bond||l.gap>0)&&contacts[i].height>.05)sheet.edgePads=BlackTape.draw(c,m,-stepX,-stepY,contacts[i].height,0,contacts[i],true);
+   if(!output&&sheet.edgePads)this.ports.get(l.id).edgePads=sheet.edgePads;
    c.restore();
    if(isolate&&!reuse&&l===adjusting)c=last.buffers.above.getContext('2d')
   }

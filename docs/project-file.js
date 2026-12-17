@@ -90,9 +90,11 @@ const ProjectFile=(()=>{
   function strokes(ops,type){
    check(Array.isArray(ops));operations+=ops.length;check(operations<=30000);
    for(const op of ops){
-    record(op,type==='glaze'?'points radius kind':op.mode==='curl'?'mode points radius rise tip':
+    record(op,type==='edgeStrokes'?'points radius color opacity':type==='glaze'?'points radius kind':op.mode==='curl'?'mode points radius rise tip':
      op.mode==='bend'?'mode points radius height':'mode points radius force color opacity instant sculpt auto all mask');
-    if(type==='glaze')check([0,1,2].includes(op.kind));
+    if(type==='edgeStrokes'){
+     color(op.color);if('opacity' in op)number(op.opacity,0,1)
+    }else if(type==='glaze')check([0,1,2].includes(op.kind));
     else{
      const paint=['paint','unpaint'].includes(op.mode);
      check(paint||type==='ops'&&['trim','restore','erasePart','inside','outside','raise','dent','edge','smooth','unpress','curl','bend'].includes(op.mode));
@@ -117,12 +119,12 @@ const ProjectFile=(()=>{
    }
   }
   function paper(l,base=false,attached=false,anchors=null){
-   record(l,'id part name rev x y gap resin hidden ops glaze backOps bond tapedTo tapeLift plane fromBase forceTop rim frame edgeInk attached fragment custom index rootName back');
+   record(l,'id part name rev x y gap resin hidden ops glaze backOps bond tapedTo tapeLift plane fromBase forceTop rim frame edgeInk edgeMatch edgeSupports edgeStrokes attached fragment custom index rootName back');
    id(l.id);id(l.part);label(l.name);
    check(!ids.has(l.id)&&ids.size<1+(design.pieceLimit||32));ids.add(l.id);
    check((l.id==='base')===base);
    for(const key of ['rev','plane','back'])if(key in l)id(l[key]);
-   for(const key of ['hidden','fromBase','forceTop','rim'])if(key in l)check(typeof l[key]==='boolean');
+   for(const key of ['hidden','fromBase','forceTop','rim','edgeMatch','edgeSupports'])if(key in l)check(typeof l[key]==='boolean');
    if('bond' in l)check(['paste','tape','black','foam'].includes(l.bond));
    if('tapedTo' in l||'tapeLift' in l){
     id(l.tapedTo);number(l.tapeLift,-10000,10000);
@@ -151,7 +153,7 @@ const ProjectFile=(()=>{
     check(end===p.d.length&&count===0)
    }
    check(base||l.frame||l.fragment||l.custom||cuts.has(l.part));
-   for(const key of ['ops','glaze','backOps'])if(key in l)strokes(l[key],key);
+   for(const key of ['ops','glaze','backOps','edgeStrokes'])if(key in l)strokes(l[key],key);
    if('attached' in l){
     check(!attached&&Array.isArray(l.attached));
     // A joint can reach only its own root or a previously validated member.
@@ -238,12 +240,13 @@ const ProjectFile=(()=>{
    const summary='레이어 '+state.layers.length+'개와 선반 조각 '+state.tray.length+'개를 불러와요. ';
    confirmBox('‘'+title+'’ 작업 파일을 열까요?',summary+note,'열기',async()=>{
     if(loading||gesture)return;
-    const prior=custom?null:current===design?snapState():localCache[design.id]||get('desk.'+design.id,null)||starter(design);
+    let prior;
+    if(!custom)try{prior=current===design?snapState():await readDraft(design.id)||starter(design)}
+    catch{toast(draftError,5000);return}
     if(rear)Reverse.registerBack(state.customBack,rear);
-    await openCard(design,state);
-    if(current!==design||S.layers[0]?.id!=='base')return;
+    let saved=await openCard(design,state);
+    if(saved===undefined||current!==design||S.layers[0]?.id!=='base')return;
     if(prior){undo.push(prior);byId('undo').disabled=false}
-    let saved=true;
     try{
      if(rear)await file('back.'+state.customBack,png(rear,rear.width,rear.height));
      if(custom)await MyArt.remember(design);

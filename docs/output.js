@@ -1,22 +1,77 @@
 'use strict';
 const Output=(()=>{
+ English.add({
+  'GIF 저장':'Save GIF',
+  '이 시점부터 360° 회전하는 GIF 저장':'Save a 360° GIF starting from this view',
+  'GIF 만드는 중':'Creating GIF',
+  'GIF 저장을 취소했어요.':'GIF export canceled.',
+  'GIF를 만들지 못했어요. 다시 시도해 주세요.':'Could not create the GIF. Please try again.',
+  'GLB는 종이와 검은 테이프를 하나로 저장해요. 액자는 PNG와 GIF에만 담겨요.':'GLB combines the paper and black tape in one model. Frames appear in PNG and GIF only.'
+ });
  function loadButton(){
   const before=byId('importBtn'),file=byId('projectIn');
   before.insertAdjacentHTML('afterend','<button class="importbtn" id="openProject">'+icon('gallery')+'작업 파일 열기 <small>.SB</small></button>');
   file.onchange=()=>{const f=file.files?.[0];file.value='';if(f)ProjectFile.open(f)};
   action('openProject',()=>file.click())
  }
- function bind(title){
-  title.insertAdjacentHTML('afterend','<div class="formats"><button id="saveModel">'+icon('cube')+'<span>3D 모델 저장<small>GLB · Blender</small></span></button>'+
-   '<button id="saveSource">'+icon('layers')+'<span>작업 파일 저장<small>.SB · 이어 만들기</small></span></button></div>'+
-   '<div id="exportInfo" role="status">보이는 종이와 검은 테이프를 3D 모델 하나로 저장해요. 액자는 PNG에만 적용돼요.</div>');
-  const info=byId('exportInfo');
+ function downloadFile(blob,name){
+  const a=document.createElement('a'),url=URL.createObjectURL(blob);
+  a.href=url;a.download=name;document.body.appendChild(a);
+  a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ }
+ function bind(title,exhibit){
+  const settings=title.parentElement;
+  byId('savePic').insertAdjacentHTML('afterend','<button class="secondary" id="saveGif" title="이 시점부터 360° 회전하는 GIF 저장">'+icon('turn')+'GIF 저장</button>');
+  settings.querySelector('.exhibitSaveHint').insertAdjacentHTML('afterend',
+   '<div id="gifProgress" hidden><progress id="gifMeter" value="0" max="100" aria-label="GIF 만드는 중"></progress><span id="gifPercent">0%</span><button id="cancelGif">취소</button></div>'+
+   '<div class="formats"><button id="saveModel">'+icon('cube')+'<span>3D 모델 저장<small>GLB · Blender</small></span></button>'+
+   '<button id="saveSource">'+icon('layers')+'<span>작업 파일 저장<small>.SB · 이어 만들기</small></span></button></div>');
+  byId('collect').insertAdjacentHTML('afterend','<div id="exportInfo" role="status">GLB는 종이와 검은 테이프를 하나로 저장해요. 액자는 PNG와 GIF에만 담겨요.</div>');
+  const info=byId('exportInfo'),viewer=byId('content').querySelector('.finishViewer');
+  const progress=byId('gifProgress'),meter=byId('gifMeter'),pct=byId('gifPercent');
   const label=()=>title.value.trim()||current.title;
+  const filename=()=>label().replace(/[\\/?%*:|"<>]/g,'_');
   let busy=false;
   function lock(flag){
    busy=flag;
-   for(const id of ['saveSource','saveModel','savePic','collect'])byId(id).disabled=flag
+   for(const id of ['saveSource','saveModel','savePic','saveGif','collect'])byId(id).disabled=flag
   }
+  action('saveGif',async()=>{
+   if(busy)return;
+   const name=filename(),abort=new AbortController();
+   const cancel=()=>abort.abort();
+   const onClose=()=>{if(!modal.open||!info.isConnected)cancel()};
+   lock(true);viewer.inert=true;title.disabled=true;
+   settings.querySelector('.exhibitOptions').inert=true;
+   progress.hidden=false;meter.value=0;pct.textContent='0%';
+   info.textContent='GIF 만드는 중';
+   action('cancelGif',cancel);
+   modal.addEventListener('close',onClose);
+   try{
+    const blob=await Turntable.build(exhibit,f=>{
+     onClose();
+     if(abort.signal.aborted)return;
+     meter.value=Math.round(clamp(f,0,1)*100);pct.textContent=meter.value+'%'
+    },abort.signal);
+    if(!info.isConnected||!modal.open)return;
+    if(abort.signal.aborted){info.textContent='GIF 저장을 취소했어요.';return}
+    downloadFile(blob,name+'.gif');
+    info.textContent='GIF · 360° · '+(blob.size/1048576).toFixed(1)+' MB'
+   }catch(err){
+    if(!info.isConnected||!modal.open)return;
+    if(abort.signal.aborted||err.name==='AbortError')info.textContent='GIF 저장을 취소했어요.';
+    else{
+     console.warn('GIF export',err);
+     info.textContent='GIF를 만들지 못했어요. 다시 시도해 주세요.'
+    }
+   }finally{
+    modal.removeEventListener('close',onClose);
+    if(info.isConnected){
+     viewer.inert=false;settings.querySelector('.exhibitOptions').inert=false;
+     title.disabled=false;progress.hidden=true;lock(false)
+    }
+   }
+  });
   action('saveSource',async()=>{
    if(busy)return;
    lock(true);
@@ -29,7 +84,7 @@ const Output=(()=>{
   action('saveModel',async()=>{
    if(busy)return;
    lock(true);
-   const name=label().replace(/[\\/?%*:|"<>]/g,'_');
+   const name=filename();
    try{
     info.textContent='모델을 준비하고 있어요.';
     const blob=await GLB.build(S,(f,part)=>{
@@ -37,9 +92,7 @@ const Output=(()=>{
      info.textContent='3D 모델 만드는 중 · '+Math.round(f*100)+'%  '+(part||'')
     });
     if(!info.isConnected||!modal.open)return;
-    const a=document.createElement('a'),url=URL.createObjectURL(blob);
-    a.href=url;a.download=name+'.glb';document.body.appendChild(a);
-    a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    downloadFile(blob,name+'.glb');
     info.textContent='GLB · '+(blob.size/1048576).toFixed(1)+' MB  ·  Blender의 파일 → 가져오기 → glTF 2.0에서 여세요.'
    }catch(err){
     if(modal.open&&info.isConnected){

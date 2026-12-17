@@ -8,18 +8,25 @@ const PaperMesh=(()=>{
   uniform highp sampler2D grid;
   uniform bool walls;
   uniform bool instant;
+  #ifdef LOCAL_GPU
+  uniform bool direct,underside;
+  uniform vec4 eye;
+  uniform float invDepth;
+  #endif
   uniform vec2 origin,extent,sz,slope;
   uniform float thickness,drop;
   uniform vec3 lamp,halfway;
   layout(location=0) in vec4 segment;
   layout(location=1) in vec2 corner;
+  layout(location=2) in vec3 wallInk;
+  flat out vec3 edge;
   out vec2 uv;
   out float brightness;
   vec2 node(ivec2 p){return texelFetch(grid,p,0).rg;}
   float spec(float n){n=max(n,0.);n*=n;n*=n;n*=n;return n*n;}
   void main(){
     ivec2 count=textureSize(grid,0),last=count-1;
-    vec2 xy;float z;
+    vec2 xy;float z;edge=wallInk;
     if(walls){
       float endp=corner.x,lower=corner.y;
       xy=segment.xy+endp*vec2(segment.z,1.-segment.z);
@@ -34,6 +41,13 @@ const PaperMesh=(()=>{
       float bulk=thickness*(1.-(instant?.999:.99)*pressed)*lower;
       z=mat.x-bulk;xy.y+=drop*bulk;
       brightness=(.93+.09*segment.w*mix(lamp.x,lamp.y,segment.z))*(1.-.19*lower);
+      #ifdef LOCAL_GPU
+      if(direct){
+        float incidence=clamp(eye.x*5.,0.,1.);
+        brightness=(.93+.09*incidence*segment.w*mix(lamp.x,lamp.y,segment.z))
+                   *(.905+.095*incidence*(1.-2.*lower));
+      }
+      #endif
       if(instant)brightness*=1.-.24*pressed;
     }else{
       int id=gl_VertexID;
@@ -49,8 +63,29 @@ const PaperMesh=(()=>{
       // Compressed fibers darken gently as the pale cut face rolls under.
       brightness=instant ? clamp(1.12*key+.31*shine-.075*material.y,-.6,.58)
                          : clamp(.93*key+.22*shine,-.55,.55);
+      #ifdef LOCAL_GPU
+      if(direct){
+        brightness*=clamp(eye.x*5.,0.,1.);
+        if(underside){
+          float bulk=thickness*(1.-(instant?.999:.99)*clamp(material.y,0.,1.));
+          z-=bulk;brightness*=-.74;
+        }
+      }
+      #endif
     }
     uv=xy/sz;
+    #ifdef LOCAL_GPU
+    if(direct){
+      // At grazing angles the inverse of the sheet plane is singular.
+      // Project the entire paper and depth-test along the viewing ray.
+      float t=eye.w*xy.y+eye.z*z;
+      vec2 screen=vec2(eye.x*xy.x+eye.y*t,eye.z*xy.y-eye.w*z);
+      float depth=-eye.y*xy.x+eye.x*t;
+      vec2 projected=2.*(screen-origin)/extent-1.;
+      gl_Position=vec4(projected.x,-projected.y,-depth*invDepth,1.);
+      return;
+    }
+    #endif
     // The outer studio projects the in-plane axes. Only project height here.
     vec2 ndc=2.*(xy+z*slope-origin)/extent-1.;
     gl_Position=vec4(ndc.x,-ndc.y,-z/256.,1.);
@@ -59,7 +94,7 @@ const PaperMesh=(()=>{
   precision highp float;
   uniform bool walls;
   uniform sampler2D pigment;
-  uniform vec3 edge;
+  flat in vec3 edge;
   in vec2 uv;
   in float brightness;
   out vec4 color;
@@ -70,18 +105,20 @@ const PaperMesh=(()=>{
     vec3 glint=vec3(1.,.980392,.92941)*max(brightness,0.)*.25*ink.a;
     color=vec4(ink.rgb*(1.+.86*min(brightness,0.)+.36*max(brightness,0.))+glint,ink.a);
   }`;
-  const results=new WeakMap(),flat=new WeakMap();
+  const flat=new WeakMap();
   const sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
   let gpu=null,disabled=false;
-  function engine(){
-    const surface=sheet(1,1);
-    const gl=surface.getContext('webgl2',{alpha:true,depth:true,stencil:false,antialias:true,
+  function engine(local=null){
+    const surface=local?.canvas||sheet(1,1);
+    const gl=local||surface.getContext('webgl2',{alpha:true,depth:true,stencil:false,antialias:true,
       premultipliedAlpha:true,preserveDrawingBuffer:false});
     if(!gl)throw Error('WebGL2 unavailable');
-    surface.addEventListener('webglcontextlost',()=>{disabled=true;gpu=null});
+    if(!local)surface.addEventListener('webglcontextlost',()=>{disabled=true;gpu=null});
     const program=gl.createProgram();
     for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
-      const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);
+      const sh=gl.createShader(type);
+      gl.shaderSource(sh,local?src.replace('#version 300 es','#version 300 es\n#define LOCAL_GPU'):src);
+      gl.compileShader(sh);
       if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
       gl.attachShader(program,sh);gl.deleteShader(sh);
     }
@@ -89,8 +126,9 @@ const PaperMesh=(()=>{
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     const u={};
-    for(const k of ['grid','pigment','walls','instant','origin','extent','sz','slope','thickness','drop','lamp','halfway','edge'])
+    for(const k of ['grid','pigment','walls','instant','origin','extent','sz','slope','thickness','drop','lamp','halfway'])
       u[k]=gl.getUniformLocation(program,k);
+    if(local)for(const k of ['direct','underside','eye','invDepth'])u[k]=gl.getUniformLocation(program,k);
     gl.uniform1i(u.pigment,0);gl.uniform1i(u.grid,1);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -101,7 +139,7 @@ const PaperMesh=(()=>{
     gl.vertexAttribPointer(1,2,gl.UNSIGNED_BYTE,false,0,0);
     gl.vertexAttribDivisor(1,0);
     const max=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
-    return {gl,surface,u,corners,max,pool:[],clock:0};
+    return {gl,surface,u,corners,max,pool:[],clock:0,cache:new WeakMap()};
   }
   function texture(gl,filter){
     const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -110,27 +148,9 @@ const PaperMesh=(()=>{
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return tex;
   }
-  const boundaries=new WeakMap();
-  function contour(tex){
-    const cached=boundaries.get(tex);
-    if(cached)return cached;
-    const w=tex.width,h=tex.height,a=tex.getContext('2d').getImageData(0,0,w,h).data;
-    const segments=[];
-    for(let y=0;y<=h&&segments.length<320000;y++){
-      let left=false;
-      for(let x=0,j=y*w*4+3;x<=w;x++,j+=4){
-        const solid=y<h&&x<w&&a[j]>=96;
-        if(solid!==left)segments.push(x,y,0,solid?-1:1);
-        if(x<w&&solid!==(y>0&&a[j-w*4]>=96))segments.push(x,y,1,solid?-1:1);
-        left=solid;
-      }
-    }
-    const data=new Int16Array(segments);
-    boundaries.set(tex,data);
-    return data;
-  }
-  function upload(tex,f,cut){
-    const {gl,pool}=gpu,{cols,rows,top,press}=f;
+  const contour=tex=>EdgeInk.contour(tex);
+  function upload(work,tex,f,cut,edgeColor,opposite){
+    const {gl,pool}=work,{cols,rows,top,press}=f;
     // A full card can carry many small reliefs. Count their actual grid,
     // index and texture storage to avoid cycling every layer through 8 slots.
     // Gloss changes the print as the camera moves, but the cut stays put.
@@ -147,18 +167,34 @@ const PaperMesh=(()=>{
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
     }
-    if(obj.cut!==cut){
-      const data=contour(cut);
+    if(opposite&&obj.back!==opposite){
+      gl.activeTexture(gl.TEXTURE0);
+      obj.reverse??=texture(gl,gl.LINEAR);gl.bindTexture(gl.TEXTURE_2D,obj.reverse);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,opposite);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+      obj.back=opposite;
+    }
+    const data=edgeColor?.contour||contour(cut);
+    if(obj.segs!==data){
+      obj.segs=data;
       obj.cut=cut;obj.segments=data.length/4;
       gl.bindBuffer(gl.ARRAY_BUFFER,obj.walls);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
     }
-    obj.bytes=tex.width*tex.height*4+cols*rows*24+obj.segments*8;
-    obj.clock=++gpu.clock;
+    // One 8-bit colour per extruded contour segment. A uniform ink uses
+    // the constant vertex attribute and does not allocate a colour buffer.
+    const rgb=edgeColor?.rgb;
+    if(rgb&&obj.rgb!==rgb){
+      obj.inkBuffer??=gl.createBuffer();obj.rgb=rgb;
+      gl.bindBuffer(gl.ARRAY_BUFFER,obj.inkBuffer);gl.bufferData(gl.ARRAY_BUFFER,rgb,gl.DYNAMIC_DRAW)
+    }
+    obj.bytes=tex.width*tex.height*(obj.back?8:4)+cols*rows*24+obj.segments*8+(obj.rgb?.byteLength||0);
+    obj.clock=++work.clock;
     let total=pool.reduce((sum,o)=>sum+o.bytes,0);
     while(pool.length>1&&(pool.length>40||total>96*1024*1024)){
       const old=pool.reduce((a,b)=>a.clock<b.clock?a:b);
-      gl.deleteTexture(old.ink);gl.deleteTexture(old.grid);
-      gl.deleteBuffer(old.walls);gl.deleteBuffer(old.faces);
+      gl.deleteTexture(old.ink);gl.deleteTexture(old.grid);if(old.reverse)gl.deleteTexture(old.reverse);
+      gl.deleteBuffer(old.walls);gl.deleteBuffer(old.faces);if(old.inkBuffer)gl.deleteBuffer(old.inkBuffer);
       total-=old.bytes;pool.splice(pool.indexOf(old),1);
     }
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,obj.ink);
@@ -188,26 +224,38 @@ const PaperMesh=(()=>{
     }
     return obj;
   }
-  function draw(f,tex,yaw,pitch,thickness,edgeColor,cut){
-    if(!gpu)gpu=engine();
-    const {gl,u,surface,max}=gpu;
+  function draw(work,f,tex,yaw,pitch,thickness,edgeColor,cut,opposite=null){
+    const {gl,u,surface,max}=work;
     if(gl.isContextLost())throw Error('WebGL2 context lost');
-    const obj=upload(tex,f,cut),w=tex.width,h=tex.height;
+    const obj=upload(work,tex,f,cut,edgeColor,opposite),w=tex.width,h=tex.height;
     const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
     const px=sy/Math.max(.001,cy*cp),py=-sp/Math.max(.001,cp);
     const drop=.82*Math.max(0,1-1.2*Math.hypot(px,py));
     const lo=obj.lo-thickness,hi=obj.hi;
-    const x=Math.floor(Math.min(px*lo,px*hi))-1,y=Math.floor(Math.min(py*lo,py*hi))-1;
-    const width=w+Math.ceil(Math.max(px*lo,px*hi))+1-x;
-    const height=h+Math.ceil(Math.max(py*lo,py*hi)+drop*thickness)+1-y;
+    let x,y,width,height;
+    if(u.direct){
+      gl.uniform1i(u.direct,opposite?1:0);gl.uniform1i(u.underside,0);
+    }
+    if(opposite){
+      // Bound the projected 3D box, not the unbounded height / cos(yaw).
+      const zx=sy*cp,xy=sy*sp*h;
+      x=Math.floor(Math.min(0,xy)+Math.min(zx*lo,zx*hi))-1;
+      y=Math.floor(Math.min(-sp*lo,-sp*hi))-1;
+      width=Math.ceil(cy*w+Math.max(0,xy)+Math.max(zx*lo,zx*hi))+1-x;
+      height=Math.ceil(cp*h+Math.max(-sp*lo,-sp*hi))+1-y;
+      gl.uniform4f(u.eye,cy,sy,cp,sp);
+      gl.uniform1f(u.invDepth,1/(w+h+Math.max(-lo,hi)+1));
+    }else{
+      x=Math.floor(Math.min(px*lo,px*hi))-1;y=Math.floor(Math.min(py*lo,py*hi))-1;
+      width=w+Math.ceil(Math.max(px*lo,px*hi))+1-x;
+      height=h+Math.ceil(Math.max(py*lo,py*hi)+drop*thickness)+1-y;
+    }
     if(width>max||height>max)throw Error('Paper surface exceeds GPU limits');
     if(surface.width<width)surface.width=Math.min(max,Math.ceil(width/64)*64);
     if(surface.height<height)surface.height=Math.min(max,Math.ceil(height/64)*64);
     const offset=surface.height-height;
     gl.viewport(0,offset,width,height);gl.scissor(0,offset,width,height);
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    const rgb=parseInt(edgeColor.slice(1),16);
-    gl.uniform3f(u.edge,((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255);
     gl.uniform2f(u.origin,x,y);gl.uniform2f(u.extent,width,height);
     gl.uniform2f(u.sz,w,h);gl.uniform2f(u.slope,px,py);
     gl.uniform1i(u.instant,f.instant?1:0);
@@ -220,30 +268,66 @@ const PaperMesh=(()=>{
       gl.uniform1i(u.walls,1);gl.enableVertexAttribArray(1);
       gl.bindBuffer(gl.ARRAY_BUFFER,obj.walls);gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0,4,gl.SHORT,false,0,0);gl.vertexAttribDivisor(0,1);
+      if(edgeColor.rgb){
+        gl.bindBuffer(gl.ARRAY_BUFFER,obj.inkBuffer);gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2,3,gl.UNSIGNED_BYTE,true,0,0);gl.vertexAttribDivisor(2,1)
+      }else{
+        const rgb=parseInt(edgeColor.slice(1),16);
+        gl.vertexAttrib3f(2,((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255)
+      }
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,obj.segments);
+      if(edgeColor.rgb){gl.vertexAttribDivisor(2,0);gl.disableVertexAttribArray(2)}
       gl.vertexAttribDivisor(0,0);gl.disableVertexAttribArray(0);gl.disableVertexAttribArray(1);
     }
     gl.uniform1i(u.walls,0);
+    if(opposite){gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK)}
     gl.drawElements(gl.TRIANGLE_STRIP,obj.count,gl.UNSIGNED_INT,0);
+    if(opposite){
+      // A curled edge may expose the opposite printed side of this sheet.
+      gl.cullFace(gl.FRONT);gl.uniform1i(u.underside,1);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,obj.reverse);
+      gl.drawElements(gl.TRIANGLE_STRIP,obj.count,gl.UNSIGNED_INT,0);
+      gl.disable(gl.CULL_FACE);
+    }
     if(gl.getError()!==gl.NO_ERROR)throw Error('Paper mesh draw failed');
-    const old=results.get(f)?.result?.canvas;
+    const old=work.cache.get(f)?.result?.canvas;
     const canvas=old?.width===width&&old.height===height?old:sheet(width,height);
     const c=canvas.getContext('2d');c.globalCompositeOperation='copy';
     c.drawImage(surface,0,0,width,height,0,0,width,height);c.globalCompositeOperation='source-over';
     return {canvas,x,y};
   }
-  function render(field,tex,yaw=0,pitch=0,thickness=5,edgeColor='#ffefc6',cut=tex){
-    let f=field||flat.get(tex);
-    if(!f){f={cols:2,rows:2,dx:tex.width,dy:tex.height,top:new Float32Array(4)};flat.set(tex,f)}
-    const old=results.get(f);
-    if(old&&old.tex===tex&&old.top===f.top&&old.press===f.press&&old.version===f.version&&
-        old.yaw===yaw&&old.pitch===pitch&&old.thickness===thickness&&old.edgeColor===edgeColor)return old.result;
-    if(!disabled)try{
-      const result=draw(f,tex,yaw,pitch,thickness,edgeColor,cut);
-      results.set(f,{result,tex,top:f.top,press:f.press,version:f.version,yaw,pitch,thickness,edgeColor});
-      return result;
-    }catch(err){disabled=true;gpu=null;console.warn('Using software paper mesh.',err)}
-    return SoftPaper.render(f,tex,yaw,pitch,thickness,edgeColor);
+  function paperField(field,cut){
+    if(field)return field;
+    // A plain sheet can still have a painted rim, including at edge-on angles.
+    let f=flat.get(cut);
+    if(!f){
+      f={cols:2,rows:2,dx:cut.width,dy:cut.height,top:new Float32Array(4)};
+      flat.set(cut,f);
+    }
+    return f
   }
-  return Object.freeze({render,software:()=>disabled});
+  function cached(work,field,tex,yaw,pitch,thickness,edgeColor,cut,opposite=null){
+    const f=paperField(field,cut),old=work.cache.get(f);
+    if(old&&old.tex===tex&&old.top===f.top&&old.press===f.press&&old.version===f.version&&
+       old.yaw===yaw&&old.pitch===pitch&&old.thickness===thickness&&old.edgeColor===edgeColor&&
+       old.opposite===opposite&&old.cut===cut)return old.result;
+    const result=draw(work,f,tex,yaw,pitch,thickness,edgeColor,cut,opposite);
+    work.cache.set(f,{result,tex,top:f.top,press:f.press,version:f.version,yaw,pitch,thickness,edgeColor,opposite,cut});
+    return result
+  }
+  function render(field,tex,yaw=0,pitch=0,thickness=5,edgeColor='#ffefc6',cut=tex){
+    if(typeof LocalGPU!=='undefined'&&LocalGPU.enabled()){
+      const view=LocalGPU.project(field,tex,yaw,pitch,thickness,edgeColor,cut);
+      if(view)return view
+    }
+    if(!disabled)try{
+      return cached(gpu??=engine(),field,tex,yaw,pitch,thickness,edgeColor,cut);
+    }catch(err){disabled=true;gpu=null;console.warn('Using software paper mesh.',err)}
+    return SoftPaper.render(paperField(field,cut),tex,yaw,pitch,thickness,edgeColor);
+  }
+  function accelerator(gl){
+    if(!LocalGPU.available())throw Error('Local mode only');
+    return cached.bind(null,engine(gl))
+  }
+  return Object.freeze({render,accelerator,software:()=>disabled&&!(typeof LocalGPU!=='undefined'&&LocalGPU.enabled())});
 })();

@@ -36,7 +36,8 @@ const SoftPaper=(()=>{
   }
 
   function render(field,tex,yaw=0,pitch=0,thickness=5,edgeColor='#ffefc6',direct=false,reverse=null,moving=false){
-    const {w,h,pixels,contour}=source(tex);
+    const {w,h,pixels,contour:rimPath}=source(tex,!edgeColor.rgb);
+    const contour=edgeColor.contour||rimPath;
     const f=field||{cols:2,rows:2,dx:w,dy:h,top:[0,0,0,0]};
     const {top,press,cols,rows,dx,dy}=f;
     const memo=direct?directCache:cache,last=memo.get(f);
@@ -106,7 +107,8 @@ const SoftPaper=(()=>{
     for(let i=0;i<N;i++){x[i]=(x[i]-left)*sx;y[i]=(y[i]-up)*sy2}
     const temp=sheet(W,H),ctx=temp.getContext('2d'),im=ctx.createImageData(W,H),dst=im.data;
     const depth=new Float32Array(W*H);depth.fill(-Infinity);
-    const rgb=parseInt(edgeColor.slice(1),16),red=(rgb>>16)&255,green=(rgb>>8)&255,blue=rgb&255;
+    const tones=edgeColor.rgb,rgb=tones?0:parseInt(edgeColor.slice(1),16);
+    let red=(rgb>>16)&255,green=(rgb>>8)&255,blue=rgb&255;
 
     // A tangent ray can encounter either face, a fold, or an exposed wall.
     // Compare depths along that ray, never just the local height of the sheet.
@@ -174,6 +176,7 @@ const SoftPaper=(()=>{
     }
     if(thickness>0)for(let i=0;i<contour.length;i+=4){
       const px=contour[i],py=contour[i+1],horizontal=contour[i+2],sign=contour[i+3];
+      if(tones){const j=i/4*3;red=tones[j];green=tones[j+1];blue=tones[j+2]}
       // Back-facing walls normally lie inside the paper and are occluded.
       const tone=.93+.09*incidence*sign*(horizontal?ly:lx);
       rim(px,py,N,tone);rim(px+horizontal,py+1-horizontal,N+1,tone);
@@ -230,6 +233,10 @@ const SoftPaper=(()=>{
 
 const Grazing=Object.freeze({
   render(m,tex,yaw,pitch,thickness,edgeTint,oppositeTex=null,moving=false){
+    if(oppositeTex&&typeof LocalGPU!=='undefined'&&LocalGPU.enabled()){
+      const view=LocalGPU.project(m.field,tex,yaw,pitch,thickness,edgeTint,m.tex,oppositeTex);
+      if(view)return view
+    }
     return SoftPaper.render(m.field,tex,yaw,pitch,thickness,edgeTint,true,oppositeTex,moving)
   }
 });

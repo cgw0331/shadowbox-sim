@@ -8,8 +8,9 @@ const LessonGuide=(()=>{
   tag.innerHTML='<img src="art/fox.png" alt="여우 카드"><div><b>여우</b><small>25개 조각 · 7단계 조립</small><div><button id="lessonExample">완성 예시</button><button id="lessonTry">조립 연습</button></div></div>';
   box.before(tag);action('lessonExample',()=>enter(card));action('lessonTry',()=>enter(lab))
  }
- function lesson(list,stop){
-  const saved=localCache[lab.id]||get('desk.'+lab.id,null);
+ async function lesson(list,stop){
+  const saved=localCache[lab.id]||await readDraft(lab.id).catch(()=>null);
+  if(list.isConnected===false)return;
   const resume=saved?.layers?.length>1,canReset=resume||saved?.tray?.length===7;
   const el=document.createElement('article');el.className='lessonFeature';
   el.innerHTML='<button class="lessonCard" id="tryFox"><img alt="" draggable="false"><span><small>입체 조립</small><b>별밤의 여우 조립하기</b><span>25개 조각 · 7단계 조립</span></span><strong>'+(resume?'연습 이어하기':'시작하기')+'</strong></button><div><button id="bendFox">얼굴 구부리기</button><button id="seeFox">'+icon('layers')+'완성 예시</button>'+(canReset?'<button id="redoFox">연습 다시 시작</button>':'')+'</div>';

@@ -314,10 +314,18 @@ const GLB=(()=>{
   const forward=tri.slice();
   for(let i=0;i<tri.length;i+=3){forward[i]=tri[i+1];forward[i+1]=tri[i]}
   const walls=[],wallIds=[],loop=new Map();
+  const ink=floor?m.supportInk:m.edgePaint,colours=ink?.rgb?[]:null;
   function side(i){
    if(loop.has(i))return loop.get(i);
    const next=walls.length/3,j=i*3;
    walls.push(front[j],front[j+1],front[j+2],back[j],back[j+1],back[j+2]);
+   if(colours){
+    // glTF vertex colours are linear, unlike the sRGB paint swatches.
+    // Pair the outer and inner vertices so the ink spans the full depth.
+    const rgb=EdgeInk.sample(ink,points[i*2],points[i*2+1]);
+    const r=linear(rgb>>16),g=linear(rgb>>8&255),b=linear(rgb&255);
+    colours.push(r,g,b,r,g,b)
+   }
    loop.set(i,next);return next
   }
   for(let i=0;i<rim.length;i+=2){
@@ -326,8 +334,9 @@ const GLB=(()=>{
   }
   // The back texture has already been mirrored into the front print's space.
   const coord=floor?undefined:file.attribute(uv,'VEC2');
-  return [file.primitive(front,forward,materials[0],coord),file.primitive(back,tri,materials[1],coord),
-   file.primitive(new Float32Array(walls),wallIds,materials[2])]
+  const sides=file.primitive(new Float32Array(walls),wallIds,materials[2]);
+  if(colours)sides.attributes.COLOR_0=file.attribute(new Float32Array(colours),'VEC3');
+  return [file.primitive(front,forward,materials[0],coord),file.primitive(back,tri,materials[1],coord),sides]
  }
  async function build(st,progress=()=>{}){
   const layers=Depth.order(Assembly.flatten(st.layers.filter(l=>!l.hidden)).filter(l=>!l.hidden));
@@ -335,6 +344,12 @@ const GLB=(()=>{
   const extend=layers.some(l=>st.thinFrame(l.frame));
   const file=writer(),edges=new Map(),primitives=[];
   const adhesives=new Map();
+  function sideMaterial(ink,roughness=.93){
+   const tint=ink?.rgb?'#ffffff':ink||'#ffefc6';
+   const key=tint+'/'+roughness;
+   if(!edges.has(key))edges.set(key,file.material('종이 옆면 '+tint,colour(tint),roughness));
+   return edges.get(key)
+  }
   const parts=layers.map((l,i)=>{
    let m=st.sprite(l);
    if(extend&&l.id==='base')m=st.framedBase(l,m);
@@ -358,9 +373,7 @@ const GLB=(()=>{
    const coating=l.glaze?.length?await file.texture(gloss(l,m),name+' · 광택'):undefined;
    const front=file.material(name+' · 앞면',undefined,coating?1:l.resin?.17:.81,paint,coating);
    const back=file.material(name+' · 뒷면',undefined,.87,reverse);
-   const tint=m.edgeTint||'#ffefc6';
-   if(!edges.has(tint))edges.set(tint,file.material('종이 단면 '+tint,colour(tint),.93));
-   primitives.push(...solid(file,plan,st,m,rear,t,pos,[front,back,edges.get(tint)]));
+   primitives.push(...solid(file,plan,st,m,rear,t,pos,[front,back,sideMaterial(m.edgePaint)]));
    if(i&&(l.bond||l.gap>0)){
     const support=pad(st,l,m,rear,t,levels[i],contacts?.[i]);
     if(!support)continue;
@@ -368,7 +381,8 @@ const GLB=(()=>{
     if(!foam.tri.length)continue;
     const [label,tint]=bonds[l.bond]||bonds.spacer;
     if(!adhesives.has(label))adhesives.set(label,file.material(label,colour(tint),.92));
-    primitives.push(...solid(file,foam,st,m,rear,t,pos,Array(3).fill(adhesives.get(label)),support.floor))
+    const mat=adhesives.get(label),wall=m.supportInk?sideMaterial(m.supportInk,.92):mat;
+    primitives.push(...solid(file,foam,st,m,rear,t,pos,[mat,mat,wall],support.floor))
    }
   }
   const blob=file.finish(st.def?.title||'ShadowBox Sim',primitives);progress(1,'');return blob

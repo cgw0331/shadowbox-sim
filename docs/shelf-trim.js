@@ -77,6 +77,7 @@ const ShelfTrim=(()=>{
    // Keep the current shelf slot and assembly links, name, gap and placement.
    if(!S.trimView)S.trimView={id:l.id,x:m.x,y:m.y,w:m.w,h:m.h};
    l.fragment=piece.fragment;l.ops=piece.ops;l.rev=piece.rev;
+   for(const key of ['backOps','glaze','edgeStrokes'])if(piece[key])l[key]=piece[key];
    delete l.custom;delete l.frame;
    S.sprites.delete(l.id);S.joint=l.id;trayPick=S.solo.id;
    S.hover=null;S.brush=null;S.focusUntil=0;

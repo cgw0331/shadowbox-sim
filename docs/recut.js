@@ -140,7 +140,8 @@ const Recut=(()=>{
    const rootName=l.rootName||l.name;
    const index=number++;
    return {id:makeid(),rev:makeid(),part:l.part,rootName,name:index+' · '+rootName,
-    index,fragment,ops,backOps,glaze,...(l.stock?{stock:true}:{}),edgeInk:l.edgeInk,x:l.x,y:l.y,gap:l.gap,bond:l.bond,resin:l.resin,hidden:false}
+    index,fragment,ops,backOps,glaze,...(l.stock?{stock:true}:{}),edgeInk:l.edgeInk,
+    edgeMatch:l.edgeMatch,edgeSupports:l.edgeSupports,edgeStrokes:l.edgeStrokes?.map(offset),x:l.x,y:l.y,gap:l.gap,bond:l.bond,resin:l.resin,hidden:false}
   })
  }
  return {encode,decode,original,children,byStroke,byOutline}

@@ -209,6 +209,60 @@ const BlackTape=(()=>{
   }
   return contours.length?{contours}:null
  }
+ // The broad band users see at a low viewing angle is often the foam
+ // beneath the paper. Pigment covers just its exposed walls. Neither the
+ // support height nor the contact profile is changed by a coat of paint.
+ const paintRuns=new WeakMap();
+ function padColours(ink,p){
+  let cache=paintRuns.get(ink);if(!cache)paintRuns.set(ink,cache=new WeakMap());
+  if(cache.has(p))return cache.get(p);
+  const n=p.length/4-1,source=[],colors=[];
+  for(let j=0;j<n;j++){
+   const i=j*4;
+   source.push(EdgeInk.sample(ink,(p[i]+p[i+4])/2,(p[i+1]+p[i+5])/2))
+  }
+  // A narrow cut behind a tuft of fur can pick up a few pixels of the
+  // background. Don't stretch that speck into a prominent vertical line
+  // on a tall spacer. Keep hand-painted details sharp.
+  for(let j=0;j<n;j++){
+   if(!ink.automatic){colors.push(EdgeInk.hex(source[j]));continue}
+   let rgb=0;
+   for(let shift=0;shift<=16;shift+=8){
+    let value=0;
+    for(let k=-2;k<=2;k++)value+=(source[(j+n+k)%n]>>shift&255)*(3-Math.abs(k));
+    rgb|=Math.round(value*.83/9)<<shift
+   }
+   colors.push(EdgeInk.hex(rgb))
+  }
+  cache.set(p,colors);return colors
+ }
+ function paintPad(c,pose,contours,ink,stepX,stepY,back){
+  if(typeof ink==='string'){
+   c.fillStyle=ink;c.fill(pose.body);return
+  }
+  if(pose.ink!==ink){
+   const strips=[],sign=back?1:-1;
+   for(const p of contours)for(let i=0;i<p.length-4;i+=4){
+    if(sign*((p[i+5]-p[i+1])*stepX-(p[i+4]-p[i])*stepY)<=0)continue;
+    const x=p[i],y=p[i+1],u=p[i+4],v=p[i+5];
+    const col=padColours(ink,p)[i/4];
+    const strip=new Path2D();
+    strip.moveTo(x+p[i+2]*stepX,y+p[i+2]*stepY);
+    strip.lineTo(u+p[i+6]*stepX,v+p[i+6]*stepY);
+    strip.lineTo(u+p[i+7]*stepX,v+p[i+7]*stepY);
+    strip.lineTo(x+p[i+3]*stepX,y+p[i+3]*stepY);
+    strip.closePath();strips.push({col,strip})
+   }
+   pose.strips=strips;pose.ink=ink
+  }
+  // Cover sub-pixel seams between adjacent strips, without bleeding paint
+  // outside the original tape silhouette or onto the face of the print.
+  c.save();c.clip(pose.body);c.lineWidth=1.05;
+  for(const {col,strip} of pose.strips){
+   c.strokeStyle=c.fillStyle=col;c.fill(strip);c.stroke(strip)
+  }
+  c.restore()
+ }
  function drawPad(c,m,shape,stepX,stepY,pad,back){
   const key=pad.key||pad;
   // A drag can invalidate support heights for an entire stack at once.
@@ -249,9 +303,12 @@ const BlackTape=(()=>{
   const [face,wall,lip]=tones[pad.bond]||tones.spacer;
   c.save();c.translate((m.x||0)+(back?stepX*pad.bulk:0),(m.y||0)+(back?stepY*pad.bulk:0));
   c.lineJoin='round';c.lineCap='round';
-  c.fillStyle=wall||texture(c);c.fill(pose.body);
-  c.fillStyle=face;c.fill(pose.cap);
-  c.strokeStyle=lip;c.lineWidth=.94;c.stroke(pose.rim);c.restore()
+  const ink=m.supportInk;
+  c.fillStyle=ink?'#202020':wall||texture(c);c.fill(pose.body);
+  if(ink)paintPad(c,pose,solid.contours,ink,stepX,stepY,back);
+  c.fillStyle=ink?(typeof ink==='string'?ink:'#242424'):face;c.fill(pose.cap);
+  if(!ink){c.strokeStyle=lip;c.lineWidth=.94;c.stroke(pose.rim)}
+  c.restore();return solid.contours
  }
  function draw(c,m,stepX,stepY,height,paperDepth=0,contact=null,back=false){
   if(!(height>0)||!m?.tex||!Number.isFinite(stepX+stepY+height+paperDepth))return;
@@ -261,10 +318,7 @@ const BlackTape=(()=>{
   const key=m.edge||m.tex;
   if(!footprints.has(key))footprints.set(key,footprint(m.tex));
   const shape=footprints.get(key);if(!shape)return;
-  if(contact?.profile){
-   if(height>.05)drawPad(c,m,shape,stepX,stepY,contact,back);
-   return
-  }
+  if(contact?.profile)return drawPad(c,m,shape,stepX,stepY,contact,back);
   const tx=-stepX*height,ty=-stepY*height;
   // An extrusion of a closed shape is its cap plus the sweep of every
   // front-facing contour edge. Trace adjacent edges as one strip to avoid

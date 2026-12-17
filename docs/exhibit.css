@@ -1,31 +1,93 @@
-dialog:has(.exhibitOptions){max-height:94dvh;overflow:auto;overscroll-behavior:contain}
-#content:has(.exhibitOptions) .finishPreview{grid-template-columns:minmax(0,1fr)}
-#content:has(.exhibitOptions) .finishPreview img{min-width:0;height:clamp(168px,min(48dvh,94dvh - 317px),460px)}
-.exhibitOptions{display:grid;grid-template-columns:.72fr 1.24fr 1.1fr;gap:4px;margin-top:12px;padding:4px;background:#ede9db;border-radius:14px;box-shadow:inset 0 1px 3px #56411b16}
-.exhibitOption{font-size:14px;color:#5d675a;min-width:0;min-height:37px;padding:6px;border-radius:11px;gap:8px}
-.exhibitOption:before{content:'';display:block;width:15px;height:18px;box-sizing:border-box;border-radius:2px;background:linear-gradient(155deg,#8db9ac,#47766d);box-shadow:inset 1px 1px 2px #1b292578,0 0 0 1px #39271930,0 2px 2px #241b1129}
+/* The camera and the editable workbench have different viewports. The
+   outlined area is the real export canvas, including transparent margins. */
+#modal:has(.finishViewer){width:min(1040px,calc(100vw - 36px));max-height:94dvh;overflow:auto;overscroll-behavior:contain;padding:22px 26px 23px}
+#modal:has(.finishViewer) .modalhead{margin-bottom:14px}
+#content:has(.finishViewer){display:grid;grid-template-columns:minmax(0,1fr) minmax(324px,37%);gap:24px}
+.finishViewer,.finishSettings{min-width:0}
+#content .finishViewer .finishPreview{
+ --plateHeight:clamp(260px,min(60dvh,94dvh - 181px),620px);
+ --photoRatio:.75;
+ width:100%;height:var(--plateHeight);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+ padding:10px;position:relative;isolation:isolate;cursor:grab;touch-action:none;
+ background:radial-gradient(ellipse at 42% 36%,#659687,#2b6356 84%);
+ box-shadow:inset 0 2px 6px #14221e4d,0 1px #fffc;
+}
+.finishPreview.dragging{cursor:grabbing!important}
+.finishPreview:focus-visible{outline:3px solid #ffa552;outline-offset:2px}
+.finishPreview canvas{
+ display:block;width:min(100%,calc((var(--plateHeight) - 20px)*var(--photoRatio)));height:auto;aspect-ratio:var(--photoRatio);
+ pointer-events:none;box-shadow:0 0 0 1px #f7fbe338,0 6px 16px #143e312e;background:#ffffff09
+}
+.exhibitControls{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:10px}
+.exhibitControls .vr{height:18px;margin:0 6px}
+.exhibitControls button{height:33px;min-width:32px;padding-inline:9px;gap:5px;color:#255a4e;border-radius:10px;font-size:14px}
+.exhibitControls button.round{width:33px;padding-inline:0;border-radius:50%}
+.exhibitControls button:not(:disabled):hover{background:#d9e8d7}
+.exhibitControls svg{width:18px;height:18px}
+.exhibitControls #printPercent{min-width:52px;padding-inline:3px;font-size:13px;font-variant-numeric:tabular-nums}
+.exhibitControls #printFront,.exhibitControls #printFlip{background:#e9eddf}
+.exhibitControls #printFront:hover,.exhibitControls #printFlip:hover{background:#d9e8d7}
+.exhibitHint,.exhibitSaveHint,#content .finishSettings .modalnote{font-size:13px;line-height:1.46;color:#50665b;word-break:keep-all;letter-spacing:-.02em}
+.exhibitHint{margin-top:6px;text-align:center}
+.exhibitHint span+span{display:none}
+.finishCaption{display:block;font-size:14px;font-weight:700;color:#3b4c3e}
+.finishSettings #workTitle{margin:6px 0 16px;font-size:16px}
+.exhibitOptions{display:grid;grid-template-columns:.72fr 1.24fr 1.1fr;gap:3px;margin-top:6px;padding:4px;background:#ede9db;border-radius:14px;box-shadow:inset 0 1px 3px #56411b16}
+.exhibitOption{font-size:14px;color:#5d675a;min-width:0;min-height:37px;padding:5px 3px;border-radius:11px;gap:6px}
+.exhibitOption:before{content:'';display:block;width:14px;height:17px;box-sizing:border-box;border-radius:2px;background:linear-gradient(155deg,#8db9ac,#47766d);box-shadow:inset 1px 1px 2px #1b292578,0 0 0 1px #39271930,0 2px 2px #241b1129}
 .exhibitOption[data-finish=plain]:before{background:linear-gradient(145deg,#a3c7ba 5%,#417263);border:1px solid #fff5d6}
 .exhibitOption[data-finish=ivory]:before{border:3px solid #fef9ee;border-right-color:#e7dfce;border-bottom-color:#e4dbc9}
 .exhibitOption[data-finish=walnut]:before{border:3px solid #965c38;border-right-color:#6b3d25;border-bottom-color:#522e1a}
 .exhibitOption:hover{background:#fffcf2ad}
 .exhibitOption[aria-pressed=true]{background:#276f5f;color:#fffdf2;box-shadow:inset 0 1px 1px #fff4,0 2px 4px #27382830}
-#content:has(.exhibitOptions) .dialogActions{margin-top:14px}
-#content:has(.exhibitOptions) .modalnote{font-size:13px;line-height:1.5;margin-top:9px}
-@media(max-height:650px){
- dialog:has(.exhibitOptions){padding-block:14px}
- dialog:has(.exhibitOptions) .modalhead{margin-bottom:10px}
- #content:has(.exhibitOptions) .finishPreview img{height:clamp(140px,94dvh - 272px,335px)}
- #content:has(.exhibitOptions) :is(.dialogActions,#workTitle,.exhibitOptions){margin-top:8px}
+.finishViewer[inert] .exhibitControls,.exhibitOptions[inert]{opacity:.64}
+#content .finishSettings .dialogActions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 9px}
+#content .finishSettings .dialogActions button{padding-inline:8px;margin:0}
+.finishSettings #collect{width:100%;margin-top:2px;height:38px;font-size:14px;box-shadow:none;background:transparent;border:1px solid #d9d5c5}
+.finishSettings #collect:hover{background:#f1ebdc}
+#content .finishSettings .modalnote{margin:10px 0 0;padding-top:9px;border-top:1px solid #dfd8c7}
+:lang(en) .exhibitOption{font-size:12px;gap:4px}
+@media(pointer:coarse){.exhibitHint span:first-child{display:none}.exhibitHint span+span{display:inline}}
+@media(max-width:920px){
+ #modal:has(.finishViewer){padding:17px}
+ #content:has(.finishViewer){gap:16px}
+ .exhibitControls{gap:1px}
 }
-@media(max-width:490px){
- .exhibitOptions{gap:2px}
- .exhibitOption{font-size:13px;gap:5px;padding:4px 2px}
- .exhibitOption:before{width:13px;height:16px}
- #content:has(.exhibitOptions) .dialogActions button{font-size:13px;padding:0 10px;gap:5px}
+@media(max-width:780px){
+ #modal:has(.finishViewer){width:min(550px,calc(100vw - 20px));padding:14px}
+ #content:has(.finishViewer){grid-template-columns:minmax(0,1fr);gap:12px}
+ #content .finishViewer .finishPreview{--plateHeight:clamp(190px,38dvh,430px)}
+ #modal:has(.finishViewer) .modalhead{margin-bottom:9px}
+ .finishSettings #workTitle{height:39px;margin:4px 0 9px}
+ #content .finishSettings .dialogActions{margin:12px 0 7px}
+ .exhibitHint{margin-top:3px}
+ .exhibitControls{margin-top:7px}
 }
-@media(max-width:390px){
+@media(max-width:430px), (min-width:781px) and (max-width:890px){
+ .exhibitOption,.exhibitControls button,.exhibitControls #printPercent{font-size:13px}
+ .exhibitOption{gap:4px;padding:4px 2px}
+ .exhibitOption:before{width:12px;height:15px}
+ .exhibitControls .vr{margin:0 3px}
+ .exhibitControls button{gap:4px;padding-inline:7px}
+ .exhibitControls #printPercent{min-width:42px}
+ .exhibitControls svg{width:16px;height:16px}
+ .exhibitHint,.exhibitSaveHint,#content .finishSettings .modalnote{font-size:12px}
+ :lang(en) .exhibitOption:before{display:none}
+}
+@media(max-width:375px){
+ .exhibitOption:before,.exhibitControls #printFront svg,.exhibitControls #printFlip svg{display:none}
  .exhibitOption{font-size:12px}
- .exhibitOption:before{display:none}
- #content:has(.exhibitOptions) .dialogActions button{padding:0 8px}
+ .exhibitControls button{padding-inline:4px}
 }
-@media(max-width:340px){#content:has(.exhibitOptions) .dialogActions svg{display:none}}
+@media(max-height:670px) and (min-width:781px){
+ #modal:has(.finishViewer){padding-block:13px}
+ #modal:has(.finishViewer) .modalhead{margin-bottom:8px}
+ .finishSettings #workTitle{margin:3px 0 7px;height:36px}
+ .exhibitOptions{margin-top:3px}
+ .exhibitOption{min-height:30px}
+ #content .finishSettings .dialogActions{margin:11px 0 7px}
+ #content .finishSettings .dialogActions button,.finishSettings #collect{height:36px}
+ #content .finishSettings .modalnote,#content .finishSettings #exportInfo{margin-top:7px;font-size:12px}
+ .finishSettings .formats{margin-block:8px 6px}
+ .finishSettings .formats button{min-height:48px}
+}

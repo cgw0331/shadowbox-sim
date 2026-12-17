@@ -12,19 +12,25 @@ const cur=()=>Assembly.pick()||S.layers.find(l=>l.id===selected)||S.layers[0],ba
 const storeKey='shadowbox-sim.2:';
 function get(k,f){try{return JSON.parse(localStorage.getItem(storeKey+k))??f}catch{return f}}
 function put(k,v){try{localStorage.setItem(storeKey+k,JSON.stringify(v));return true}catch{return false}}
+const unavailableLists=new Set();
 async function initDB(){
+ unavailableLists.clear();
  try{
   db=await new Promise((resolve,reject)=>{
    const req=indexedDB.open('shadowbox_sim_v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('crafts');
-   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)
+   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+   req.onblocked=()=>{req.onsuccess=()=>req.result.close();reject(Error('Storage busy'))}
   });
-  await MyArt.init();
-  savedWorks=await file('shelf')||[];
- }catch{}
+ }catch{return}
+ // A temporary failure reading one list must not clear it on the next write.
+ try{await MyArt.init()}catch{unavailableLists.add('imports')}
+ try{savedWorks=await file('shelf')||[]}catch{unavailableLists.add('shelf')}
+ if(unavailableLists.size)toast('일부 그림이나 보관함을 읽지 못했어요. 브라우저 저장 공간을 확인하고 다시 열어 주세요.',5000)
 }
 function file(k,value){
  return new Promise((resolve,reject)=>{
   try{
+   if(value!==undefined&&unavailableLists.has(k))throw Error('Storage list unavailable')
    if(!db){if(value!==undefined)localCache[k]=value;resolve(localCache[k]);return}
    let t=db.transaction('crafts',value===undefined?'readonly':'readwrite'),os=t.objectStore('crafts');
    let r=value===undefined?os.get(k):os.put(value,k);
@@ -74,13 +80,44 @@ function starter(d){
  return {layers:ls,selected:d.hero||'base'}
 }
 function snapState(){return {...(S.holds?{holds:normal(S.holds)}:{}),backStyle:S.backStyle,customBack:S.customBack,layers:normal(S.layers),tray:normal(S.tray),selected,solo:S.solo?.id,soloTool:S.solo?tool:undefined,joint:S.joint,trayPick}}
-function save(){
- if(!current)return;updateLetter();
- let s=snapState();localCache[current.id]=s;
- if(db&&MyArt.own(current)){
-  file('draft.'+current.id,s).catch(()=>toast('이 창을 닫기 전까지 작업이 유지돼요.'))
- }else if(!put('desk.'+current.id,s))toast('이 창을 닫기 전까지 작업이 유지돼요.');
- put('current',current.id)
+// Older built-in drafts live in localStorage. Use the same IndexedDB store as
+// imported art for large paper masks, and keep reading either storage format.
+const draftError='이전 작업을 읽지 못해 덮어쓰지 않았어요. 새 작업은 .SB 파일로 저장해 주세요.';
+const draftWarning='자동 저장할 수 없어요. 창을 닫기 전에 완성하기에서 .SB 파일을 저장해 주세요.';
+English.add({
+ '일부 그림이나 보관함을 읽지 못했어요. 브라우저 저장 공간을 확인하고 다시 열어 주세요.':'Some artwork or gallery items could not be loaded. Check browser storage and reopen the app.',
+ [draftError]:'Your previous draft could not be read and was left untouched. Save any new edits as an .SB file.',
+ [draftWarning]:'Autosave is unavailable. Use Finish to save an .SB file before closing this tab.'
+});
+const unreadableDrafts=new Set();
+let lastDesign=null;
+function rememberDesign(id){
+ if(lastDesign===id)return;
+ lastDesign=id;
+ if(!put('current',id)&&db)file('current',id).catch(()=>{})
+}
+async function readDraft(id){
+ if(localCache[id])return localCache[id];
+ const local=get('desk.'+id,null);
+ const stored=db?await file('draft.'+id):null;
+ const draft=!stored||(local?.savedAt||0)>(stored.savedAt||0)?local:stored;
+ if(draft&&(!Array.isArray(draft.layers)||draft.layers[0]?.id!=='base'||!Array.isArray(draft.tray||[])))throw Error('Invalid draft');
+ return draft
+}
+async function save(){
+ if(!current)return false;updateLetter();
+ const id=current.id,s=snapState(),canFallback=!!db||!MyArt.own(current);
+ rememberDesign(id);
+ // Only storage copies carry the timestamp. Project files stay portable.
+ s.savedAt=Math.max(Date.now(),(localCache[id]?.savedAt||0)+1);
+ localCache[id]=s;
+ if(!unreadableDrafts.has(id)){
+  if(db)try{await file('draft.'+id,s);return true}catch{}
+  // A newer edit may already be queued, or the image may have been removed.
+  if(localCache[id]!==s)return false;
+  if(canFallback&&put('desk.'+id,s))return true
+ }
+ toast(draftWarning,4500);return false
 }
 function restore(state){Gravity.reset(state.holds);corners=[];S.stroke=[];S.layers=normal(state.layers);S.tray=normal(state.tray||[]);
  S.backStyle=state.backStyle||'default';S.customBack=state.customBack||null;Reverse.ensure();
@@ -102,16 +139,29 @@ function travel(from,to){
  to.push(snapState());restore(from.pop());save();sound();
 }
 function imageLoad(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
-async function openCard(d,state=null,fresh=false){
+async function openCard(d,state=null,fresh=false,remember=true){
  if(loading||!d)return;
  loading=true;
  try{
   let art=await imageLoad(d.src);
-  const draft=!fresh&&!state&&db&&MyArt.own(d)&&!localCache[d.id]?await file('draft.'+d.id).catch(()=>null):null;
-  if(current)save();Tweezers.reset();ShelfTrim.reset();Finder.stop();current=d;corners=[];quest=null;lastMode='cut';S.load(art,d);undo=[];redo=[];flatPose();
-  let chosen=state||(fresh?starter(d):localCache[d.id]||draft||get('desk.'+d.id,null)||starter(d));
+  let draft;
+  if(!fresh&&!state)try{
+   draft=await readDraft(d.id);
+   if(!localCache[d.id])unreadableDrafts.delete(d.id)
+  }catch{
+   // A failed read is not a first visit. Never autosave a blank starter over it.
+   toast(draftError,5000);
+   if(current)return;
+   unreadableDrafts.add(d.id)
+  }
+  if(draft)localCache[d.id]=draft;
+  Tweezers.reset();ShelfTrim.reset();Finder.stop();current=d;corners=[];quest=null;lastMode='cut';S.load(art,d);undo=[];redo=[];flatPose();
+  const chosen=state||draft||starter(d);
   tool='cut';restore({...chosen,solo:null});
-  byId('cardName').toggleAttribute?.('data-no-i18n',MyArt.own(d));byId('cardName').textContent=d.title;LessonGuide.opened();save();Reverse.prewarm();
+  byId('cardName').toggleAttribute?.('data-no-i18n',MyArt.own(d));byId('cardName').textContent=d.title;LessonGuide.opened();Reverse.prewarm();
+  // Viewing or leaving a design must not overwrite another tab's edits.
+  if(remember)rememberDesign(d.id);
+  return state?await save():true
  }catch(e){console.error(e);toast('그림을 열 수 없어요. 다른 도안을 골라 주세요.')}
  finally{loading=false}
 }
@@ -151,7 +201,7 @@ const edgeTool=()=>tool==='press'&&modes.press==='edge';
 let modes={trim:'trim',press:'raise',paint:'paint'};
 let spot=true;
 let sizes={trim:16,press:72,paint:21,resin:28},opacity=.8,force=.72,ink='#ff8a70';
-const palette=['#fff2d7','#ffd163','#ff8a70','#d84b50','#693a32','#273b50','#3880bb','#53ad9b','#99c963','#ae91ec'];
+const palette=['#fff2d7','#ffd163','#ff8a70','#d84b50','#693a32','#273b50','#3880bb','#53ad9b','#99c963','#ae91ec','#000000'];
 const brushTool=()=>['trim','press','paint'].includes(tool)||(tool==='resin'&&spot),lasso=()=>tool==='trim'&&['inside','outside'].includes(modes.trim);
 const isTray=(l=S.solo)=>l&&S.tray.includes(l);
 const clearHover=()=>{S.bendHover=null;byId('tip').style.display='none';S.hover=null;S.brush=null;S.request()};
@@ -224,7 +274,7 @@ function renderContext(){
   trim:lasso()?'둘러 그려 잘라내기 · Shift + 클릭으로 파편 삭제':'가장자리를 문지르세요 · Shift + 클릭으로 파편 삭제',
   bend:tool==='bend'?BendTool.hint():'',
   press:modes.press==='unpress'?'문지른 곳의 엠보싱만 지워요':S.back?'앞면 미리보기에서 위치를 확인하며 뒷면을 눌러 보세요':edgeTool()?'조각 끝을 누르거나 쓸어 주세요 · 우클릭으로 회전':'둥근 펜으로 문지르세요 · 우클릭으로 회전',
-  paint:S.back?'뒷면에 색칠해요 · F로 앞면으로 돌아가기':'보이는 표면을 따라 칠해요 · 우클릭으로 회전'
+  paint:EdgePaint.active()?'잘린 가장자리를 따라 그려요 · 우클릭으로 회전':S.back?'뒷면에 색칠해요 · F로 앞면으로 돌아가기':'보이는 표면을 따라 칠해요 · 우클릭으로 회전'
  };
  byId('hint').querySelector('span').textContent=S.compare?'원본을 보고 있어요. 원본 비교를 다시 누르세요':S.orbit?'드래그로 회전 · 도구를 고르면 편집 재개':hints[tool];
  updateLetter();
@@ -249,7 +299,7 @@ function renderContext(){
  }else if(tool==='bend'){
   html=BendTool.toolbar()
  }else if(brushTool()){
-  const options={trim:{trim:'깎기',restore:'복원',inside:'안쪽 제거',outside:'바깥 제거'},press:{raise:S.back?'앞면 볼록':'볼록',dent:S.back?'앞면 오목':'오목',edge:'가장자리',smooth:'매끈하게',unpress:'지우개'},paint:{paint:'붓',unpaint:'색 지우기'}}[tool];
+  const options={trim:{trim:'깎기',restore:'복원',inside:'안쪽 제거',outside:'바깥 제거'},press:{raise:S.back?'앞면 볼록':'볼록',dent:S.back?'앞면 오목':'오목',edge:'가장자리',smooth:'매끈하게',unpress:'지우개'},paint:{paint:'붓',unpaint:'색 지우기',side:'옆면 칠하기'}}[tool];
   html=Object.entries(options).map(([k,v])=>'<button data-mode="'+k+'" class="'+(modes[tool]===k?'active':'')+'">'+(k==='paint'?'<i class="dot inkdot" style="background:'+ink+'"></i>':'')+v+'</button>').join('')+'<button id="tune" title="도구 설정">'+icon('tune')+'</button>'
  }
  if(S.orbit)html='<button class="active" id="resumeEdit">'+icon('pen')+'편집 계속하기</button>';
@@ -282,7 +332,8 @@ function renderContext(){
  });
  ctx.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{
   if(gesture)return;
-  modes[tool]=el.dataset.mode;cancelPoints();sound();renderProperties();renderContext()
+  modes[tool]=el.dataset.mode;cancelPoints();sound();renderProperties();renderContext();
+  if(EdgePaint.active()){main.classList.add('panel');main.classList.remove('rackOpen');byId('inspector').scrollTop=0}
  });
  ctx.querySelectorAll('[data-dest]').forEach(el=>el.onclick=()=>{
   sendToTray=el.dataset.dest==='tray';put('sendToTray',sendToTray);sound();renderContext()
@@ -318,7 +369,8 @@ function renderProperties(){
  const slider=(id,name,min,max,val,unit)=>'<label class="propSlider">'+name+'<input type="range" aria-label="'+name+'" id="'+id+'" min="'+min+'" max="'+max+'" value="'+val+'" style="--val:'+100*(val-min)/(max-min)+'%"><output>'+val+unit+'</output></label>';
  const title={trim:'가장자리 다듬기',press:'볼 스타일러스',paint:'색상과 붓',resin:resin?'부분 레진':'레진 지우개'}[tool];
  let html=tool==='press'||S.back?Reverse.prefix():'';
- if(!S.back)html+='<div class="propTitle">'+title+'</div>';
+ if(EdgePaint.active())html+=EdgePaint.tools()+'<div class="propTitle edgeDetail">직접 칠하기</div>';
+ else if(!S.back)html+='<div class="propTitle">'+title+'</div>';
  if(tool==='paint')html+='<div id="swatches">'+palette.map(col=>'<button title="'+col+'" class="swatch '+(col===ink?'chosen':'')+'" data-ink="'+col+'" style="background:'+col+'"></button>').join('')+'<label id="customInk" title="직접 색 고르기">'+icon('plus')+'<input type="color" value="'+ink+'" aria-label="직접 색 고르기" id="color"></label></div>';
  if(!lasso())html+=slider('size','반경',1,tool==='press'?240:120,sizes[tool],'px');
  else html+='<p>선을 그리면 양 끝이 연결돼요. 떨어진 파편은 Shift를 누르고 클릭해 지워요.</p>';
@@ -330,7 +382,8 @@ function renderProperties(){
  if(tool==='press')html+=Reverse.controls();
  if(tool==='paint'){
   html+=slider('opacity','농도',5,100,Math.round(opacity*100),'%');
-  html+='<div class="edgeInk"><button id="tintRim" title="선택한 종이의 잘린 단면 전체를 칠해요"><i class="dot" style="background:'+ink+'"></i>단면 칠하기</button><button id="untintRim" '+((S.back?Reverse.target():cur()).edgeInk?'':'disabled')+'>원래색</button></div>'
+  html+=EdgePaint.active()?'<p class="edgeTip">선택한 조각의 옆면을 따라 그려요. 앞뒷면의 그림은 그대로예요.</p>':
+   '<button id="edgeGo">'+icon('layers')+'옆면 칠하기'+icon('down')+'</button>'
  }
  if(S.back&&tool==='paint')html+=Reverse.controls();
  box.innerHTML=html;
@@ -365,15 +418,9 @@ function renderProperties(){
  });
  const bind=(id,fn,u)=>{let el=byId(id);if(!el)return;el.oninput=()=>{fn(+el.value);el.style.setProperty('--val',(el.value-el.min)/(el.max-el.min)*100+'%');el.nextElementSibling.textContent=el.value+u}};
  bind('size',n=>sizes[tool]=n,'px');bind('pressure',n=>force=n/100,'%');bind('opacity',n=>opacity=n/100,'%');
- function tintEdge(color){
-  if(tool!=='paint'||gesture)return;
-  const l=S.back?Reverse.target():cur();
-  if(!l||l.edgeInk===color||l.hidden&&!S.solo)return;
-  edit(()=>{if(color)l.edgeInk=color;else delete l.edgeInk;l.rev=makeid();clearHover()});
-  toast(l.name+'의 단면을 '+(color?'칠했어요. 우클릭으로 기울여 보세요.':'원래 색으로 되돌렸어요.'))
- }
- action('tintRim',()=>tintEdge(ink));action('untintRim',()=>tintEdge(null));
- const changeColor=val=>{ink=val;const dot=byId('tintRim')?.querySelector('i');if(dot)dot.style.background=ink;modes.paint='paint';box.querySelectorAll('.swatch').forEach(b=>b.classList.toggle('chosen',b.dataset.ink===ink));byId('color').value=ink;renderContext()};
+ if(EdgePaint.active())EdgePaint.bind();
+ action('edgeGo',()=>{if(!gesture){modes.paint='side';cancelPoints();renderProperties();renderContext();byId('inspector').scrollTop=0;sound()}});
+ const changeColor=val=>{ink=val;if(EdgePaint.active())EdgePaint.change();else modes.paint='paint';box.querySelectorAll('.swatch').forEach(b=>b.classList.toggle('chosen',b.dataset.ink===ink));byId('color').value=ink;renderContext()};
  box.querySelectorAll('.swatch').forEach(b=>b.onclick=()=>changeColor(b.dataset.ink));
  if(byId('color'))byId('color').oninput=e=>changeColor(e.target.value)
 }
@@ -952,6 +999,10 @@ function beginGesture(e){
   return
  }
  if(tool==='bend'){BendTool.begin(gesture,x,y,l,e.shiftKey);return}
+ if(EdgePaint.active()){
+  if(!EdgePaint.begin(gesture,x,y,l))gesture=null;
+  return
+ }
  if(brushTool()){
   if(['paint','press'].includes(tool)&&Math.abs(Math.cos(S.yaw)*Math.cos(S.pitch))<.025){
    gesture=null;toast('종이가 옆으로 서 있어요. 작업할 면이 보이게 조금만 돌려 주세요.');return
@@ -1015,6 +1066,7 @@ function movePointer(e){
   else turnTo(gesture,e);
   return
  }
+ if(gesture?.type==='wall'){EdgePaint.extend(gesture,...local(e));return}
  if(gesture?.type==='bend'){
   BendTool.extend(gesture,...local(e));return
  }
@@ -1050,6 +1102,7 @@ function movePointer(e){
  let hover,label,hit=S.atLayer(x,y);
  if(space||Tweezers.active())canvas.style.cursor='grab';
  else if(tool==='bend'){BendTool.hover(x,y,hit,e.shiftKey);return}
+ else if(EdgePaint.active()){EdgePaint.hover(x,y);return}
  else if(brushTool()){
   let l=S.back?Reverse.hit(x,y):edgeTool()?edgeTarget(x,y,hit):['paint','press','resin'].includes(tool)?hit:Assembly.pick()||hit;
   if(tool==='trim'&&(!l||l.id==='base'))l=cur();
@@ -1087,6 +1140,7 @@ function finishGesture(e){
   movePointer(e);gesture=null;canvas.style.cursor=g.cursor;return
  }
  if(g.type==='rotate'){finishTurn(e);return}
+ if(g.type==='wall'){gesture=null;EdgePaint.extend(g,...local(e),true);return}
  if(g.type==='bend'){gesture=null;BendTool.end(g,...local(e));return}
  let [x,y]=local(e),p=cutCoords(x,y);gesture=null;
  if(g.type==='keep'){ShelfTrim.tap(p);return}
@@ -1199,7 +1253,7 @@ action('help',()=>{
   ['press','앞면 보기 확대','뒷면에서 앞면 보기 창에 마우스를 놓고 휠로 확대하세요. 그림을 끌면 확대 위치가 바뀌어요. 펜 따라가기를 켜면 누르는 곳을 따라가요. 창의 제목을 끌어 위치도 옮길 수 있어요.'],
   ['press','뒷면에서 엠보싱','선반에서 조각을 열고 뒷면(F)을 누르세요. 작은 창에서 앞면을 보며 누르면 볼록해져요. 앞면 비춰 보기로 위치를 맞추고, 뒷면 불러오기로 무늬를 바꿀 수 있어요.'],
   ['press','모양 잡기와 지우개','종이 전체 볼록하게로 기본 곡면을 만든 뒤 가장자리를 눌러 단면을 감추세요. 지우개로 문지르면 그 부분의 높이만 지워져요. 우클릭으로 계속 돌리면 뒷면까지 볼 수 있어요.'],
-  ['paint','색칠','단면 칠하기로 자른 면의 흰 종이를 감춰요. 붓으로 그린 색만 지우려면 색 지우기를 고르세요. 대괄호 키로 붓 크기를 바꿀 수 있어요.'],
+  ['paint','색칠','옆면 칠하기에서 검은색, 주변 색, 내 색으로 둘레를 채워요. 가장자리를 따라 그리면 그 부분만 칠해요.'],
   ['glue','선반에서 조립하기','큰 조각을 열고 조각 붙이기를 누르세요. 작은 조각을 고른 뒤 드래그하면 위치가 바뀌어요. 조립한 묶음을 통째로 카드에 올리거나, 크게 편집에서 한 겹씩 떼어낼 수 있어요.'],
   ['frame','창 프레임','폭은 0부터 100까지 조절해요. 100이 예전 5%와 같은 폭이에요. 새 조각은 프레임 아래에 들어가요. 직접 오린 틀은 층 배치에서 프레임으로 고정하세요.'],
   ['move','한 장씩 쌓기','중력을 켜고 선반에서 조각을 한 장씩 가져와 보세요. 겹친 곳에 놓으면 위에 얹히고 받침을 빼면 내려앉아요. 레이어 옆의 높이별을 누르면 같은 높이의 조각을 모아 볼 수 있어요.'],
@@ -1232,11 +1286,10 @@ function previewPic(c){
 action('finish',()=>{
  if(!current)return;Reverse.settle();
  if(S.auto){S.auto=false;refreshView()}
- const preview=S.snap(true),pic=previewPic(preview);
  show('작품 완성','<div class="finishPreview"><img alt="완성 작품"></div><input id="workTitle" aria-label="작품 이름" type="text" placeholder="작품 이름" maxlength="32"><div class="dialogActions"><button class="secondary" id="savePic">'+icon('download')+'PNG 저장</button><button class="cta" id="collect">'+icon('gallery')+'보관함에 담기</button></div>');
  if(S.tray.length){const note=document.createElement('p');note.className='modalnote';note.textContent='선반의 조각은 작품과 함께 보관되며 완성 이미지에는 포함되지 않아요.';byId('workTitle').before(note)}
- const title=byId('workTitle');title.value=MyArt.own(current)?current.title:English.ui(current.title);document.querySelector('.finishPreview img').src=pic;
- const exhibit=Exhibit.setup(preview,pic);Output.bind(title);
+ const title=byId('workTitle');title.value=MyArt.own(current)?current.title:English.ui(current.title);
+ const exhibit=Exhibit.setup();Output.bind(title,exhibit);
  action('savePic',()=>download(exhibit.canvas(),title.value.trim()||current.title));
  action('collect',async()=>{
   byId('collect').disabled=true;
@@ -1269,11 +1322,14 @@ Reverse.bind();
 (async()=>{
  muted=get('muted',false);soundState();
  for(let el of document.querySelectorAll('button[title]'))el.setAttribute('aria-label',el.title);
- English.start();
+ English.start();StudioExtras.init();
  const entry=new URLSearchParams(window.location.search).get('card');
- const first=['foxshow','foxlab'].includes(entry)?entry:get('current','fox');
- const start=designs[first]&&openCard(designs[first]);
+ loading=true;
  await initDB();
- if(!start)await openCard(designs[first]||designs.fox);else await start;
+ const first=['foxshow','foxlab'].includes(entry)?entry:get('current',null)||(db&&await file('current').catch(()=>null))||'fox';
+ loading=false;
+ // A temporarily unavailable imported image should remain the last design
+ // until the user explicitly opens or edits something else.
+ await openCard(designs[first]||designs.fox,null,false,!!designs[first]);
  Reverse.ensure();zoom(1);S.resize();Tutorial.init()
 })();
