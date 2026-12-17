@@ -3,6 +3,7 @@ Thumbs.db
 __pycache__/
 *.pyc
 *.zip
+!docs/ShadowBoxSim.zip
 *.glb
 *.SB
 !examples/fox.SB

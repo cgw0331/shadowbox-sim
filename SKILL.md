@@ -1,34 +1,38 @@
 ---
 name: shadowbox-sim
-description: Create editable ShadowBox Sim shadow box cards from layered artwork, built-in animal designs or a PNG. Use this repository guide to design a JSON recipe, validate it and produce an .SB workshop project.
+description: ShadowBox Sim 기본 도안이나 로컬 PNG로 편집 가능한 입체 카드를 만듭니다. 레이어를 설계하고 JSON 레시피를 검사해 공방에서 열 수 있는 .SB 작업 파일을 생성합니다.
 ---
 
-# Make a layered shadow box
+# 입체 카드 만들기
 
-Work from the root of the ShadowBox Sim repository with Python 3.9 or newer. Use the bundled standard-library tool. Do not send images or project data to a remote service.
+**[한국어](SKILL.md)** · [English](SKILL.en.md) · [공방 사용법](README.md)
 
-## Choose the artwork
+저장소 루트에서 Python 3.9 이상으로 작업하세요. 동봉한 도구는 표준 라이브러리만 사용합니다. 사용자의 그림과 작업 데이터는 로컬에서 처리하세요.
 
-- Read `tools/README.md` for the current recipe schema and part IDs. Inspect `examples/fox.json` for a complete nine-piece card. Keep examples intact and use new output names.
-- For built-in designs use `fox`, `bunny` or `whale`. The workshop supplies a base print. Do not add a duplicate base layer.
-- For supplied artwork use `image` with a local PNG inside the recipe directory. Check its size and inspect the artwork before tracing polygons. The project embeds the full PNG, including metadata. If an input is missing, request only that input or use an agreed built-in design.
-- This tool accepts polygons and prepared cuts. An unfamiliar image needs traced outlines. Do not claim that the compiler segments images automatically.
+## 도안 준비
 
-## Plan and build
+- [레시피 규격](tools/README.md)에서 필드와 조각 ID를 확인하세요. [examples/fox.json](examples/fox.json)과 [미리보기](examples/fox.png)에는 조각 9개로 만든 예시가 있습니다. 예제 파일을 보존하고 새 이름으로 작업하세요.
+- 기본 도안은 `fox`, `bunny`, `whale` 중 하나를 사용하세요. 배경 카드는 공방에서 제공하므로 그 위에 놓을 조각만 레시피에 넣으세요.
+- 직접 준비한 그림은 `image`에 레시피 기준 상대 경로로 지정하세요. PNG 파일은 레시피 폴더 안에 있어야 합니다. 메타데이터를 포함한 원본 PNG 전체가 작업 파일에 들어갑니다. 그림이 없으면 해당 파일을 요청하거나 사용자와 합의한 기본 도안을 사용하세요.
+- 그림 크기를 확인하고 조각별 윤곽선을 먼저 따세요. 변환 도구는 준비된 다각형, 프레임, 기본 조각 ID를 사용합니다. 새 이미지를 자동 분할하지는 않습니다.
 
-1. Describe the composition in the user's language. Order layers back to front. Use a broad silhouette, middle shapes, then small accents. Keep the foreground frame last. Limit the recipe to 32 added layers.
-2. Save a UTF-8 JSON recipe. Each layer uses exactly one of `part`, `polygon` or `frame`. Use original top-left pixel coordinates, before offsets. Trace closed non-crossing contours. Put bend centers on opaque paper.
-3. Choose `gap_mm` in 0.1 mm increments. Start with shallow 0.3–0.8 mm gaps and apply `bond: "black"` where a dark spacer helps. Paste sits flush. A spacer describes appearance and height. Use Glue in the editor for a mechanical attachment.
-4. Use a few broad bends followed by smaller ones. Keep edge embossing light. Reserve clear or pearl resin for accents. Review `examples/fox.png` for a rendered example.
-5. Run both commands with the actual filenames. Fix any validation errors and rerun. Never overwrite the user's only project.
+## 레이어 설계와 변환
+
+1. 사용자 언어로 구도를 설명하고 배경 위에 놓을 조각을 뒤에서 앞으로 최대 32개까지 배치하세요. 넓은 실루엣 위에 중간 크기 조각과 작은 장식을 겹치고, 앞쪽 프레임은 마지막에 놓으세요.
+2. UTF-8 JSON 레시피를 작성하세요. 레이어마다 `part`, `polygon`, `frame` 중 하나만 사용합니다. 위치를 옮기기 전 원본 이미지의 왼쪽 위를 기준으로 픽셀 좌표를 구하세요. 다각형은 선이 교차하지 않게 그리면 도구가 양 끝을 연결합니다.
+3. `gap_mm`은 0.1 mm 단위로 정하세요. 처음에는 0.3~0.8 mm를 권합니다. 검은 받침에는 `"bond": "black"`을 쓰고, 밀착하려면 `"bond": "paste"`에 간격을 0으로 설정하세요. 이 값은 받침의 모양과 높이를 정합니다. 조각이 함께 움직이게 하려면 공방에서 **붙이기**로 연결하세요.
+4. 불투명한 종이 위에 넓은 곡선을 먼저 잡고 작은 굴곡을 더하세요. 가장자리는 가볍게 눌러 주세요. 종이 옆면 색은 `edge_ink`에 `#000000` 같은 여섯 자리 색상 코드로 지정합니다. 주변 색을 따라가거나 부분별로 칠하려면 공방에서 **색칠 → 옆면 칠하기**를 사용하세요. 투명·오팔 레진은 강조할 곳에만 입히세요.
+5. 아래 예제의 경로를 실제 파일명으로 바꾸세요. 레시피 검사에 실패하면 원인을 수정하고 다시 검사하세요. 기존 작업을 덮어쓰지 않도록 새 파일명으로 변환하세요.
 
 ```sh
 python3 tools/make_project.py examples/fox.json --check
 python3 tools/make_project.py examples/fox.json -o my-fox.SB
 ```
 
-## Verify and hand off
+## 검증과 전달
 
-Check that the output parses as JSON, has `format` equal to `ShadowBox Sim`, version 1 and one more layer than the recipe. With browser access, open a fresh workbench, choose **Designs → Open Project** (도안 선택 → 작업 파일 열기), import the file and inspect it flat and rotated. Avoid replacing existing drafts. Otherwise report compiler validation only.
+생성한 파일이 JSON으로 열리고 `format`이 `ShadowBox Sim`, `version`이 `1`인지 확인하세요. 배경을 포함한 `state.layers`의 길이는 레시피의 조각 수보다 하나 많아야 합니다.
 
-Return both the new recipe and the editable project, along with any separately required image for rebuilding. Mention layer count and the import path. For PNG or a single assembled GLB use the editor's **Finish** menu. The compiler writes editable projects only.
+브라우저를 사용할 수 있다면 기존 작업이 없는 공방에서 상단의 도안 이름을 누르고 **작업 파일 열기**를 선택하세요. 평면과 회전 시점에서 각각 결과를 확인하세요. 파일 검사만 했다면 그 범위를 명시하세요.
+
+레시피와 편집 가능한 `.SB` 파일, 다시 변환하는 데 필요한 별도 PNG를 함께 전달하세요. 조각 수와 작업 파일을 여는 방법을 알려 주세요. 변환 도구는 편집용 파일만 생성합니다. PNG, 반복 재생 GIF, 조립된 단일 GLB는 공방의 **완성하기**에서 내보내세요.
