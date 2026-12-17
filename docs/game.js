@@ -1330,5 +1330,10 @@ Reverse.bind();
  // A temporarily unavailable imported image should remain the last design
  // until the user explicitly opens or edits something else.
  await openCard(designs[first]||designs.fox,null,false,!!designs[first]);
- Reverse.ensure();zoom(1);S.resize();Tutorial.init()
+ Reverse.ensure();zoom(1);S.resize();Tutorial.init();
+ // Direct link to the example booklet. Never open a private project by URL.
+ if(entry==='foxshow'&&current===Lesson.card&&!modal.open&&new URLSearchParams(location.search).get('plan')==='1'){
+  byId('finish').click();
+  byId('openPlan')?.click()
+ }
 })();
