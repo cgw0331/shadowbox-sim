@@ -644,6 +644,8 @@ class Studio {
   if(!ShelfTrim.pending())Finder.overlay(c,apply,scale,outline);
   ShelfTrim.overlay(c,apply,scale);
   if(typeof BendTool!=='undefined'&&BendTool.active())BendTool.overlay(c);
+  if(typeof RepairBrush!=='undefined'&&tool==='restore')RepairBrush.overlay(c,apply);
+  if(typeof Practice!=='undefined'&&Practice.active())Practice.overlay(c);
   const marker=this.brush;
   if(marker&&apply(marker.id)){
    c.save();

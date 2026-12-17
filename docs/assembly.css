@@ -106,15 +106,15 @@
 @media(min-width:651px){
  #leftSide #tools{grid-template-columns:repeat(6,minmax(0,1fr))}
  #tools .tool{grid-column:span 3;min-width:0}
- #tools .tool:is([data-tool=press],[data-tool=bend],[data-tool=cross],[data-tool=resin],[data-tool=border],[data-tool=frame]){grid-column:span 2;letter-spacing:-.04em}
- #tools .tool:is([data-tool=press],[data-tool=bend],[data-tool=cross],[data-tool=resin],[data-tool=border],[data-tool=frame]) svg{max-width:100%}
+ #tools .tool:is([data-tool=move],[data-tool=trim],[data-tool=restore],[data-tool=press],[data-tool=bend],[data-tool=cross],[data-tool=resin],[data-tool=border],[data-tool=frame]){grid-column:span 2;letter-spacing:-.04em}
+ #tools .tool:is([data-tool=move],[data-tool=trim],[data-tool=restore],[data-tool=press],[data-tool=bend],[data-tool=cross],[data-tool=resin],[data-tool=border],[data-tool=frame]) svg{max-width:100%}
 }
 @media(min-width:651px) and (max-height:800px){
  #tools .tool[data-tool=frame]{height:clamp(54px,9vh,72px)}
 }
 @media(min-width:651px) and (max-height:650px){#tools .tool[data-tool=frame]{height:50px}}
 @media(max-width:650px){
- #leftSide #tools .tool{flex-basis:calc(16.666% - 2px);font-size:11px;min-width:0;letter-spacing:-.05em}
+ #leftSide #tools .tool{flex-basis:calc(14.285% - 2px);font-size:11px;min-width:0;letter-spacing:-.05em}
 }
 #modal:has(.frameGrid){width:min(600px,95vw)}
 .frameSettings{min-width:0}

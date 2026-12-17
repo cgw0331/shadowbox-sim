@@ -49,6 +49,10 @@ const BendTool=(()=>{
   if(!S.rearTarget&&valid(cur()))S.rearTarget=cur().attached?.find(p=>p.id===member&&!p.hidden)?.id||cur().id;
   S.rearTogether=true
  }
+ function resumeAfterPractice(){
+  const saved={lastPin,moving,show,member,axis,refine,brush},resumeBrush=RepairBrush.resumeAfterPractice();
+  return ()=>{({lastPin,moving,show,member,axis,refine,brush}=saved);resumeBrush()}
+ }
  function selectLayer(){member=null;S.bendHover=null;moving=false;show=true;refine=null}
  function enter(){
   const child=!S.solo&&cur()?.attached?.find(p=>p.id===member&&!p.hidden);
@@ -78,7 +82,7 @@ const BendTool=(()=>{
   if(!show)return '점 표시를 켜면 다시 조절할 수 있어요';
   if(cross()){
    if(refine)return refine==='under'?'겹친 곳을 문질러 뒤로 더 넣으세요':'겹친 곳을 문질러 앞으로 꺼내세요';
-   return '윗조각에서 고정할 곳을 누르고 뒤로 넣을 끝까지 끌어 주세요'
+   return '윗조각 안에서 아래 조각 위까지 끌어 끼우세요'
   }
   if(moving)return '옮길 점을 끌어서 원하는 위치에 놓으세요';
   return axis?'고정할 곳에서 들어 올릴 끝까지 드래그 · 끝점으로 높이 조절':'종이를 위아래로 끌면 연결된 부분도 따라 휘어요'
@@ -87,7 +91,7 @@ const BendTool=(()=>{
  function toolbar(){
   const l=target(),side=Math.abs(S.yaw)>.65||Math.abs(S.pitch)>.65,allow=valid(l)&&!!chosen(l);
   const tools=cross()?
-    toggle('crossPlace','교차 놓기',!refine&&show,icon('layers'))+
+    toggle('crossPlace','끼우기',!refine&&show,icon('layers'))+
     '<span class="refineLabel">다듬기</span>'+
     toggle('crossUnder','뒤로',refine==='under'&&show,icon('down'),'뒤로 더 넣기',!allow)+
     toggle('crossOver','앞으로',refine==='over'&&show,icon('up'),'앞으로 꺼내기',!allow):
@@ -96,7 +100,7 @@ const BendTool=(()=>{
     toggle('bendMove','점 이동',moving&&show,icon('center'));
   return tools+'<button id="bendSide" aria-label="'+(side?'정면 보기':'옆에서 보기')+'">'+icon('turn')+'<span>'+(side?'정면 보기':'옆에서 보기')+'</span></button>'+
     toggle('bendShow','',!show,icon(show?'eye':'hidden'),show?'점 숨기기':'점 표시')+
-    '<button id="tune" aria-label="'+(cross()?'교차 설정':'구부리기 설정')+'">'+icon('tune')+'</button>'
+    '<button id="tune" aria-label="'+(cross()?'끼워 맞춤 설정':'구부리기 설정')+'">'+icon('tune')+'</button>'
  }
  function bind(){
   function set(mode){
@@ -138,7 +142,7 @@ const BendTool=(()=>{
    '<circle cx="'+(hinge?110+width*.7:110)+'" cy="'+(24-amplitude)+'" r="4.5" fill="'+color+'" stroke="#fffdf5" stroke-width="1.6"/></svg>'
  }
  function slider(id,title,min,max,step=.1){
-  return '<label class="propSlider">'+title+'<input id="bend_'+id+'" aria-label="'+(cross()?'교차 ':'구부리기 ')+title+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"><output id="bendOut_'+id+'"></output></label>'
+  return '<label class="propSlider">'+title+'<input id="bend_'+id+'" aria-label="'+(cross()?'끼움 ':'구부리기 ')+title+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"><output id="bendOut_'+id+'"></output></label>'
  }
  // Do not offer more lift than the short hinge can carry.
  function heightRange(op){
@@ -171,6 +175,7 @@ const BendTool=(()=>{
   if(gesture||!valid(l)||(!all&&!op)||cross()&&refine)return;
   const kinds=cross()?['tuck']:['curl','bend'];
   edit(()=>{
+   if(cross())Interlock.remove(l,all?pins(l):[op]);
    l.ops=(l.ops||[]).filter(o=>all?!kinds.includes(o.mode):o!==op);
    if(all&&!cross()&&l.fragment?.relief?.flex){
     l.fragment={...l.fragment,relief:{...l.fragment.relief}};delete l.fragment.relief.flex
@@ -201,7 +206,7 @@ const BendTool=(()=>{
   for(const [i,part] of list.entries())option(part.id,(i+1)+' · '+part.name);
   const selected=op?op.targetId:recipients.get(l);
   menu.value=list.some(p=>p.id===selected)?selected:'';
-  menu.disabled=!list.length;
+  menu.disabled=!list.length||!!(op?.mask||op?.linked);
   menu.onchange=()=>{
    const value=menu.value;recipients.set(l,value);
    if(op)edit(()=>{
@@ -217,21 +222,22 @@ const BendTool=(()=>{
   if(!tuck||!op)refine=null;
   const points=pins(l),hasAny=editable&&(tuck?points.length:l.fragment?.relief?.flex||l.ops?.some(o=>['curl','bend'].includes(o.mode)));
   const text=!editable?(S.back?'위 목록에서 조각을 골라 주세요.':'레이어나 선반에서 조각을 고르거나 작업대 위의 조각을 눌러 보세요.'):
-    tuck?refine?'겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 교차 놓기로 돌아가면 점을 옮길 수 있어요.':
-    op?'주황색은 고정점, 파란색은 뒤로 보낼 끝이에요. 위쪽 다듬기에서 경계를 칠해 보세요.':'윗조각에서 고정할 곳을 누르고 아래 조각과 겹치는 곳까지 끌어 보세요.':
+    tuck?refine?'겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 끼우기로 돌아가면 점을 옮길 수 있어요.':
+    op?.mask?'파란 점으로 길이를 바꾸고 폭으로 너비를 조절하세요. 끼움을 풀면 복원한 날개만 사라져요.':
+    op?'주황색은 고정점, 파란색은 뒤로 보낼 끝이에요. 위쪽 다듬기에서 경계를 칠해 보세요.':'윗조각 안에서 아랫조각까지 끌어 보세요. 끝이 닿지 않으면 원본에서 날개를 복원해요.':
     moving?'옮길 점을 끌어서 원하는 위치에 놓으세요':
     axis?'고정할 곳에서 끝까지 그으세요. 주황색 점은 축을 옮기고 끝점은 높이를 바꿔요.':
     op&&!op.flex?'점을 끌어 높이를, 원의 손잡이를 끌어 범위를 바꿔요.':
     '위아래로 끌어 높이를 바꿔요. 잘린 틈을 건너뛰지 않고 이어진 종이만 따라 휘어요.';
-  const erase= '<div class="layerActions bendActions"><button id="bendDelete" '+(!op?'disabled':'')+' title="'+(tuck?'선택한 교차 삭제 (Delete)':'선택한 점만 삭제 (Delete)')+'">'+icon('trash')+(tuck?'교차 삭제':'점 삭제')+'</button><button id="bendReset" '+(!hasAny?'disabled':'')+' title="'+(tuck?'이 조각의 교차만 모두 제거':'이 조각의 구부리기만 모두 제거')+'">'+icon('undo')+(tuck?'모두 풀기':'조각 펴기')+'</button></div>';
+  const erase= '<div class="layerActions bendActions"><button id="bendDelete" '+(!op?'disabled':'')+' title="'+(tuck?'선택한 끼움 풀기 (Delete)':'선택한 점만 삭제 (Delete)')+'">'+icon('trash')+(tuck?'끼움 풀기':'점 삭제')+'</button><button id="bendReset" '+(!hasAny?'disabled':'')+' title="'+(tuck?'이 조각의 끼움만 모두 제거':'이 조각의 구부리기만 모두 제거')+'">'+icon('undo')+(tuck?'모두 풀기':'조각 펴기')+'</button></div>';
   const controls=tuck?
     '<div id="bendProfile" class="tuckGuide"><span id="tuckStatus"></span></div>'+
     (refine?'<label class="propSlider">붓 크기<input id="crossBrush" aria-label="다듬기 붓 크기" type="range" min="2" max="100" value="'+brush+'"><output id="crossSize"></output></label><button class="bendExtra" id="clearRefine" '+(!op?.refine?.length?'disabled':'')+'>다듬기 초기화</button>':
-      '<label class="crossSelect">아래 조각<select id="crossTarget"></select></label>'+slider('radius','폭',.6,68,.2)+slider('height','깊이',0,5,.01)):
+      '<label class="crossSelect">아래 조각<select id="crossTarget"></select></label>'+Interlock.control()+slider('radius','폭',.6,68,.2)+slider('height','깊이',0,5,.01)):
     '<div id="bendProfile"></div>'+slider('height','높이',-5,5)+slider('radius',op&&!op.flex?'반경':'범위',.3,34)+
     (op&&!op.flex?'<button id="flexConvert" class="bendExtra">이 점도 따라 휘기 적용</button>':'');
   box.innerHTML=(S.back?Reverse.prefix():'')+
-   '<div class="bendTitle"><b>'+(tuck?'교차':'구부리기')+'</b><span id="bendName"></span></div>'+
+   '<div class="bendTitle"><b>'+(tuck?'끼워 맞춤':'구부리기')+'</b><span id="bendName"></span></div>'+
    (editable?controls+(tuck&&refine?'':erase):'')+
    '<p id="bendHelp">'+text+'</p>'+(S.back?Reverse.controls():'');
   if(S.back){
@@ -246,7 +252,7 @@ const BendTool=(()=>{
   name.title=name.textContent;
   if(!editable)return;
   if(tuck){
-   recipient(l,op);
+   recipient(l,op);Interlock.bind();
    showSupport(l,op?.points,op?.targetId);
    if(refine){
     byId('crossBrush').oninput=()=>brushSize();brushSize();
@@ -258,10 +264,10 @@ const BendTool=(()=>{
   readout(v);
   for(const k of ['height','radius']){
    const el=byId('bend_'+k);
-   let prior=null;
+   let prior=null,oldRadius;
    el.oninput=()=>{
     if(gesture)return;
-    if(op&&!prior){prior=snapState();sliderLayer=l}
+    if(op&&!prior){prior=snapState();sliderLayer=l;oldRadius=op.radius}
     v[k]=tuck?Math.round(+el.value*100)*(k==='radius' ? .075 : .15):Math.round(+el.value*10)*1.5;
     if(k==='radius')settings(l).radius=v.radius;
     if(op)touch(l);
@@ -269,7 +275,13 @@ const BendTool=(()=>{
    };
    el.onchange=()=>{
     if(!prior)return;
-    const b=prior;prior=null;sliderLayer=null;commit(b);sound()
+    const b=prior;prior=null;sliderLayer=null;
+    if(k==='radius'&&op?.mask&&op.radius!==oldRadius){
+     const fresh=Interlock.place(l,op,op,lowerPieces(l).find(p=>p.id===op.targetId));
+     if(!fresh){op.radius=settings(l).radius=oldRadius;touch(l);render();return}
+     remember(l,fresh)
+    }
+    commit(b);sound()
    }
   }
   action('bendDelete',()=>remove());action('bendReset',()=>remove(true))
@@ -328,7 +340,7 @@ const BendTool=(()=>{
  }
  function showSupport(l,points,id){
   const {available,paper}=supportAt(l,points,id);
-  contact(paper?'대상 · '+paper.name:!available?'먼저 조각 두 장을 겹쳐 주세요.':points?'끝을 아래 조각과 겹치게 옮겨 보세요.':'고정점에서 끼울 끝까지 끌어 주세요.',paper)
+  contact(paper?'대상 · '+paper.name:!available?'아래에 받을 조각이 필요해요.':points?'끝을 아래 조각과 겹치게 옮겨 보세요.':'고정점에서 끼울 끝까지 끌어 주세요.',paper)
  }
  function handle(l,x,y){
   const op=chosen(l),proj=op&&projection(l);if(!proj)return;
@@ -390,7 +402,7 @@ const BendTool=(()=>{
   const {l,kind,grip,point}=picked;
   const proj=projection(l);if(!proj){gesture=null;return}
   if(kind==='tuck'&&!picked.op&&!supportAt(l).available){
-   gesture=null;toast('겹친 두 조각 중 위쪽 조각에서 시작하세요.');return
+   gesture=null;toast('위쪽 조각 안에서 시작해 주세요.');return
   }
   const before=snapState(),owner=Assembly.owner(l),switched=target()!==l;
   if(S.solo)S.joint=l.id;else{selected=owner.id;member=l===owner?null:l.id}
@@ -436,6 +448,16 @@ const BendTool=(()=>{
   g.moved=true;
   if(kind==='tuck'||kind==='axis'){
    const p=S.pixel(x,y,l),tex=g.proj.m.tex,a=g.draft.points[g.endpoint];
+   if(kind==='tuck'&&g.endpoint===1&&(Interlock.auto()||op?.mask||op?.linked)){
+    const end=Interlock.aim(g,x,y,lowerPieces(l));
+    g.draft.points[1]=end;
+    const paper=supportAt(l,g.draft.points,g.draft.targetId).paper;
+    g.extendTab=!Pieces.pick(tex,...end)||!!op?.mask;
+    g.overLower=!!paper;
+    if(paper&&g.extendTab)contact('날개 복원 · '+paper.name,true);
+    else showSupport(l,g.draft.points,g.draft.targetId);
+    S.request();return
+   }
    if(!Pieces.pick(tex,...p)){
     // Keep a tip on paper even if the pointer ended just past a narrow strand.
     let low=0,high=1;
@@ -512,10 +534,15 @@ const BendTool=(()=>{
     render();if(!op)toast(g.kind==='tuck'?'고정점에서 끼울 끝까지 끌어 주세요.':'고정할 곳에서 들어 올릴 끝까지 드래그하세요.');return
    }
    if(op&&op.points.every((p,i)=>p.every((v,j)=>v===g.draft.points[i][j]))){render();return}
-   if(op)op.points=g.draft.points;
+   let result=op||g.draft;
+   if(g.kind==='tuck'&&(g.extendTab||op?.mask||op?.linked||!op&&Interlock.auto())){
+    result=Interlock.place(l,op,g.draft,supportAt(l,g.draft.points,g.draft.targetId).paper);
+    if(!result){render();return}
+    if(result.mask&&!op?.mask)toast('원본에서 날개를 복원해 끼웠어요.')
+   }else if(op)op.points=g.draft.points;
    else (l.ops||=[]).push(g.draft);
-   capHeight(op||g.draft);
-   remember(l,op||g.draft);
+   capHeight(result);
+   remember(l,result);
    touch(l);commit(g.before);sound();
    if(!S.back&&!S.solo)reveal();
    return
@@ -589,7 +616,12 @@ const BendTool=(()=>{
      const dx=(b[1]-a[1])*item.radius/len,dy=(a[0]-b[0])*item.radius/len;
      const edge=(p,sign)=>q.screen([p[0]+dx*sign,p[1]+dy*sign]);
      const line=[edge(a,1),edge(b,1),edge(b,-1),edge(a,-1)];
-     outline({line},true);c.fillStyle='#85dbce20';c.fill();
+     outline({line},true);
+     c.fillStyle=draft&&gesture.extendTab?(gesture.overLower?'#42d8c058':'#ee8b4f58'):'#85dbce20';c.fill();
+     if(draft&&gesture.extendTab){
+      c.beginPath();c.moveTo(...edge(b,1));c.lineTo(...edge(b,-1));
+      c.lineWidth=4;c.strokeStyle=gesture.overLower?'#53f0bf':'#ffbb71';c.stroke()
+     }
      c.beginPath();c.moveTo(x,y);c.lineTo(u,v);
      if(span>22){
       const angle=Math.atan2(v-y,u-x);
@@ -660,19 +692,23 @@ const BendTool=(()=>{
   }
   c.restore()
  }
- return {active,adjusting,selectLayer,enter,toolbar,bind,hint,panel,begin,extend,end,remove,hover,overlay,brushSize}
+ return {active,adjusting,selectLayer,resumeAfterPractice,enter,toolbar,bind,hint,panel,begin,extend,end,remove,hover,overlay,brushSize}
 })();
 
 English.add({
- '교차':'Cross','교차 (X)':'Cross (X)','따라 휘기':'Pull','축으로 휘기':'Hinge',
- '교차 놓기':'Cross pieces','교차 설정':'Crossing settings','교차할 조각':'Piece to cross',
- '교차 삭제':'Remove','모두 풀기':'Clear crossings',
- '이 조각의 교차만 모두 제거':'Clear every crossing on this piece',
- '선택한 교차 삭제 (Delete)':'Remove selected crossing (Delete)',
+ '원본에서 날개를 복원해 끼웠어요.':'Restored and inserted a tab from the print.',
+ '파란 점으로 길이를 바꾸고 폭으로 너비를 조절하세요. 끼움을 풀면 복원한 날개만 사라져요.':'Drag the blue tip to change the length. Adjust Width to resize the tab. Release removes only the added paper.',
+ '끼움을 풀면 조각을 따로 옮길 수 있어요.':'Release the tab to move the pieces separately.',
+ '윗조각 안에서 아래 조각까지 끌면 잘린 부분이 날개처럼 복원돼 밑으로 들어가요. 뒤로와 앞으로로 경계를 다듬으세요.':'Drag from inside the upper piece onto the lower one to restore and insert a tab. Use Behind and In front to refine the seam.',
+ '끼워 맞춤':'Interlock','끼워 맞춤 (X)':'Interlock (X)','따라 휘기':'Pull','축으로 휘기':'Hinge',
+ '끼우기':'Insert','끼워 맞춤 설정':'Interlock settings','끼울 조각':'Upper piece',
+ '끼움 풀기':'Release','모두 풀기':'Release all',
+ '이 조각의 끼움만 모두 제거':'Clear every interlock on this piece',
+ '선택한 끼움 풀기 (Delete)':'Release selected tab (Delete)',
  '자동 선택':'Auto','아래 조각':'Lower piece','뒤로':'Behind','앞으로':'In front',
  '뒤로 더 넣기':'Push behind','앞으로 꺼내기':'Bring forward',
  '다듬기 초기화':'Reset brush edits','다듬기 붓 크기':'Refine brush size','붓 크기':'Brush size',
- '범위':'Spread','구부리기 범위':'Bend spread','교차 폭':'Crossing width','교차 깊이':'Crossing depth',
+ '범위':'Spread','구부리기 범위':'Bend spread','끼움 폭':'Tab width','끼움 깊이':'Tab clearance',
  '이 점도 따라 휘기 적용':'Convert to connected bend',
  '먼저 끝을 아래 조각과 겹치게 놓으세요.':'First move the tip onto the lower piece.',
  '겹친 곳을 문질러 뒤로 더 넣으세요':'Brush the overlap to push it behind',
@@ -680,24 +716,25 @@ English.add({
  '고정할 곳에서 들어 올릴 끝까지 드래그하세요.':'Drag from the pivot to the tip you want to lift.',
  '고정할 곳에서 들어 올릴 끝까지 드래그 · 끝점으로 높이 조절':'Drag from pivot to tip · Drag the tip vertically to lift',
  '종이를 위아래로 끌면 연결된 부분도 따라 휘어요':'Drag up or down to bend the connected paper',
- '겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 교차 놓기로 돌아가면 점을 옮길 수 있어요.':'Only the overlap changes. Resize with [ ]. Return to Cross pieces to move the handles.',
+ '겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 끼우기로 돌아가면 점을 옮길 수 있어요.':'Only the overlap changes. Resize with [ ]. Return to Insert to move the handles.',
  '주황색은 고정점, 파란색은 뒤로 보낼 끝이에요. 위쪽 다듬기에서 경계를 칠해 보세요.':'Orange marks the pivot and blue marks the tucked tip. Use Behind or In front to adjust the seam.',
- '윗조각에서 고정할 곳을 누르고 아래 조각과 겹치는 곳까지 끌어 보세요.':'On the upper piece, drag from the pivot to where it overlaps the lower piece.',
+ '윗조각 안에서 아랫조각까지 끌어 보세요. 끝이 닿지 않으면 원본에서 날개를 복원해요.':'Drag from inside the upper piece onto the lower one. Missing tabs are restored from the print.',
  '고정할 곳에서 끝까지 그으세요. 주황색 점은 축을 옮기고 끝점은 높이를 바꿔요.':'Drag from pivot to tip. Move the orange point to shift the hinge. Drag the tip up or down for height.',
  '위아래로 끌어 높이를 바꿔요. 잘린 틈을 건너뛰지 않고 이어진 종이만 따라 휘어요.':'Drag up or down. The bend follows connected paper around cuts and holes.',
  '따라 휘기로 종이를 위아래로 끌면 연결된 부분도 함께 휘어요. 축으로 휘기는 고정할 곳에서 들어 올릴 끝까지 그으세요. 끝점을 위아래로 끌어 높이를, 점 이동으로 방향을 바꿔요.':'Use Pull to lift connected paper. For a Hinge, drag from the pivot to the free tip. Drag the tip vertically for height or use Move point to change direction.',
  '윗조각에서 고정할 곳을 누르고 아래 조각 뒤로 보낼 끝까지 끌어 보세요. 다듬기의 뒤로 또는 앞으로를 골라 겹친 경계를 칠하세요. 붓 크기는 [ ] 키로 바꿀 수 있어요.':'On the upper piece, drag from the pivot to the tip to tuck behind the lower piece. Brush the seam with Behind or In front. Use [ ] to resize the brush.',
- '윗조각에서 고정할 곳을 누르고 뒤로 넣을 끝까지 끌어 주세요':'Drag from the pivot to the tip on the upper piece',
+ '윗조각 안에서 아래 조각 위까지 끌어 끼우세요':'Drag from inside the upper piece onto the lower one',
  '주황색 점은 고정하고 파란색 끝만 아래 조각 뒤로 넣어요. 두 점을 끌어 위치를 바꾸세요.':'The orange pivot stays in place. The blue tip slips behind the lower piece. Drag either point to adjust.',
  '고정점에서 끼울 끝까지 끌어 주세요.':'Drag from the pivot to the tip.',
- '먼저 조각 두 장을 겹쳐 주세요.':'Overlap two pieces first.',
- '겹친 두 조각 중 위쪽 조각에서 시작하세요.':'Start on the upper of two overlapping pieces.',
+ '아래에 받을 조각이 필요해요.':'Place a receiving piece below this one.',
+ '위쪽 조각 안에서 시작해 주세요.':'Start inside the upper piece.',
  '끝을 아래 조각과 겹치게 옮겨 보세요.':'Move the tip over another piece.',
  '끝이 아래층 조각과 겹쳐야 해요.':'Overlap the tip with a lower layer.',
  '선택한 끼우기 삭제 (Delete)':'Remove this tuck (Delete)',
  '끼우기 삭제':'Remove tuck',
  '폭':'Width','깊이':'Depth','구부리기 폭':'Tuck width','구부리기 깊이':'Tuck depth'
 },[
+ [/^날개 복원 · (.+)$/,(_,name)=>'Restore tab · '+English.text(name)],
  [/^대상 · (.+)$/,(_,name)=>'Target · '+English.text(name)],
  [/^끼운 곳 · (.+)$/,(_,name)=>'Tucked behind · '+English.text(name)]
 ]);

@@ -149,5 +149,5 @@ const Tutorial=(()=>{
   });
   LessonGuide.lesson(list,stop)
  }
- return {init,sync,menu}
+ return {init,sync,menu,stop}
 })();

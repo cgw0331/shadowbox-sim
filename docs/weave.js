@@ -7,6 +7,9 @@ const Weave=(()=>{
  const bounds=new WeakMap();
  const eps=.035;
  let memo;
+ // A tab can curve upward to meet an embossed ledge and still sit behind it.
+ // Request a depth check there regardless of the actual sign of the bend.
+ const crossing=(f,i)=>f.tucked?.[i]?-1:(f.curl?.[i]||0);
  function extent(f){
   const old=bounds.get(f);
   if(old&&old.version===f.version&&old.top===f.top&&old.curl===f.curl)return old;
@@ -16,7 +19,7 @@ const Weave=(()=>{
   for(let i=0;i<f.top.length;i++){
    const z=f.top[i];
    if(z<min)min=z;if(z>max)max=z;
-   const b=f.curl?.[i];
+   const b=crossing(f,i);
    if(!(b>eps||b<-eps))continue;
    const d=b>0?high:low,x=i%f.cols,y=(i-x)/f.cols;
    if(x<d.l)d.l=x;if(x>d.r)d.r=x;
@@ -114,7 +117,7 @@ const Weave=(()=>{
    for(let i=a,v=j*cols+a,k=row;i<=b;i++,v++,k++){
     const height=back?-f.top[v]-compression*(f.press?.[v]||0):f.top[v];
     X[k]=(i*dx+kx*height-x0)/hx;Y[k]=(j*dy+ky*height-y0)/hy;
-    Z[k]=height;D[k]=(back?-1:1)*(f.curl?.[v]||0)
+    Z[k]=height;D[k]=(back?-1:1)*crossing(f,v)
    }
    if(j===p)continue;
    for(let i=0;i<n-1;i++){

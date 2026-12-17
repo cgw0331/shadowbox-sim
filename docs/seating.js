@@ -105,7 +105,7 @@ const Seating=(()=>{
     const anchor=l.fromBase?layers.findIndex((r,j)=>j<i&&r.attached?.includes(l)):-1;
     const fixed=l.fromBase?Math.max(0,anchor):-1;
     const candidates=placed.filter(p=>overlap(p,item)&&(rigid||fixed<0||p.i===fixed));
-    const probes=points(item.m.tex,item.mask);
+    const probes=points(item.m.tex,item.mask),slot=Tuck.slots(l);
     let touch=-Infinity,baseFloor=0,tallest=0,found=false;
     const areas=new Map(),landings=[];
     // Resolve the neutral sheet before bending. Using only probes with a
@@ -118,7 +118,7 @@ const Seating=(()=>{
      let high=-Infinity,owner=0;
      for(const p of candidates){
       const a=X-p.x,b=Y-p.y;
-      if(!p.has(a,b))continue;
+      if(!p.has(a,b)||slot?.(p.l.id,u,v))continue;
       const z=levels[p.i]+p.rise(a,b);
       if(z>high){high=z;owner=p.i}
      }
@@ -138,7 +138,7 @@ const Seating=(()=>{
      const sample=points(p.m.tex,p.mask);
      for(let k=0;k<sample.length;k+=2){
       const a=sample[k],b=sample[k+1],u=a+p.x-x,v=b+p.y-y;
-      if(!item.has(u,v))continue;
+      if(!item.has(u,v)||slot?.(p.l.id,u,v))continue;
       touch=Math.max(touch,levels[p.i]+p.rise(a,b)+item.drop(u,v)+item.curve(u,v));
       if(flat)break
      }
@@ -214,7 +214,14 @@ const Seating=(()=>{
       for(const b of placed){
        if(b.group===p.group&&b.i<p.i&&Math.abs(levels[b.i]-levels[p.i])<=.001&&overlap(p,b))under.push(b)
       }
-      for(const op of tucks)Tuck.apply(p,op,levels,under,update,visible)
+      for(const op of tucks){
+       // An inserted tab may reach a higher or coplanar ledge without
+       // raising its whole sheet. Still consider that named recipient.
+       const target=op.mask&&visible.get(op.targetId);
+       const list=target&&target.i<p.i&&placed.includes(target)&&overlap(p,target)&&!under.includes(target)
+        ?[...under,target]:under;
+       Tuck.apply(p,op,levels,list,update,visible)
+      }
      }
     }
     placed.push(p);

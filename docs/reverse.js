@@ -179,7 +179,7 @@ const Reverse=(()=>{
  }
  function prefix(){
   if(!S.back)return '<button id="flipPiece" class="reverseAction">'+icon('turn')+'선택한 종이 뒤집기</button>';
-  return '<label class="rearLabel" for="rearPick">'+(tool==='cross'?'교차할 조각':tool==='bend'?'구부릴 조각':tool==='paint'?'칠할 종이':'누를 종이')+'</label><select id="rearPick"></select>'+
+  return '<label class="rearLabel" for="rearPick">'+(tool==='cross'?'끼울 조각':tool==='bend'?'구부릴 조각':tool==='paint'?'칠할 종이':'누를 종이')+'</label><select id="rearPick"></select>'+
     '<p class="rearHint">'+(tool==='bend'?'위로 끌면 앞면이 볼록해져요.':tool==='paint'?(modes.paint==='side'?'선택한 조각의 옆면을 따라 그려요. 앞뒷면의 그림은 그대로예요.':'지금 보이는 뒷면에만 색을 입혀요.'):{raise:'뒷면을 누르면 앞면이 볼록해져요.',edge:'잘린 가장자리의 흰 단면을 눌러요.',unpress:'문지른 곳의 엠보싱만 지워요.'}[modes.press])+'</p>'
  }
  function controls(){

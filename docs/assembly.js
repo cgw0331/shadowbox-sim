@@ -73,9 +73,9 @@ const Assembly=(()=>{
   }
   return 0
  }
- function center(l,target){
+ function center(l,target,move=translate){
   const a=bounds([target]),b=bounds(carried(l));
-  translate(l,l.x+(a.x+a.w/2-b.x-b.w/2),l.y+(a.y+a.h/2-b.y-b.h/2))
+  move(l,l.x+(a.x+a.w/2-b.x-b.w/2),l.y+(a.y+a.h/2-b.y-b.h/2))
  }
  function thumbnail(l,canvas,studio){
   const list=Depth.order(members(l).filter((item,i)=>!i||!item.hidden));
@@ -163,7 +163,7 @@ const Assembly=(()=>{
   if(!S.solo||!grouped(S.solo)||pick()===S.solo||!Tape.canMove(pick()))return;
   edit(()=>{
    const l=pick();
-   if(mode==='center')center(l,S.solo);else translate(l,S.solo.x,S.solo.y);
+   if(mode==='center')center(l,S.solo,Interlock.move);else Interlock.move(l,S.solo.x,S.solo.y);
    S.soloBox=null;highlight(l)
   });sound()
  }

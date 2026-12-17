@@ -1,0 +1,87 @@
+/* Quick exercises live next to the longer, illustrated assembly lessons. */
+#practiceMenu{margin:16px 0 20px}
+#practiceMenu h3{font-size:15px;line-height:1.4;color:#214d42;margin:0 0 9px}
+#practiceMenu>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#practiceMenu button{
+ display:flex;gap:5px;min-height:44px;border-radius:11px;padding:6px;
+ border:1px solid #e3dfd1;background:#f5f2e7;color:#25443a;
+ font-size:13px;line-height:1.3;white-space:normal;word-break:keep-all
+}
+#practiceMenu button svg{width:25px;height:25px}
+#practiceMenu button span{display:grid;gap:3px}
+#practiceMenu button b{font-weight:700}
+#practiceMenu button:has(small){
+ grid-column:span 2;gap:10px;padding:11px 12px;text-align:left;
+ background:#dfefe6;border-color:#c0decc;margin-bottom:2px
+}
+#practiceMenu button:has(small) b{font-size:16px}
+#practiceMenu button:has(small) span{flex:1}
+#practiceMenu button:has(small) svg:first-child{width:41px;height:41px}
+#practiceMenu button:has(small) svg:last-child{width:16px;height:16px;color:#3f7664}
+#practiceMenu button small{font-size:12px;font-weight:550;color:#416353}
+#practiceMenu button:is(:hover,:focus-visible,[aria-current=true]){background:#ffedbd;border-color:#daa857;color:#4b3b25}
+.practiceOn :is(#choose,#openArt,#finish,#refresh,#addExternal,#uploadBack,#lessons),
+.practiceOn header :is(.vr,.awardDock){display:none!important}
+#practiceName{display:flex;gap:7px;align-items:center;padding-left:15px;font-size:15px;white-space:nowrap}
+#practiceName svg{width:32px;height:32px}
+#practiceReset,#practiceExit{gap:4px;border-radius:11px;background:#efeadd;height:36px;padding:0 10px;color:#275e4c;font-size:14px}
+#practiceReset svg,#practiceExit svg{width:17px;height:17px}
+#practiceExit{color:white;background:#226954;padding:0 13px}
+#practiceExit:hover{background:#164c3c}
+#practiceReset:hover{background:#e4dbbf}
+.practiceOn #desk #hint{display:flex;max-width:min(670px,calc(100% - 2 * (var(--rail) + var(--gutter))));width:max-content;background:none;box-shadow:none;text-shadow:none;padding:0;line-height:1.4}
+.practiceOn #desk #hint>span,.practiceOn #desk #hint>svg{display:none}
+#practiceHint{
+ display:flex;align-items:center;gap:9px;border-radius:15px;padding:5px 13px 5px 5px;
+ color:#22483d;background:#fff9e9;border:1px solid #fff9dd;
+ box-shadow:0 2px #cebf95,0 3px 8px #133c373d;font-size:14px;font-weight:600
+}
+#practiceHint span{white-space:normal;word-break:keep-all;text-align:left}
+#practiceHint b{background:#275f52;color:#fff8dd;display:flex;align-items:center;gap:3px;font-size:12px;padding:5px 9px;border-radius:11px;white-space:nowrap}
+#practiceHint.done b{background:#e9b357;color:#413117}
+.practiceOn #desk{--btm:134px}
+@media (max-height:800px) and (min-width:651px){
+ .practiceOn #desk{--btm:124px}
+ .practiceOn #desk:not(.solo):not(.findingAction) #hint{bottom:74px}
+ #practiceHint{font-size:13px}
+}
+@media (max-height:570px) and (min-width:651px){
+ .practiceOn #desk{--btm:102px}
+ .practiceOn #desk:not(.solo):not(.findingAction) #hint{bottom:56px}
+ .practiceOn #desk.solo #hint{bottom:110px}
+}
+@media(max-width:1050px) and (min-width:881px){
+ #practiceHint{font-size:12px;line-height:1.3}
+ .practiceOn #desk #hint{max-width:calc(100% - 485px)}
+}
+@media(max-width:880px),(max-height:570px){
+ .practiceOn #desk #hint{max-width:calc(100% - 245px)}
+ #practiceName{font-size:13px;padding-left:4px}
+ #practiceName svg{width:25px;height:25px}
+}
+@media(max-width:850px){
+ header #practiceReset{grid-area:2/5;justify-self:end;width:36px}
+ header #practiceExit{grid-area:1/5;height:32px;font-size:13px;padding:0 9px}
+}
+@media(max-width:650px){
+ .practiceOn #desk #hint{max-width:calc(100% - 18px)}
+ #practiceHint{font-size:12px;padding:4px 9px 4px 4px;gap:6px}
+ #practiceHint b{font-size:11px;padding:4px 7px}
+ header #practiceName{font-size:12px;gap:3px;padding-left:0}
+ header #practiceExit svg{display:none}
+ header #practiceReset{width:31px;height:31px}
+}
+@media(max-width:560px){
+ #practiceMenu>div{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+ #practiceMenu button{grid-column:span 2;font-size:12px;gap:4px;padding:5px}
+ #practiceMenu button svg{width:21px;height:21px}
+ #practiceMenu button:has(small){grid-column:span 3;padding:8px;gap:6px}
+ #practiceMenu button:has(small) b{font-size:14px}
+ #practiceMenu button:has(small) svg:first-child{width:29px;height:29px}
+ #practiceMenu button:has(small) svg:last-child{display:none}
+ #practiceMenu button small{font-size:11px}
+}
+@media(max-width:420px){
+ #practiceMenu button:not(:has(small)){flex-direction:column;gap:1px;min-height:51px}
+ header #practiceName svg{display:none}
+}
