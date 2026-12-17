@@ -1,6 +1,10 @@
 // The source strings double as stable keys, including the separate text nodes around inline controls.
 English.add({
   // Workspace
+  "수직선 고정": "Lock vertical",
+  "종이 기준으로 세로선을 그려요. Shift로 한 선만 고정할 수도 있어요.": "Draw vertically on the paper. Hold Shift to lock just one segment.",
+  "수직선 고정 · 조각 위에서 아래까지 선을 그으세요": "Vertical lock · Draw from above the piece to below it",
+  "수직선 고정 · 다른 방향으로 이으려면 고정을 끄세요": "Vertical lock · Turn it off to continue in any direction",
   "제작자 GitHub": "Creator on GitHub",
   "도안 선택": "Designs",
   "내 그림 불러오기": "Import Image",
@@ -411,7 +415,7 @@ English.add({
  '기준 조각 바꾸기':'Switch main piece','재단 확정':'Apply cut','배경 조각':'Base cutout',
  '조각을 열고 선이나 둘레를 그린 뒤 자르기를 누르세요. 기준점을 찍어 두면 그쪽을 먼저 선택해요. 자석 올가미도 쓸 수 있어요.':'Open a piece, draw a line or outline and click Cut. Set an anchor to preselect a side. You can also use the magnetic lasso.',
  '레이어 맨 아래 배경 카드의 자물쇠를 푸세요. 다듬기의 안쪽 제거로 구멍을 뚫거나 바깥 제거로 윤곽을 남길 수 있어요. 작업을 마치면 다시 잠그세요.':'Unlock the base card at the bottom of Layers. In Trim, remove the inside to make a hole or the outside to keep a silhouette. Lock the base again when done.',
- '선을 긋거나 점을 찍은 뒤 자르기를 누르세요. 미리보기에서 남길 쪽을 고르고 선택만 남기기 또는 둘 다 보관을 선택한 뒤 재단 확정을 누르세요.':'Draw a line or click points, then click Cut. In the preview choose a side and select Keep selected or Keep both. Click Apply cut to finish.'
+ '수직선 고정을 켜거나 Shift를 누르면서 드래그하면 종이 기준으로 세로선이 그어져요. 선을 긋거나 점을 찍은 뒤 자르기를 누르세요. 미리보기에서 남길 쪽을 고르고 선택만 남기기 또는 둘 다 보관을 선택한 뒤 재단 확정을 누르세요.':'Turn on Lock vertical or hold Shift while dragging for a vertical line on the paper. Draw a line or click points, then click Cut. In the preview choose a side and select Keep selected or Keep both. Click Apply cut to finish.'
 },[
  [/^배경 조각 (\d+)$/,(_,n)=>'Base cutout '+n]
 ]);

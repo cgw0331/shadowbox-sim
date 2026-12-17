@@ -1,15 +1,17 @@
 /* The magnet is available while moving a sheet or dropping one from the shelf. */
-#snapToggle,#autoEdge{border-radius:15px;color:#514f44;background:#eeeadd;gap:6px;padding:0 10px;height:34px;font-size:14px}
-#snapToggle svg,#autoEdge svg{width:17px;height:17px;flex:none}
-#snapToggle[aria-pressed=true],#autoEdge[aria-pressed=true]{color:#1e6758;background:#dfefe2}
-#snapToggle:hover,#autoEdge:hover{box-shadow:inset 0 0 0 1.5px #6f9e86}
+#snapToggle,:is(#autoEdge,#verticalCut){border-radius:15px;color:#514f44;background:#eeeadd;gap:6px;padding:0 10px;height:34px;font-size:14px}
+#snapToggle svg,:is(#autoEdge,#verticalCut) svg{width:17px;height:17px;flex:none}
+#snapToggle[aria-pressed=true],:is(#autoEdge,#verticalCut)[aria-pressed=true]{color:#1e6758;background:#dfefe2}
+#snapToggle:hover,:is(#autoEdge,#verticalCut):hover{box-shadow:inset 0 0 0 1.5px #6f9e86}
 .switchMark{width:26px;height:16px;background:#a29e91;flex:none;border-radius:20px;box-shadow:inset 0 1px 1px #25463624;position:relative}
 .switchMark:before{content:'';position:absolute;top:3px;left:3px;width:10px;height:10px;border-radius:50%;background:#fffef9;box-shadow:0 1px 1px #1d352844;transition:transform .15s}
 [aria-pressed=true]>.switchMark{background:#277464}
 [aria-pressed=true]>.switchMark:before{transform:translateX(10px)}
-#autoEdge{margin:10px 0 0;width:100%;font-size:14px;border-radius:11px;text-align:left;padding:0 10px;justify-content:flex-start}
-#autoEdge:only-child{margin:0}
-#autoEdge .switchMark{margin-left:auto}
+:is(#autoEdge,#verticalCut){margin:10px 0 0;width:100%;font-size:14px;border-radius:11px;text-align:left;padding:0 10px;justify-content:flex-start}
+:is(#autoEdge,#verticalCut):first-child{margin:0}
+#verticalCut kbd{font:600 11px/1.5 system-ui;padding:0 4px;border:1px solid #79796766;border-bottom-width:2px;border-radius:4px;background:#ffffff80}
+@media(hover:none){#verticalCut kbd{display:none}}
+:is(#autoEdge,#verticalCut) .switchMark{margin-left:auto}
 #unroll{width:100%;margin:7px auto 0;color:#38705e;gap:6px;font-size:13px;line-height:1.6}
 #unroll svg{width:15px;height:15px}
 #unroll:hover{text-decoration:underline}
@@ -45,7 +47,7 @@
 .bondActions button{font-size:13px;gap:3px}
 .bondActions button:only-child{color:#2b6755;background:#e5eee1}
 .layername small{white-space:nowrap}
-@media(max-width:1130px){#context .choice .bondOption{padding:0 8px;font-size:13px}.bondSample{width:21px;transform:scale(.85)}.layername small{gap:2px;font-size:11px}#autoEdge{font-size:13px;gap:4px}#unroll{font-size:12px}.bondActions button{font-size:12px}.bondActions button svg{width:14px;height:14px}}
+@media(max-width:1130px){#context .choice .bondOption{padding:0 8px;font-size:13px}.bondSample{width:21px;transform:scale(.85)}.layername small{gap:2px;font-size:11px}:is(#autoEdge,#verticalCut){font-size:13px;gap:4px}#unroll{font-size:12px}.bondActions button{font-size:12px}.bondActions button svg{width:14px;height:14px}}
 @media(max-width:990px){#context .choice .bondOption .bondSample{display:none}#context .choice .bondOption span{align-items:center}#snapToggle span,#snapToggle .switchMark,.snapDivider{display:none}#snapToggle{height:30px;width:30px;padding:0}#snapToggle[aria-pressed=true]{background:#276f5f;color:white}}
 @media(max-width:650px),(max-height:800px){#context .choice .bondOption{height:34px;font-size:12px}#context .choice .bondOption small{font-size:11px}#desk.gluing #context{top:6px}.bondOptions .bondOption{padding:0 10px;gap:6px}}
 @media(max-width:650px){#desk.gluing #hint{font-size:12px}#dock #snapToggle{width:27px;height:27px}#dock .vr{margin:0 2px}.bondSample{transform:scale(.75)}#context .choice .bondOption{padding:0 8px}}
