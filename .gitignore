@@ -1,0 +1,11 @@
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+*.zip
+*.glb
+*.SB
+!examples/fox.SB
+ShadowBoxSim.html
+.env
+.env.*
