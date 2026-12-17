@@ -1,0 +1,378 @@
+{
+  "format": "ShadowBox Sim",
+  "version": 1,
+  "title": "A Star for the Fox",
+  "front": {
+    "builtin": "fox"
+  },
+  "state": {
+    "layers": [
+      {
+        "id": "base",
+        "part": "base",
+        "name": "Background",
+        "x": 0,
+        "y": 0,
+        "gap": 0,
+        "resin": 0,
+        "hidden": false
+      },
+      {
+        "id": "piece1",
+        "x": 0,
+        "y": 0,
+        "hidden": false,
+        "bond": "tape",
+        "gap": 0.5,
+        "resin": 2,
+        "edgeInk": "#e8a94e",
+        "part": "moon",
+        "name": "Crescent moon",
+        "ops": [
+          {
+            "mode": "edge",
+            "instant": true,
+            "sculpt": true,
+            "all": true,
+            "force": 0.55,
+            "radius": 26,
+            "points": []
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                55,
+                133
+              ]
+            ],
+            "radius": 75,
+            "height": 7.5
+          }
+        ]
+      },
+      {
+        "id": "piece2",
+        "x": 0,
+        "y": 0,
+        "hidden": false,
+        "bond": "tape",
+        "gap": 0.3,
+        "resin": 1,
+        "edgeInk": "#ffcf6a",
+        "part": "star",
+        "name": "Shooting stars"
+      },
+      {
+        "id": "piece3",
+        "x": 0,
+        "y": 0,
+        "hidden": false,
+        "bond": "black",
+        "gap": 0.7,
+        "resin": 0,
+        "edgeInk": "#9e4821",
+        "part": "tail",
+        "name": "Fluffy tail",
+        "ops": [
+          {
+            "mode": "edge",
+            "instant": true,
+            "sculpt": true,
+            "all": true,
+            "force": 0.58,
+            "radius": 33,
+            "points": []
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                211,
+                367
+              ]
+            ],
+            "radius": 195,
+            "height": 22.5
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                299,
+                123
+              ]
+            ],
+            "radius": 120,
+            "height": 12.0
+          }
+        ]
+      },
+      {
+        "id": "piece4",
+        "x": 0,
+        "y": 0,
+        "hidden": false,
+        "bond": "black",
+        "gap": 0.9,
+        "resin": 0,
+        "edgeInk": "#854126",
+        "part": "fox",
+        "name": "Stargazer",
+        "ops": [
+          {
+            "mode": "edge",
+            "instant": true,
+            "sculpt": true,
+            "all": true,
+            "force": 0.62,
+            "radius": 33,
+            "points": []
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                232,
+                303
+              ]
+            ],
+            "radius": 210,
+            "height": 25.5
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                133,
+                292
+              ]
+            ],
+            "radius": 60,
+            "height": 8.25
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                176,
+                670
+              ]
+            ],
+            "radius": 150,
+            "height": 16.5
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                348,
+                810
+              ]
+            ],
+            "radius": 120,
+            "height": 10.5
+          }
+        ]
+      },
+      {
+        "id": "piece5",
+        "x": 0,
+        "y": 0,
+        "hidden": false,
+        "bond": "tape",
+        "gap": 0.5,
+        "resin": 0,
+        "edgeInk": "#123c44",
+        "part": "scarf",
+        "name": "Pine green scarf",
+        "ops": [
+          {
+            "mode": "edge",
+            "instant": true,
+            "sculpt": true,
+            "all": true,
+            "force": 0.47,
+            "radius": 26,
+            "points": []
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                202,
+                95
+              ]
+            ],
+            "radius": 75,
+            "height": 9.75
+          }
+        ]
+      },
+      {
+        "id": "piece6",
+        "x": 0,
+        "y": 0,
+        "hidden": false,
+        "bond": "tape",
+        "gap": 0.4,
+        "resin": 1,
+        "edgeInk": "#ed9626",
+        "part": "piece6",
+        "name": "Gold star pin",
+        "custom": {
+          "x": 307,
+          "y": 798,
+          "w": 77,
+          "h": 76,
+          "d": "M348 798L358 822L384 830L363 846L367 874L344 859L317 870L325 845L307 824L334 821Z",
+          "id": "piece6",
+          "name": "Gold star pin"
+        },
+        "ops": [
+          {
+            "mode": "edge",
+            "instant": true,
+            "sculpt": true,
+            "all": true,
+            "force": 0.45,
+            "radius": 8,
+            "points": []
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                39,
+                39
+              ]
+            ],
+            "radius": 33.0,
+            "height": 6.75
+          }
+        ]
+      },
+      {
+        "id": "piece7",
+        "x": 0,
+        "y": 0,
+        "hidden": false,
+        "bond": "black",
+        "gap": 1.3,
+        "resin": 0,
+        "edgeInk": "#843723",
+        "part": "mushroom",
+        "name": "Toadstools",
+        "ops": [
+          {
+            "mode": "edge",
+            "instant": true,
+            "sculpt": true,
+            "all": true,
+            "force": 0.58,
+            "radius": 33,
+            "points": []
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                116,
+                57
+              ]
+            ],
+            "radius": 105,
+            "height": 15
+          }
+        ]
+      },
+      {
+        "id": "piece8",
+        "x": 0,
+        "y": 0,
+        "hidden": false,
+        "bond": "black",
+        "gap": 1.3,
+        "resin": 0,
+        "edgeInk": "#d9ae72",
+        "part": "flowers",
+        "name": "Meadow daisies",
+        "ops": [
+          {
+            "mode": "edge",
+            "instant": true,
+            "sculpt": true,
+            "all": true,
+            "force": 0.46,
+            "radius": 33,
+            "points": []
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                286,
+                108
+              ]
+            ],
+            "radius": 67.5,
+            "height": 12.75
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                118,
+                196
+              ]
+            ],
+            "radius": 67.5,
+            "height": 12.0
+          },
+          {
+            "mode": "bend",
+            "points": [
+              [
+                253,
+                270
+              ]
+            ],
+            "radius": 52.5,
+            "height": 11.25
+          }
+        ]
+      },
+      {
+        "id": "piece9",
+        "x": 0,
+        "y": 0,
+        "hidden": false,
+        "bond": "black",
+        "gap": 1,
+        "resin": 0,
+        "edgeInk": "#1b293f",
+        "part": "frame-piece9",
+        "name": "Midnight frame",
+        "frame": {
+          "style": "night",
+          "shape": "round",
+          "tight": 42
+        },
+        "ops": [
+          {
+            "mode": "edge",
+            "instant": true,
+            "sculpt": true,
+            "all": true,
+            "force": 0.42,
+            "radius": 33,
+            "points": []
+          }
+        ]
+      }
+    ],
+    "selected": "piece9",
+    "tray": [],
+    "backStyle": "default"
+  }
+}
