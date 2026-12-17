@@ -21,7 +21,7 @@ const StudioExtras=(()=>{
     show('GPU 가속은 로컬에서만 가능해요','<div class="gpuNote"><p>웹에서는 기본 렌더링을 사용해요. ZIP을 내려받아 압축을 푼 뒤 ShadowBoxSim.html을 열어 주세요.</p>'+
      '<p>로컬판에서는 카드를 옆으로 돌릴 때도 GPU로 입체 굴곡을 그릴 수 있어요. WebGL 2를 지원하는 브라우저와 그래픽 장치가 필요해요.</p>'+
      '<p>작업을 옮기려면 완성하기에서 .SB 파일을 먼저 저장하세요.</p>'+
-     '<a class="zipBtn" href="ShadowBoxSim.zip" download="ShadowBoxSim.zip">'+icon('download')+'로컬 ZIP 다운로드</a></div>');
+     '<a class="zipBtn" href="ShadowBoxSim.zip?v=1.7.0" download="ShadowBoxSim.zip">'+icon('download')+'로컬 ZIP 다운로드</a></div>');
     return
    }
    if(gesture||loading)return;

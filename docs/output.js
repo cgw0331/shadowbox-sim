@@ -26,7 +26,7 @@ const Output=(()=>{
   a.href=url;a.download=name;document.body.appendChild(a);
   a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
  }
- function bind(title,exhibit){
+ function bind(title,exhibit,evaluation){
   const settings=title.parentElement;
   const fps=n=>(n/Turntable.seconds).toFixed(1);
   const choices=Turntable.frames.map(n=>'<option value="'+n+'">'+n+'장 · '+fps(n)+' fps</option>').join('');
@@ -50,7 +50,9 @@ const Output=(()=>{
   let busy=false;
   function lock(flag){
    busy=flag;
-   for(const id of ['saveSource','saveModel','savePic','saveGif','gifFrames','collect','openPlan'])byId(id).disabled=flag
+   for(const id of ['saveSource','saveModel','savePic','saveGif','gifFrames','collect','openPlan'])byId(id).disabled=flag;
+   if(evaluation?.stats.count)byId('includeGrade').disabled=flag;
+   if(byId('editAgain'))byId('editAgain').disabled=flag
   }
   settings.querySelector('.formats').insertAdjacentHTML('afterend',
    '<button id="openPlan" aria-label="제작 도면">'+icon('cards')+'<span>제작 도면<small>카드별 재단 · 레이어 순서</small></span><b>›</b></button>');
@@ -71,7 +73,7 @@ const Output=(()=>{
      onClose();
      if(abort.signal.aborted)return;
      meter.value=Math.round(clamp(f,0,1)*100);pct.textContent=meter.value+'%'
-    },abort.signal,count);
+    },abort.signal,count,evaluation?.print());
     if(!info.isConnected||!modal.open)return;
     if(abort.signal.aborted){info.textContent='GIF 저장을 취소했어요.';return}
     downloadFile(blob,name+'.gif');

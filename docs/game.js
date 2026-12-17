@@ -1304,11 +1304,18 @@ action('finish',()=>{
  show('작품 완성','<div class="finishPreview"><img alt="완성 작품"></div><input id="workTitle" aria-label="작품 이름" type="text" placeholder="작품 이름" maxlength="32"><div class="dialogActions"><button class="secondary" id="savePic">'+icon('download')+'PNG 저장</button><button class="cta" id="collect">'+icon('gallery')+'보관함에 담기</button></div>');
  if(S.tray.length){const note=document.createElement('p');note.className='modalnote';note.textContent='선반의 조각은 작품과 함께 보관되며 완성 이미지에는 포함되지 않아요.';byId('workTitle').before(note)}
  const title=byId('workTitle');title.value=MyArt.own(current)?current.title:English.ui(current.title);
- const exhibit=Exhibit.setup();Output.bind(title,exhibit);
- action('savePic',()=>download(exhibit.canvas(),title.value.trim()||current.title));
+ const exhibit=Exhibit.setup(),evaluation=ScoreUI.setup(title);Output.bind(title,exhibit,evaluation);
+ action('savePic',()=>{
+  const image=exhibit.canvas(),share=evaluation?.print();
+  download(share?ScorePrint.compose(image,share.stats,share.title,share.en):image,title.value.trim()||current.title)
+ });
  action('collect',async()=>{
   byId('collect').disabled=true;
   const record={id:makeid(),key:current.id,title:title.value.trim()||current.title,thumb:exhibit.thumb(),state:snapState(),art:MyArt.own(current)?current:null};
+  if(evaluation?.stats.count){
+   const {score,grade,stars}=evaluation.stats;
+   record.rating={score,grade,stars}
+  }
   savedWorks.unshift(record);
   let saved=!!db;try{await file('shelf',savedWorks)}catch{saved=false}
   hide();sound('finish');toast(saved?'작품을 보관함에 담았어요.':'이 창에서만 보관돼요. PNG로도 저장해 주세요.',2450)
@@ -1321,6 +1328,11 @@ function shelf(){
  for(let work of savedWorks){
   const a=document.createElement('article');a.innerHTML='<button class="deck"><img alt=""><span></span></button><div class="bar"><button class="danger" title="작품 삭제">'+icon('trash')+' 삭제</button></div>';
   a.querySelector('img').src=work.thumb;a.querySelector('span').textContent=work.title;
+  if(work.rating){
+   const {score,grade,stars}=work.rating;
+   const mark=document.createElement('small');mark.className='archiveRating';mark.textContent=grade+' · '+score+' / 100  ·  ★ '+stars;
+   a.querySelector('.deck').appendChild(mark)
+  }
   a.firstChild.onclick=()=>confirmBox('이 작품을 열까요?','해당 도안의 작업 중인 내용이 보관한 작품으로 바뀌어요. 보관함의 원본은 그대로 남아요.','열기',async()=>{
    if(work.art){try{await MyArt.remember(work.art)}catch{}}
    await openCard(designs[work.key],work.state)
@@ -1337,7 +1349,7 @@ Reverse.bind();
 (async()=>{
  muted=get('muted',false);soundState();
  for(let el of document.querySelectorAll('button[title]'))el.setAttribute('aria-label',el.title);
- English.start();StudioExtras.init();
+ English.start();StudioExtras.init();ScoreUI.init();
  const entry=new URLSearchParams(window.location.search).get('card');
  loading=true;
  await initDB();

@@ -1,4 +1,6 @@
 const glyphs={
+  trophy:'<path d="M6.5 3h11v5.5a5.5 5.5 0 0 1-11 0ZM6.5 5H2v1.5Q2 12 8.3 12.5M17.5 5H22v1.5q0 5.5-6.3 6M12 14v4m-4 3h8m-6-3h4l1 3H9Z"/>',
+  medal:'<path d="m5 2 4.4 7.5M19 2l-4.4 7.5M5 2h5l4 7m5-7h-5l-2 3.5"/><circle cx="12" cy="15.5" r="6.5"/><path d="m10 15.5 1.5 1.5 2.8-3"/>',
   turn:'<path d="M5 7c-7 3-4 10 7 10 12 0 14-8 4-10l2-3m-2 3 3 3M11 3v18" />',
   rack:'<path d="M3 8v11a1 1 0 001 1h16a1 1 0 001-1V8M3 14h18M7 11V5h10v6m-5 3v2" />',
   solo:'<circle cx="10" cy="10" r="7"/><path d="M16 16 21 21M10 7v6M7 10h6"/>',

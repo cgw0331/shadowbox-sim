@@ -10,13 +10,16 @@ const Turntable=(()=>{
  function check(signal){
   if(signal?.aborted)throw new DOMException('Canceled','AbortError')
  }
- async function build(exhibit,onProgress=()=>{},signal,requestedFrames){
+ async function build(exhibit,onProgress=()=>{},signal,requestedFrames,share=null){
   check(signal);
   const count=frameCount(requestedFrames);
   const size=exhibit.size(),scale=longSide/Math.max(size.width,size.height);
   const w=Math.max(1,Math.round(size.width*scale)),h=Math.max(1,Math.round(size.height*scale));
-  const encoder=GifCodec.create(w,h);
-  const matte=surface(w,h),ctx=matte.getContext('2d',{willReadFrequently:true,alpha:false});
+  const footer=share?ScorePrint.strip(w,h,share.stats,share.title,share.en):null;
+  const height=h+(footer?.height||0);
+  const encoder=GifCodec.create(w,height);
+  const matte=surface(w,height),ctx=matte.getContext('2d',{willReadFrequently:true,alpha:false});
+  if(footer)ctx.drawImage(footer,0,h);
   ctx.fillStyle='#f6f2e8';
   try{
    onProgress(0);await yieldToUI();
@@ -29,7 +32,7 @@ const Turntable=(()=>{
     // Round cumulative timestamps so fractional frame delays never add
     // up to a faster or slower turn as the frame count changes.
     const next=Math.round((i+1)*duration/count);
-    encoder.add(ctx.getImageData(0,0,w,h).data,next-elapsed);
+    encoder.add(ctx.getImageData(0,0,w,height).data,next-elapsed);
     elapsed=next;
     onProgress((i+1)/count);
     if(i+1<count)await yieldToUI()
