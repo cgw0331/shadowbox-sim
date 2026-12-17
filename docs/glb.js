@@ -353,7 +353,7 @@ const GLB=(()=>{
   const parts=layers.map((l,i)=>{
    let m=st.sprite(l);
    if(extend&&l.id==='base')m=st.framedBase(l,m);
-   const t=Depth.bulk(l);
+   const t=Depth.bulk(l,st);
    const pos=[m.x+l.x-st.w/2,st.h/2-m.y-l.y,levels[i]-distance*.5];
    return {l,m,t,pos}
   });

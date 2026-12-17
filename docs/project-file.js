@@ -60,7 +60,8 @@ const ProjectFile=(()=>{
   number(v.x,-8192,8192);number(v.y,-8192,8192)
  }
  function validateState(s,design){
-  record(s,'layers tray selected trayPick backStyle holds');
+  record(s,'layers tray selected trayPick backStyle holds paperMm');
+  if('paperMm' in s)check(Depth.validPaper(s.paperMm));
   check(['default','paper','upload'].includes(s.backStyle));
   if('holds' in s){
    check(Array.isArray(s.holds)&&s.holds.length<=65);
@@ -171,10 +172,10 @@ const ProjectFile=(()=>{
   if(!s.tray.some(l=>l.id===s.trayPick))delete s.trayPick
  }
  async function pack(title){
-  const {layers,tray,selected,trayPick,customBack,backStyle,holds}=snapState();
+  const {layers,tray,selected,trayPick,customBack,backStyle,holds,paperMm}=snapState();
   const w=S.w,h=S.h,b=S.b;
   const front=MyArt.own(current)?{w,h,png:png(S.art,w,h)}:{builtin:current.id};
-  const state={layers,tray,selected,trayPick,...(holds?{holds}:{}),backStyle:!['paper','default'].includes(backStyle)?'upload':backStyle};
+  const state={layers,tray,selected,trayPick,...(paperMm!=null?{paperMm}:{}),...(holds?{holds}:{}),backStyle:!['paper','default'].includes(backStyle)?'upload':backStyle};
   validateState(state,current);
   const doc={format:'ShadowBox Sim',version:1,title:cleanTitle(title||current.title),front,state};
   const id=customBack||(state.backStyle==='upload'&&backStyle);

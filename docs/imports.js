@@ -36,6 +36,100 @@ const MyArt=(()=>{
   remove.onclick=()=>confirmBox('내 그림에서 삭제할까요?','이 도안의 작업대와 선반도 삭제돼요. 보관함에 넣은 작품은 그대로 남아요.','삭제',()=>forget(d).catch(()=>toast('이 도안을 지우지 못했어요.')));
   entry.append(el,remove);box.appendChild(entry)
  }
+ const presets=[['얇은 종이',.10],['카드',.30],['두꺼운 카드',.60],['보드',1]];
+ // The five-sheet gauge is CSS only. Rebuild contact heights once on Apply.
+ function paperDialog(data,initial,mode,apply){
+  const legacy=!Depth.validPaper(initial),start=legacy ? .30 : initial;
+  const hint=mode==='resume'?'이전에 작업하던 그림이에요. 조각과 배치를 유지해요.':
+   legacy?'기존 도안은 종이마다 두께가 달라요. 적용하면 한 가지 두께로 맞춰요.':'배경 카드와 잘라낸 조각, 프레임에 똑같이 적용돼요. 테이프 두께는 그대로예요.';
+  show(mode==='edit'?'종이 두께':'내 그림 불러오기',`<form id="stockEditor">
+   <div class="stockSample">
+    <img id="stockArt" alt="">
+    <div><b id="stockName" data-no-i18n></b>
+     <div class="stockGauge" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+     <div class="stockTotal"><span>5장 겹쳤을 때</span><strong id="stockTotal"></strong></div>
+    </div>
+   </div>
+   <div class="stockLine"><label for="stockValue">한 장 두께</label>
+    <div><input type="number" id="stockValue" min="0.01" max="3" step="0.01" inputmode="decimal" required aria-describedby="stockBounds"> mm</div>
+   </div>
+   <input type="range" id="stockRange" min="0.01" max="3" step="0.01" aria-label="종이 두께 조절">
+   <div id="stockBounds"><span>0.01 mm</span><span>0.01 mm 단위</span><span>3.00 mm</span></div>
+   <div class="stockPresets">${presets.map(([name,n])=>'<button type="button" data-mm="'+n+'"><span>'+name+'</span><b>'+n.toFixed(2)+' mm</b></button>').join('')}</div>
+   <p class="modalnote">${hint}</p>
+   <div class="dialogActions">
+    <button class="secondary" id="stockCancel" type="button">취소</button>
+    ${legacy&&mode==='resume'?'<button class="secondary" id="stockKeep" type="button">기존 두께 유지</button>':''}
+    <button class="cta" id="stockApply" type="submit">${mode==='edit'?'적용':mode==='resume'?'이어서 열기':'불러오기'}</button>
+   </div></form>`);
+  const form=byId('stockEditor'),number=byId('stockValue'),slider=byId('stockRange');
+  const choices=form.querySelectorAll('[data-mm]');
+  byId('stockArt').src=data.src;byId('stockName').textContent=data.title;
+  function update(mm,typing=false){
+   const valid=Depth.validPaper(mm);
+   byId('stockApply').disabled=!valid;
+   number.setAttribute('aria-invalid',String(!valid));
+   form.classList.toggle('invalid',!valid);
+   for(const b of choices)b.setAttribute('aria-pressed',String(valid&&Number(b.dataset.mm)===mm));
+   if(!valid){byId('stockTotal').textContent='—';return}
+   if(!typing)number.value=mm.toFixed(2);
+   slider.value=mm;
+   slider.style.setProperty('--val',100*(mm-.01)/2.99+'%');
+   form.style.setProperty('--sheet',Math.max(1,mm*5)+'px');
+   byId('stockTotal').textContent=(mm*5).toFixed(2)+' mm'
+  }
+  number.oninput=()=>update(number.valueAsNumber,true);
+  slider.oninput=()=>update(slider.valueAsNumber);
+  for(const b of choices)b.onclick=()=>update(Number(b.dataset.mm));
+  action('stockCancel',hide);
+  action('stockKeep',()=>{hide();apply(null)});
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const mm=number.valueAsNumber;
+   if(!Depth.validPaper(mm))return;
+   hide();apply(mm)
+  };
+  // Release the preview and its pending import on Cancel, Escape or close.
+  modal.addEventListener('close',()=>form.remove(),{once:true});
+  update(start)
+ }
+ function setPaper(mm){
+  if(mm===S.paperMm||!Depth.validPaper(mm))return;
+  edit(()=>{
+   S.paperMm=mm;S.bendFrame=null;S.soloBox=null;
+   // Re-seat once, then let Gravity.commit pin the new levels if locked.
+   Gravity.reset(Gravity.enabled()?null:[])
+  })
+ }
+ function paperControl(box,atBase=false){
+  const button=document.createElement('button');
+  button.className='paperSettings'+(atBase?' baseStock':'');
+  button.innerHTML=icon('layers')+'<span>종이 두께</span><strong>'+(S.paperMm==null?'기존 설정':S.paperMm.toFixed(2)+' mm')+'</strong>'+icon('down');
+  button.onclick=()=>{
+   if(!gesture&&!loading&&current)paperDialog(current,S.paperMm,'edit',setPaper)
+  };
+  box.prepend(button)
+ }
+ async function accept(data,same,mm){
+  if(loading||gesture||processing)return;
+  processing=true;
+  try{
+   if(same){
+    if(current!==data)await openCard(data);
+    if(current!==data)return;
+    setPaper(mm)
+   }else{
+    await openCard(data,{...starter(data),paperMm:mm},true);
+    if(current!==data)return;
+    designs[data.id]=data;
+    await remember(data)
+   }
+   sound('glue');
+   if(!db)throw Error('storage');
+   toast(same?'이전에 작업하던 그림을 열었어요.':'오릴 대상을 클릭하면 윤곽을 찾아요.',2200)
+  }catch{toast('그림은 이 창을 닫을 때까지 유지돼요. 완성 후 PNG로 저장해 주세요.',3100)}
+  finally{processing=false}
+ }
  async function load(f){
   if(!f||processing||loading||gesture)return;
   processing=true;
@@ -58,16 +152,9 @@ const MyArt=(()=>{
    const src=cv.toDataURL('image/png');
    const same=Object.values(designs).find(d=>own(d)&&d.src===src);
    const data=same||{id:'own_'+makeid(),title:(f.name||'').replace(/\.[^.]+$/,'').slice(0,28)||'내 그림',src,w,h,cuts:[],start:[]};
-   hide();
-   designs[data.id]=data;
-   await openCard(data,null,!same);
-   if(current!==data)return;
-   sound('glue');
-   try{
-    if(!same)await remember(data);
-    if(!db)throw Error('storage');
-    toast(same?'이전에 작업하던 그림을 열었어요.':'오릴 대상을 클릭하면 윤곽을 찾아요.',2200)
-   }catch{toast('그림은 이 창을 닫을 때까지 유지돼요. 완성 후 PNG로 저장해 주세요.',3100)}
+   let initial=.30;
+   if(same)initial=same===current?S.paperMm:(await readDraft(data.id))?.paperMm;
+   paperDialog(data,initial,same?'resume':'new',mm=>accept(data,!!same,mm))
   }catch{show('그림을 읽을 수 없어요','<p>PNG, JPG, WebP, AVIF 또는 BMP 그림 파일을 선택해 주세요.</p>')}
   finally{processing=false;URL.revokeObjectURL(url)}
  }
@@ -96,5 +183,14 @@ const MyArt=(()=>{
    if(pic){e.preventDefault();load(pic)}
   })
  }
- return {init,own,listen,tile,remember}
+ return {init,own,listen,tile,remember,paperControl}
 })();
+English.add({
+ '0.01 mm 단위':'0.01 mm steps','종이 두께':'Paper thickness','한 장 두께':'Thickness per sheet','5장 겹쳤을 때':'5 sheets stacked',
+ '종이 두께 조절':'Adjust paper thickness in mm','얇은 종이':'Thin paper','카드':'Card',
+ '두꺼운 카드':'Heavy card','보드':'Board','기존 설정':'Original','기존 두께 유지':'Keep original',
+ '이어서 열기':'Resume','불러오기':'Import','적용':'Apply',
+ '이전에 작업하던 그림이에요. 조각과 배치를 유지해요.':'This artwork is already on your desk. Your pieces and their positions will be preserved.',
+ '기존 도안은 종이마다 두께가 달라요. 적용하면 한 가지 두께로 맞춰요.':'This project uses different thicknesses. Apply to use the same thickness for every sheet.',
+ '배경 카드와 잘라낸 조각, 프레임에 똑같이 적용돼요. 테이프 두께는 그대로예요.':'Applies to the base, cutouts and frames. Tape thickness stays the same.'
+});

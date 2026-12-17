@@ -134,7 +134,7 @@ English.add({
   '표시할 높이 구간':'Height range to show',
   '목록에서 볼 높이 구간':'Height range in the list',
   '전체 높이':'All heights',
-  '바탕 앞면이 0.0 mm예요. 종이 윗면의 높이를 0.1 mm 단위로 반올림해요.':'The front of the base is 0.0 mm. Paper surface heights are rounded to the nearest 0.1 mm.',
+  '바탕 앞면이 0.00 mm예요. 종이 윗면의 높이를 0.01 mm 단위로 반올림해요.':'The front of the base is 0.00 mm. Paper surface heights are rounded to the nearest 0.01 mm.',
   '왼쪽 1px':'Left 1 px',
   '위 1px':'Up 1 px',
   '아래 1px':'Down 1 px',

@@ -58,7 +58,7 @@ const Seating=(()=>{
  function layout(layers,studio,bulk,rim){
   const sprites=layers.map(l=>studio.sprite(l)),first=sprites[0];
   const pins=studio.holds&&new Map(studio.holds.filter(v=>v[1]===layers[0].id).map(v=>[v[0],v[2]]));
-  const sig=JSON.stringify(studio.holds||null)+JSON.stringify(layers.map(l=>[l.id,l.x,l.y,l.gap,l.plane,l.fromBase,l.forceTop,rim(l),l.resin,l.bond,l.tapedTo,l.tapeLift,l.attached?.map(p=>p.id)]));
+  const sig=(studio.paperMm??'legacy')+':'+JSON.stringify(studio.holds||null)+JSON.stringify(layers.map(l=>[l.id,l.x,l.y,l.gap,l.plane,l.fromBase,l.forceTop,rim(l),l.resin,l.bond,l.tapedTo,l.tapeLift,l.attached?.map(p=>p.id)]));
   const cached=saved.get(first);
   if(cached&&cached.sig===sig&&sprites.every((m,i)=>m===cached.sprites[i]))return cached.result;
   const sheets=layers.map((l,i)=>sheet(l,sprites[i],i,bulk));

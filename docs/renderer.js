@@ -59,6 +59,7 @@ class Studio {
   new ResizeObserver(()=>this.resize()).observe(this.canvas);
  }
  load(art,def){
+  this.paperMm=null;
   this.turning=null;this.flipping=null;this.rearTogether=false;this.back=false;this.backStyle="default";this.customBack=null;this.flipArt=null;this.rearTarget=null;this.rearSprites=new Map();
   this.solo=null;this.single=null;this.joint=null;this.soloBox=null;this.brush=null;this.glazing=null;this.preview=null;this.art=art;this.def=def;
   this.w=def.w||1024;this.h=def.h||1536;this.b=Math.round(Math.min(this.w,this.h)*.047);
@@ -316,7 +317,7 @@ class Studio {
   const midX=extent.x+extent.w/2,midY=extent.y+extent.h/2;
   // Black foam rests on the closest overlapping sheet, so two decorations
   // on opposite corners of the same card can both touch its surface.
-  const bulk=Depth.bulk;
+  const bulk=l=>Depth.bulk(l,this);
   // Keep the supports still while pulling a point. On a large assembly,
   // rebuilding every adhesive pad at each pixel would stall the pointer.
   // Release, camera changes and exports always solve the actual contacts.
@@ -470,9 +471,14 @@ class Studio {
    // Varying pigment needs a real contour even on unembossed paper.
    const field=(stock.field||m.edgePaint?.rgb)&&!raw;
    const preview=quick||adjusting===l;
-   if(field&&(Math.abs(yaw)>1.18||preview&&PaperMesh.software())){
-    const opposite=back?m.tex:Reverse.rear(this,m,thickness,false).tex;
-    const view=Grazing.render(stock,tex,dir*yaw,dir*pitch,thickness,m.edgePaint,opposite,dense?'stack':preview);
+   // Near profile, the flat blits below separate into stripes once the
+   // projected print is narrower than a step plus its antialiased edges.
+   const profile=!field&&!raw&&Math.abs(yaw)>1.18&&scale*dpr*thickness>=1&&Math.abs(a)*m.w<thickness/16+2;
+   if(profile||field&&(Math.abs(yaw)>1.18||preview&&PaperMesh.software())){
+    // A planar CPU mesh only needs the visible face and its contour.
+    const skipReverse=profile&&!(typeof LocalGPU!=='undefined'&&LocalGPU.enabled());
+    const opposite=skipReverse?null:back?m.tex:Reverse.rear(this,m,thickness,false).tex;
+    const view=Grazing.render(stock,tex,dir*yaw,dir*pitch,thickness,m.edgePaint||m.edgeTint||'#c4aa7c',opposite,dense?'stack':preview);
     if(!output)this.ports.get(l.id).raster={view,direct:true};
     c.save();c.translate(m.x,m.y);
     // Remove in-plane foreshortening: the direct renderer already includes it.

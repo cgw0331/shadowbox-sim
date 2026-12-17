@@ -131,9 +131,12 @@ const Depth=(()=>{
   }
   return out
  }
- const bulk=l=>(l.id==='base'?13:l.frame?7:5)+(l.resin?3:0);
+ // One stock per drawing, in the same units as the 15 px/mm tape gaps.
+ // Unspecified stock preserves the original base, frame and cutout sizes.
+ const validPaper=mm=>Number.isFinite(mm)&&mm>=.01&&mm<=3&&Math.round(mm*100)/100===mm;
+ const bulk=(l,studio=S)=>(studio.paperMm!=null?studio.paperMm*15:l.id==='base'?13:l.frame?7:5)+(l.resin?3:0);
  function layout(layers,studio=S){
-  return Seating.layout(layers,studio,bulk,rim)
+  return Seating.layout(layers,studio,l=>bulk(l,studio),rim)
  }
- return {insert,change,flush,controls,button,toggle,bulk,layout,badge,order,copy,sync,leave,join,rim}
+ return {insert,change,flush,controls,button,toggle,validPaper,bulk,layout,badge,order,copy,sync,leave,join,rim}
 })();

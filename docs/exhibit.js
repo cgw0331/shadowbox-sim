@@ -85,9 +85,9 @@ const Exhibit=(()=>{
  function bounds(studio){
   const b=studio.base,layers=Depth.order(Assembly.flatten(studio.layers.filter(l=>!l.hidden)).filter(l=>!l.hidden));
   const {levels,distance}=Depth.layout(layers,studio);
-  let left=b.x,right=b.x+b.w,top=b.y,bottom=b.y+b.h,low=-Depth.bulk(layers[0]),high=distance;
+  let left=b.x,right=b.x+b.w,top=b.y,bottom=b.y+b.h,low=-Depth.bulk(layers[0],studio),high=distance;
   for(const [i,l] of layers.entries()){
-   const m=studio.sprite(l),x=m.x+l.x,y=m.y+l.y,t=Depth.bulk(l);
+   const m=studio.sprite(l),x=m.x+l.x,y=m.y+l.y,t=Depth.bulk(l,studio);
    left=Math.min(left,x);right=Math.max(right,x+m.w);
    top=Math.min(top,y);bottom=Math.max(bottom,y+m.h);
    if(m.field)for(const relief of m.field.top){
@@ -96,7 +96,7 @@ const Exhibit=(()=>{
    }
   }
   return {w:right-left,h:bottom-top,depth:high-low,x:(left+right-b.w)/2-b.x,
-   y:(top+bottom-b.h)/2-b.y,z:(low+high-distance+Depth.bulk(layers[0]))/2}
+   y:(top+bottom-b.h)/2-b.y,z:(low+high-distance+Depth.bulk(layers[0],studio))/2}
  }
  function outline(w,h,r){
   if(!r)return [[0,0],[w,0],[w,h],[0,h]];

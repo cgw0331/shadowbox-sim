@@ -79,7 +79,7 @@ function starter(d){
  for(let [i,p] of d.start.entries())ls.push({id:p,part:p,name:d.cuts.find(k=>p===k.id).name,x:0,y:0,gap:[.5,1,2,1.5][i],resin:0,hidden:false})
  return {layers:ls,selected:d.hero||'base'}
 }
-function snapState(){return {...(S.holds?{holds:normal(S.holds)}:{}),backStyle:S.backStyle,customBack:S.customBack,layers:normal(S.layers),tray:normal(S.tray),selected,solo:S.solo?.id,soloTool:S.solo?tool:undefined,joint:S.joint,trayPick}}
+function snapState(){return {...(S.paperMm!=null?{paperMm:S.paperMm}:{}),...(S.holds?{holds:normal(S.holds)}:{}),backStyle:S.backStyle,customBack:S.customBack,layers:normal(S.layers),tray:normal(S.tray),selected,solo:S.solo?.id,soloTool:S.solo?tool:undefined,joint:S.joint,trayPick}}
 // Older built-in drafts live in localStorage. Use the same IndexedDB store as
 // imported art for large paper masks, and keep reading either storage format.
 const draftError='이전 작업을 읽지 못해 덮어쓰지 않았어요. 새 작업은 .SB 파일로 저장해 주세요.';
@@ -119,7 +119,9 @@ async function save(){
  }
  toast(draftWarning,4500);return false
 }
-function restore(state){Gravity.reset(state.holds);corners=[];S.stroke=[];S.layers=normal(state.layers);S.tray=normal(state.tray||[]);
+function restore(state){
+ S.paperMm=Depth.validPaper(state.paperMm)?state.paperMm:null;
+ Gravity.reset(state.holds);corners=[];S.stroke=[];S.layers=normal(state.layers);S.tray=normal(state.tray||[]);
  S.backStyle=state.backStyle||'default';S.customBack=state.customBack||null;Reverse.ensure();
  selected=state.selected;trayPick=state.trayPick||S.tray[0]?.id;
  const was=S.solo?.id;S.solo=[...S.layers,...S.tray].find(l=>l.id===state.solo)||null;
@@ -350,7 +352,11 @@ function renderContext(){
 function renderProperties(){
  const box=byId('properties');box.innerHTML='';
  if(ShelfTrim.pending()){ShelfTrim.properties(box);return}
- if(Finder.active()){Finder.panel(box);edgeSwitch(box);return}
+ if(Finder.active()){
+  Finder.panel(box);edgeSwitch(box);
+  if(!S.solo)MyArt.paperControl(box);
+  return
+ }
  if(tool==='glue'){bondPanel(box);return}
  if(tool==='move'){Tweezers.panel(box);LessonGuide.controls(box);return}
  if(S.solo&&(tool==='free'||tool==='cut')){
@@ -557,6 +563,7 @@ function renderLayers(){
  byId('settings').insertAdjacentHTML('beforeend','<div class="layerActions"><button id="solo" '+(base()?'disabled':'')+'>'+icon('solo')+'크게 편집</button><button id="putAway" '+(base()?'disabled':'')+'>'+icon('rack')+'선반으로</button></div>');
  action('solo',()=>openSolo(cur()));action('putAway',()=>park(cur()));
  Depth.controls(cur());syncHeight();Tape.controls(cur());
+ if(!Finder.active())MyArt.paperControl(byId('settings'),base());
  const h=byId('height');
  h.oninput=()=>{if(!sliderStart)sliderStart=snapState();adjust(+h.value)};
  h.onchange=()=>{if(sliderStart){commit(sliderStart);sliderStart=null;sound()}};

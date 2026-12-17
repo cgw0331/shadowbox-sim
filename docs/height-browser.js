@@ -2,9 +2,9 @@
 // Inspect the heights returned by the same layout as the renderer. Browsing
 // never reorders, hides, detaches or writes anything to a paper layer.
 const HeightBrowser=(()=>{
- let active=false,width=10,filter='',design,previous,scroll=0,regularScroll=0;
+ let active=false,width=100,filter='',design,previous,scroll=0,regularScroll=0;
  let toggle,bar,step,range;
- const mm=n=>(n/10).toFixed(1);
+ const mm=n=>(n/100).toFixed(2);
  const title=n=>width===1?mm(n)+' mm':mm(n)+'–'+mm(n+width-1)+' mm';
  function option(list,key,text){
   const el=document.createElement('option');
@@ -24,7 +24,7 @@ const HeightBrowser=(()=>{
   step=document.createElement('select');range=document.createElement('select');
   step.setAttribute('aria-label','높이 구간 너비');step.title='높이 구간 너비';
   range.setAttribute('aria-label','표시할 높이 구간');range.title='목록에서 볼 높이 구간';
-  for(const n of [1,5,10,20])option(step,n,(n/10)+' mm씩');
+  for(const n of [1,10,50,100,200])option(step,n,(n/100)+' mm씩');
   step.value=width;bar.append(step,range);holder.before(bar);
   toggle.onclick=()=>{
    if(S.solo)return;
@@ -75,9 +75,9 @@ const HeightBrowser=(()=>{
   if(!layers.length)return;
   const {levels}=Depth.layout(layers,S),owners=new Map();
   for(const root of roots)for(const l of Assembly.members(root))owners.set(l,root);
-  // Bucket in integer tenths so the displayed number and its band always agree.
+  // Bucket in integer hundredths so the displayed number and its band always agree.
   const entries=layers.map((l,i)=>{
-   const z=Math.round(levels[i]*10/15+1e-7);
+   const z=Math.round(levels[i]*100/15+1e-7);
    return {l,z,i,key:Math.floor(z/width)*width,owner:owners.get(l)}
   }).sort((a,b)=>b.z-a.z||b.i-a.i);
   const groups=new Map();
@@ -97,7 +97,7 @@ const HeightBrowser=(()=>{
    const band=document.createElement('div');band.className='heightBand';
    const n=document.createElement('span');n.textContent=items.length+'개';
    band.textContent=title(key);band.appendChild(n);
-   band.title='바탕 앞면이 0.0 mm예요. 종이 윗면의 높이를 0.1 mm 단위로 반올림해요.';
+   band.title='바탕 앞면이 0.00 mm예요. 종이 윗면의 높이를 0.01 mm 단위로 반올림해요.';
    list.appendChild(band);
    for(const entry of items)list.appendChild(row(entry));
    visible+=items.length

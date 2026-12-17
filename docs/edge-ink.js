@@ -163,7 +163,7 @@ const EdgeInk=(()=>{
   if(!m)return null;
   const map=chart(paper.tex),{X,Y,n,contour:c}=map;
   if(!n)return null;
-  const t=Depth.bulk(l),sign=st.back?-1:1;
+  const t=Depth.bulk(l,st),sign=st.back?-1:1;
   const vx=st.unit*Math.sin(st.yaw)*Math.cos(st.pitch),vy=-st.unit*sign*Math.sin(st.pitch);
   const ox=p.e+p.a*m.x+p.c*m.y,oy=p.f+p.d*m.y;
   const dx=-(vx-p.c*vy/p.d)/p.a,dy=-vy/p.d;
