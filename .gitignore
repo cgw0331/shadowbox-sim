@@ -6,6 +6,7 @@ __pycache__/
 *.glb
 *.SB
 !examples/fox.SB
+!examples/StarryFox.SB
 ShadowBoxSim.html
 .env
 .env.*
