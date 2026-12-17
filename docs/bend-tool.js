@@ -7,15 +7,30 @@ toolArt.bend=`<svg viewBox="0 0 56 56" width="56" height="56" fill="none" stroke
  <path d="M24 15V9h-4l8-7 8 7h-4v6Z" fill="#ffae51"/>
  <path d="M9 50h5m5 0h6m6 0h6m5 0h5" stroke="#8f7356" stroke-dasharray="2.5 3"/>
 </svg>`;
-// A point is stored in printed-paper coordinates. Its signed height and
-// footprint are independent of camera pose, zoom and adhesive spacing.
+toolArt.cross=`<svg viewBox="0 0 56 56" width="56" height="56" fill="none" stroke="#473c39" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <path fill="#cf6b3d" d="M4 17 16 7l36 29v5L40 51 4 22Z"/>
+ <path fill="#ffbc6a" d="M4 17 16 7l36 29-12 10Z"/>
+ <path fill="#267569" d="M5 36 40 7l11 10v5L17 51 5 41Z"/>
+ <path fill="#83d7c6" d="M5 36 40 7l11 10-34 29Z"/>
+ <path stroke="#fcffe9" d="M11 35 39 12"/>
+ <path stroke="#267569" d="M31 5h-9l4-3m-4 3 4 4M24 50h9l-4 4m4-4-4-3"/>
+ <path stroke="#fff0d0" d="m13 13 8 7m19 10 7 6"/>
+</svg>`;
+// Both tools edit the same printed coordinates. They never share history
+// entries, pin selection or reset commands.
 const BendTool=(()=>{
- const active=()=>tool==='bend', pins=l=>l?.ops?.filter(o=>o.mode===(tuck?'tuck':'bend'))||[];
- const folds=new WeakMap();
- let tuck=false;
+ const cross=()=>tool==='cross',active=()=>tool==='bend'||cross();
+ const directional=op=>op?.mode==='bend'&&op.points.length===2;
+ const pins=l=>l?.ops?.filter(o=>o.mode===(cross()?'tuck':'bend'))||[];
+ const folds=new WeakMap(),directions=new WeakMap(),recipients=new WeakMap();
  const selectedPin=new WeakMap(),presets=new WeakMap();
- let moving=false,show=true,member=null,sliderLayer=null;
- const adjusting=()=>active()&&!tuck&&(gesture?.type==='bend'?gesture.l:sliderLayer);
+ let lastPin=null;
+ function remember(l,op){
+  selectedPin.set(l,op);
+  lastPin={id:l.id,mode:op.mode,index:pins(l).indexOf(op)}
+ }
+ let moving=false,show=true,member=null,sliderLayer=null,axis=false,refine=null,brush=18;
+ const adjusting=()=>active()&&!cross()&&(gesture?.type==='bend'?gesture.l:sliderLayer);
  const mm=n=>(n/15).toFixed(1)+' mm';
  const signed=n=>(n>0?'+':'')+mm(n);
  const round=(n,min,max)=>clamp(Math.round(n/1.5)*1.5,min,max);
@@ -23,63 +38,80 @@ const BendTool=(()=>{
  function target(){
   if(S.back)return Reverse.target();
   const l=cur();
-  return !S.solo&&member&&!member.hidden&&l?.attached?.includes(member)?member:l
+  // Undo replaces paper objects. A stable member ID keeps fine brush
+  // corrections on the selected child of a nested stack.
+  return !S.solo&&member&&l?.attached?.find(p=>p.id===member&&!p.hidden)||l
  }
  // Back-side editing normally isolates the selected sheet. A tuck needs
  // its neighbors in the same projection for picking and contact fitting.
  function keepStack(){
-  if(!S.back||!tuck)return;
-  if(!S.rearTarget&&valid(cur()))S.rearTarget=member&&!member.hidden&&cur().attached?.includes(member)?member.id:cur().id;
+  if(!S.back||!cross())return;
+  if(!S.rearTarget&&valid(cur()))S.rearTarget=cur().attached?.find(p=>p.id===member&&!p.hidden)?.id||cur().id;
   S.rearTogether=true
  }
- function selectLayer(){member=null;S.bendHover=null;moving=false;show=true}
+ function selectLayer(){member=null;S.bendHover=null;moving=false;show=true;refine=null}
  function enter(){
-  tuck=false;selectLayer();
-  if(S.back&&!S.rearTarget&&valid(cur()))S.rearTarget=cur().id
+  const child=!S.solo&&cur()?.attached?.find(p=>p.id===member&&!p.hidden);
+  selectLayer();
+  if(child)member=child.id;
+  if(S.back&&!S.rearTarget&&valid(cur()))S.rearTarget=cur().id;
+  axis=!cross()&&directional(pins(target()).at(-1));
+  if(cross()){S.targetSpread=S.explode=0;keepStack()}
  }
  function chosen(l){
-  const op=selectedPin.get(l);
-  return op&&op.mode===(tuck?'tuck':'bend')&&l?.ops?.includes(op)?op:pins(l).at(-1)
+  const list=pins(l);
+  const saved=selectedPin.get(l)||(lastPin&&lastPin.id===l?.id&&lastPin.mode===list[0]?.mode?list[lastPin.index]:null);
+  const fits=o=>cross()||moving||directional(o)===axis;
+  return saved&&list.includes(saved)&&fits(saved)?saved:list.filter(fits).at(-1)
  }
  function settings(l){
   if(!valid(l))return {radius:90,height:18};
-  if(tuck){
-   if(!folds.has(l)){
-    const m=S.sprite(l);
-    folds.set(l,{radius:round(Math.min(m.w,m.h)*.16,7.5,90),height:.45})
-   }
-   return folds.get(l)
+  const map=cross()?folds:axis?directions:presets;
+  if(!map.has(l)){
+   const m=S.sprite(l),size=Math.min(m.w,m.h);
+   const radius=round(size*(axis ? .62 : .42),18,axis?390:255);
+   map.set(l,cross()?{radius:round(size*.16,7.5,90),height:.45}:{radius,height:round(.22*radius,7.5,30)})
   }
-  if(!presets.has(l)){
-   const m=S.sprite(l),radius=round(Math.min(m.w,m.h)*.32,12,165);
-   presets.set(l,{radius,height:round(.2*radius,6,24)})
-  }
-  return presets.get(l)
+  return map.get(l)
  }
  function hint(){
   if(!show)return '점 표시를 켜면 다시 조절할 수 있어요';
-  if(tuck)return '윗조각에서 고정할 곳을 누르고 뒤로 넣을 끝까지 끌어 주세요';
+  if(cross()){
+   if(refine)return refine==='under'?'겹친 곳을 문질러 뒤로 더 넣으세요':'겹친 곳을 문질러 앞으로 꺼내세요';
+   return '윗조각에서 고정할 곳을 누르고 뒤로 넣을 끝까지 끌어 주세요'
+  }
   if(moving)return '옮길 점을 끌어서 원하는 위치에 놓으세요';
-  return '눌러서 볼록하게 · 위아래로 끌어 높이 조절'
+  return axis?'고정할 곳에서 들어 올릴 끝까지 드래그 · 끝점으로 높이 조절':'종이를 위아래로 끌면 연결된 부분도 따라 휘어요'
  }
- const toggle=(id,text,on,svg,title=text)=>'<button id="'+id+'" title="'+title+'" aria-label="'+title+'" aria-pressed="'+on+'" class="'+(on?'active':'')+'">'+svg+text+'</button>';
+ const toggle=(id,text,on,svg,title=text,disabled=false)=>'<button id="'+id+'" title="'+title+'" aria-label="'+title+'" aria-pressed="'+on+'" class="'+(on?'active':'')+'" '+(disabled?'disabled':'')+'>'+svg+text+'</button>';
  function toolbar(){
-  const side=Math.abs(S.yaw)>.65||Math.abs(S.pitch)>.65;
-  return toggle('bendLift','높이 조절',!tuck&&!moving&&show,'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v16M6 6l4-4 4 4M6 14l4 4 4-4"/></svg>')+
-    toggle('bendMove','점 이동',moving&&show,icon('center'))+
-    toggle('bendTuck','뒤로 끼우기',tuck&&show,'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h3q4 0 4 4v3q0 5 5 5h3m-3-3 3 3-3 3M2 10h4m6 0h6"/></svg>')+
-    '<button id="bendSide" aria-label="'+(side?'정면 보기':'옆에서 보기')+'">'+icon('turn')+'<span>'+(side?'정면 보기':'옆에서 보기')+'</span></button>'+
+  const l=target(),side=Math.abs(S.yaw)>.65||Math.abs(S.pitch)>.65,allow=valid(l)&&!!chosen(l);
+  const tools=cross()?
+    toggle('crossPlace','교차 놓기',!refine&&show,icon('layers'))+
+    '<span class="refineLabel">다듬기</span>'+
+    toggle('crossUnder','뒤로',refine==='under'&&show,icon('down'),'뒤로 더 넣기',!allow)+
+    toggle('crossOver','앞으로',refine==='over'&&show,icon('up'),'앞으로 꺼내기',!allow):
+    toggle('bendLift','따라 휘기',!axis&&!moving&&show,'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15Q10 15 10 7Q10 15 18 15M7 6l3-3 3 3"/></svg>')+
+    toggle('bendAxis','축으로 휘기',axis&&!moving&&show,'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3v14M2 14h4Q14 14 17 4m-4 1 4-1 1 4"/></svg>')+
+    toggle('bendMove','점 이동',moving&&show,icon('center'));
+  return tools+'<button id="bendSide" aria-label="'+(side?'정면 보기':'옆에서 보기')+'">'+icon('turn')+'<span>'+(side?'정면 보기':'옆에서 보기')+'</span></button>'+
     toggle('bendShow','',!show,icon(show?'eye':'hidden'),show?'점 숨기기':'점 표시')+
-    '<button id="tune" aria-label="구부리기 설정">'+icon('tune')+'</button>'
+    '<button id="tune" aria-label="'+(cross()?'교차 설정':'구부리기 설정')+'">'+icon('tune')+'</button>'
  }
  function bind(){
-  function set(next,visible=true,fold=false){
+  function set(mode){
    if(gesture)return;
-   moving=next;show=visible;tuck=fold;keepStack();clearHover();renderProperties();renderContext();S.request();sound()
+   if(mode==='show')show=!show;
+   else{
+    show=true;moving=mode==='move';
+    if(!cross()&&!moving)axis=mode==='axis';
+    refine=mode==='under'||mode==='over'?mode:null
+   }
+   keepStack();clearHover();renderProperties();renderContext();S.request();sound()
   }
-  action('bendLift',()=>set(false));action('bendMove',()=>set(true));
-  action('bendTuck',()=>set(false,true,true));
-  action('bendShow',()=>set(moving,!show,tuck));
+  action('bendLift',()=>set('lift'));action('bendMove',()=>set('move'));action('bendAxis',()=>set('axis'));
+  action('crossPlace',()=>set('place'));action('crossUnder',()=>set('under'));action('crossOver',()=>set('over'));
+  action('bendShow',()=>set('show'));
   action('bendSide',()=>{
    if(gesture)return;
    stopOrbit();clearHover();S.targetSpread=S.explode=0;
@@ -90,26 +122,41 @@ const BendTool=(()=>{
  }
  function profile(op){
   // A cross-section through this individual adjustment, before stacking.
-  const width=17+83*Math.sqrt(op.radius/510),amplitude=19*Math.tanh(op.height/33);
+  const hinge=directional(op)||(!op.points&&axis);
+  const width=hinge?92:17+83*Math.sqrt(op.radius/510),amplitude=19*Math.tanh(op.height/33);
   let line='M 6 24';
   for(let i=-20;i<=20;i++){
-   const t=i/20;
-   line+=' L '+(110+width*t).toFixed(2)+' '+(24-amplitude*(1-t*t)**2).toFixed(2)
+   const t=i/20,u=Math.max(0,Math.min(1,(t+.7)/1.4));
+   const h=hinge?u*u*(3-2*u):op.flex ? .5+.5*Math.cos(t*Math.PI) : (1-t*t)**2;
+   line+=' L '+(110+width*t).toFixed(2)+' '+(24-amplitude*h).toFixed(2)
   }
+  if(hinge)line+=' L214 '+(24-amplitude);
   const color=op.height<0?'#327a89':'#cb6928';
   return '<svg viewBox="0 0 220 48" role="img" aria-label="선택한 점의 단면 '+signed(op.height)+'">'+
    '<path d="M6 24H214" stroke="#8eaa9f" stroke-dasharray="3 4"/>'+
-   '<path d="'+line+' L214 24" stroke="#286854" stroke-width="3" stroke-linecap="round" fill="'+color+'" fill-opacity=".15"/>'+
-   '<circle cx="110" cy="'+(24-amplitude)+'" r="4.5" fill="'+color+'" stroke="#fffdf5" stroke-width="1.6"/></svg>'
+   '<path d="'+line+'" stroke="#286854" stroke-width="3" stroke-linecap="round" fill="none"/>'+
+   '<circle cx="'+(hinge?110+width*.7:110)+'" cy="'+(24-amplitude)+'" r="4.5" fill="'+color+'" stroke="#fffdf5" stroke-width="1.6"/></svg>'
  }
  function slider(id,title,min,max,step=.1){
-  return '<label class="propSlider">'+title+'<input id="bend_'+id+'" aria-label="구부리기 '+title+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"><output id="bendOut_'+id+'"></output></label>'
+  return '<label class="propSlider">'+title+'<input id="bend_'+id+'" aria-label="'+(cross()?'교차 ':'구부리기 ')+title+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"><output id="bendOut_'+id+'"></output></label>'
+ }
+ // Do not offer more lift than the short hinge can carry.
+ function heightRange(op){
+  return directional(op)?Math.max(.1,Math.floor(PaperCurve.limit(op)/1.5)/10):5
+ }
+ function capHeight(op){
+  if(directional(op)){
+   const bound=heightRange(op)*15;
+   op.height=clamp(op.height,-bound,bound)
+  }
  }
  function readout(op){
+  const tuck=cross();
   const graph=byId('bendProfile');if(!graph)return;
   if(!tuck)graph.innerHTML=profile(op);
   for(const k of ['height','radius']){
    const el=byId('bend_'+k);if(!el)continue;
+   if(!tuck&&k==='height'){const limit=heightRange(op);el.min=-limit;el.max=limit}
    const value=(op[k]/15*(tuck&&k==='radius'?2:1)).toFixed(tuck&&k==='height'?2:1);
    const text=tuck?value+' mm':k==='height'?signed(op[k]):mm(op[k]);
    el.value=value;
@@ -121,25 +168,71 @@ const BendTool=(()=>{
  function touch(l){l.rev=makeid();S.focusUntil=0;S.request()}
  function remove(all=false){
   const l=target(),op=chosen(l);
-  if(gesture||!valid(l)||(!all&&!op))return;
+  if(gesture||!valid(l)||(!all&&!op)||cross()&&refine)return;
+  const kinds=cross()?['tuck']:['curl','bend'];
   edit(()=>{
-   l.ops=(l.ops||[]).filter(o=>all?!['curl','bend','tuck'].includes(o.mode):o!==op);
-   selectedPin.delete(l);clearHover();touch(l)
+   l.ops=(l.ops||[]).filter(o=>all?!kinds.includes(o.mode):o!==op);
+   if(all&&!cross()&&l.fragment?.relief?.flex){
+    l.fragment={...l.fragment,relief:{...l.fragment.relief}};delete l.fragment.relief.flex
+   }
+   selectedPin.delete(l);lastPin=null;refine=null;clearHover();touch(l)
   });sound()
+ }
+ function brushSize(delta=0){
+  if(!cross()||!refine||gesture)return;
+  const el=byId('crossBrush');if(!el)return;
+  brush=clamp(delta?brush+delta:+el.value,2,100);
+  el.value=brush;el.style.setProperty('--val',100*(brush-2)/98+'%');
+  byId('crossSize').textContent=brush+' px';S.request()
+ }
+ function lowerPieces(l){
+  const list=Depth.order(S.solo?Assembly.members(S.solo).filter(p=>p===S.solo||!p.hidden):
+   Assembly.flatten(S.layers.filter(p=>!p.hidden)).filter(p=>!p.hidden));
+  const i=list.indexOf(l);
+  return i>0?list.slice(0,i).filter(p=>p.id!=='base').reverse():[]
+ }
+ function recipient(l,op){
+  const menu=byId('crossTarget');if(!menu)return;
+  const list=lowerPieces(l);
+  const option=(value,name)=>{
+   const o=document.createElement('option');o.value=value;o.textContent=name;menu.append(o)
+  };
+  option('','자동 선택');
+  for(const [i,part] of list.entries())option(part.id,(i+1)+' · '+part.name);
+  const selected=op?op.targetId:recipients.get(l);
+  menu.value=list.some(p=>p.id===selected)?selected:'';
+  menu.disabled=!list.length;
+  menu.onchange=()=>{
+   const value=menu.value;recipients.set(l,value);
+   if(op)edit(()=>{
+    if(value)op.targetId=value;else delete op.targetId;
+    touch(l)
+   });
+   sound()
+  }
  }
  function panel(box){
   keepStack();sliderLayer=null;
-  const l=target(),editable=valid(l),op=editable&&chosen(l);
-  const points=pins(l),hasAny=editable&&l.ops?.some(o=>['curl','bend','tuck'].includes(o.mode));
+  const tuck=cross(),l=target(),editable=valid(l),op=editable&&chosen(l);
+  if(!tuck||!op)refine=null;
+  const points=pins(l),hasAny=editable&&(tuck?points.length:l.fragment?.relief?.flex||l.ops?.some(o=>['curl','bend'].includes(o.mode)));
   const text=!editable?(S.back?'위 목록에서 조각을 골라 주세요.':'레이어나 선반에서 조각을 고르거나 작업대 위의 조각을 눌러 보세요.'):
-    tuck?'주황색 점은 고정하고 파란색 끝만 아래 조각 뒤로 넣어요. 두 점을 끌어 위치를 바꾸세요.':
-    op?'점을 끌어 높이를, 원의 손잡이를 끌어 범위를 바꿔요.':'원하는 곳을 누르세요. 위로 끌면 솟고 아래로 끌면 들어가요.';
+    tuck?refine?'겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 교차 놓기로 돌아가면 점을 옮길 수 있어요.':
+    op?'주황색은 고정점, 파란색은 뒤로 보낼 끝이에요. 위쪽 다듬기에서 경계를 칠해 보세요.':'윗조각에서 고정할 곳을 누르고 아래 조각과 겹치는 곳까지 끌어 보세요.':
+    moving?'옮길 점을 끌어서 원하는 위치에 놓으세요':
+    axis?'고정할 곳에서 끝까지 그으세요. 주황색 점은 축을 옮기고 끝점은 높이를 바꿔요.':
+    op&&!op.flex?'점을 끌어 높이를, 원의 손잡이를 끌어 범위를 바꿔요.':
+    '위아래로 끌어 높이를 바꿔요. 잘린 틈을 건너뛰지 않고 이어진 종이만 따라 휘어요.';
+  const erase= '<div class="layerActions bendActions"><button id="bendDelete" '+(!op?'disabled':'')+' title="'+(tuck?'선택한 교차 삭제 (Delete)':'선택한 점만 삭제 (Delete)')+'">'+icon('trash')+(tuck?'교차 삭제':'점 삭제')+'</button><button id="bendReset" '+(!hasAny?'disabled':'')+' title="'+(tuck?'이 조각의 교차만 모두 제거':'이 조각의 구부리기만 모두 제거')+'">'+icon('undo')+(tuck?'모두 풀기':'조각 펴기')+'</button></div>';
+  const controls=tuck?
+    '<div id="bendProfile" class="tuckGuide"><span id="tuckStatus"></span></div>'+
+    (refine?'<label class="propSlider">붓 크기<input id="crossBrush" aria-label="다듬기 붓 크기" type="range" min="2" max="100" value="'+brush+'"><output id="crossSize"></output></label><button class="bendExtra" id="clearRefine" '+(!op?.refine?.length?'disabled':'')+'>다듬기 초기화</button>':
+      '<label class="crossSelect">아래 조각<select id="crossTarget"></select></label>'+slider('radius','폭',.6,68,.2)+slider('height','깊이',0,5,.01)):
+    '<div id="bendProfile"></div>'+slider('height','높이',-5,5)+slider('radius',op&&!op.flex?'반경':'범위',.3,34)+
+    (op&&!op.flex?'<button id="flexConvert" class="bendExtra">이 점도 따라 휘기 적용</button>':'');
   box.innerHTML=(S.back?Reverse.prefix():'')+
-   '<div class="bendTitle"><b>'+(tuck?'뒤로 끼우기':'구부리기')+'</b><span id="bendName"></span></div>'+
-   (editable?(tuck?
-    '<div id="bendProfile" class="tuckGuide"><span id="tuckStatus"></span></div>'+slider('radius','폭',.6,68,.2)+slider('height','깊이',0,5,.01):
-    '<div id="bendProfile"></div>'+slider('height','높이',-5,5)+slider('radius','반경',.3,34))+
-    '<div class="layerActions bendActions"><button id="bendDelete" '+(!op?'disabled':'')+' title="'+(tuck?'선택한 끼우기 삭제 (Delete)':'선택한 점만 삭제 (Delete)')+'">'+icon('trash')+(tuck?'끼우기 삭제':'점 삭제')+'</button><button id="bendReset" '+(!hasAny?'disabled':'')+' title="이 조각의 구부리기만 모두 제거">'+icon('undo')+'조각 펴기</button></div>':'')+
+   '<div class="bendTitle"><b>'+(tuck?'교차':'구부리기')+'</b><span id="bendName"></span></div>'+
+   (editable?controls+(tuck&&refine?'':erase):'')+
    '<p id="bendHelp">'+text+'</p>'+(S.back?Reverse.controls():'');
   if(S.back){
    Reverse.bindPanel();
@@ -149,10 +242,18 @@ const BendTool=(()=>{
    }
   }
   const name=byId('bendName');
-  name.textContent=editable?l.name+(op?' · '+(points.indexOf(op)+1)+'/'+points.length:' · 새 점'):'조각 선택';
+  name.textContent=editable?l.name+(op?' · '+(points.indexOf(op)+1)+'/'+points.length:tuck?'':' · 새 점'):'조각 선택';
   name.title=name.textContent;
   if(!editable)return;
-  if(tuck)showSupport(l,op?.points);
+  if(tuck){
+   recipient(l,op);
+   showSupport(l,op?.points,op?.targetId);
+   if(refine){
+    byId('crossBrush').oninput=()=>brushSize();brushSize();
+    action('clearRefine',()=>{if(!gesture&&op?.refine?.length)edit(()=>{delete op.refine;touch(l)})});
+    return
+   }
+  }else if(op&&!op.flex)action('flexConvert',()=>{if(!gesture)edit(()=>{op.flex=true;touch(l)})});
   const v=op||settings(l);
   readout(v);
   for(const k of ['height','radius']){
@@ -204,14 +305,13 @@ const BendTool=(()=>{
  }
  // A hit on the same image coordinate on a lower piece is a useful
  // placement cue. Use its real alpha so holes in frames stay empty.
- function supportAt(l,points){
-  const index=S.ports.get(l.id)?.index,m=S.sprite(l);
-  const underneath=Assembly.all().filter(p=>p.id!=='base'&&S.ports.get(p.id)?.index<index);
+ function supportAt(l,points,id){
+  const m=S.sprite(l),list=lowerPieces(l);
+  const underneath=id&&list.some(p=>p.id===id)?list.filter(p=>p.id===id):list;
   if(!points)return {available:underneath.length>0};
   const [a,b]=points,ox=m.x+l.x,oy=m.y+l.y;
   // The paper may extend beyond its support. Test the approach as well
   // as the tip itself, starting at the free end.
-  underneath.sort((a,b)=>S.ports.get(b.id).index-S.ports.get(a.id).index);
   for(let k=0;k<=6;k++){
    const x=ox+b[0]+(a[0]-b[0])*k/12,y=oy+b[1]+(a[1]-b[1])*k/12;
    for(const p of underneath){
@@ -226,27 +326,39 @@ const BendTool=(()=>{
   if(el.textContent!==English.ui(label)){el.textContent=label;el.title=label}
   el.classList.toggle('contact',!!found)
  }
- function showSupport(l,points){
-  const {available,paper}=supportAt(l,points);
+ function showSupport(l,points,id){
+  const {available,paper}=supportAt(l,points,id);
   contact(paper?'대상 · '+paper.name:!available?'먼저 조각 두 장을 겹쳐 주세요.':points?'끝을 아래 조각과 겹치게 옮겨 보세요.':'고정점에서 끼울 끝까지 끌어 주세요.',paper)
  }
  function handle(l,x,y){
   const op=chosen(l),proj=op&&projection(l);if(!proj)return;
   let best=13,result;
   for(const point of pins(l).reverse()){
+   if(!cross()&&!moving&&axis!==directional(point))continue;
    for(let endpoint=0;endpoint<point.points.length;endpoint++){
     const [a,b]=proj.screen(point.points[endpoint]),d=Math.hypot(x-a,y-b);
     if(d<best){result={op:point,endpoint};best=d}
    }
   }
-  if(tuck||result||moving)return result;
+  if(cross()||result||moving||op.flex)return result;
   const {grip}=circle(proj,op);
   if(Math.hypot(grip.x-x,grip.y-y)<11)return {op,grip}
  }
  function locate(x,y,hit,shift){
-  const current=target(),canEdit=valid(current)&&S.ports.has(current.id);
+  const tuck=cross(),current=target(),canEdit=valid(current)&&S.ports.has(current.id);
+  if(tuck&&refine){
+   if(!canEdit)return null;
+   const op=chosen(current);
+   if(!op)return null;
+   const point=S.pixel(x,y,current);
+   return {l:current,op,kind:'refine',point}
+  }
   const marker=canEdit&&handle(current,x,y);
-  if(marker)return {l:current,...marker,kind:tuck?'tuck':marker.grip?'radius':moving||shift?'move':'height'};
+  if(marker){
+   const move=moving||shift;
+   const kind=tuck?'tuck':marker.grip?'radius':directional(marker.op)&&(move||!marker.endpoint)?'axis':move?'move':'height';
+   return {l:current,...marker,kind}
+  }
   if(moving||shift)return null;
   // A deliberately selected sheet stays editable through overlapping
   // decorations. Outside its silhouette the visible sheet can be picked.
@@ -256,14 +368,14 @@ const BendTool=(()=>{
   for(const l of new Set(preferHit?[hit,current]:[current,hit])){
    if(!valid(l)||!S.ports.has(l.id))continue;
    const point=S.pixel(x,y,l);
-   if(Pieces.pick(S.sprite(l).tex,...point))return {l,kind:tuck?'tuck':'height',point}
+   if(Pieces.pick(S.sprite(l).tex,...point))return {l,kind:tuck?'tuck':axis?'axis':'height',point}
   }
   return null
  }
  function hover(x,y,hit,shift){
   const found=show&&Math.abs(Math.cos(S.yaw)*Math.cos(S.pitch))>.045&&locate(x,y,hit,shift);
-  canvas.style.cursor=!show?'default':!found?'default':found.kind==='radius'?'nwse-resize':found.kind==='move'||tuck&&found.op?'move':found.op?'ns-resize':'crosshair';
-  S.bendHover=found?.point?{l:found.l,point:found.point}:null;
+  canvas.style.cursor=!show?'default':!found?'default':found.kind==='radius'?'nwse-resize':found.kind==='refine'?'crosshair':found.kind==='move'||(found.kind==='tuck'||found.kind==='axis')&&found.op?'move':found.op?'ns-resize':'crosshair';
+  S.bendHover=found?.point?{l:found.l,point:found.point,shift}:null;
   S.request()
  }
  function begin(g,x,y,hit,shift){
@@ -281,34 +393,48 @@ const BendTool=(()=>{
    gesture=null;toast('겹친 두 조각 중 위쪽 조각에서 시작하세요.');return
   }
   const before=snapState(),owner=Assembly.owner(l),switched=target()!==l;
-  if(S.solo)S.joint=l.id;else{selected=owner.id;member=l===owner?null:l}
+  if(S.solo)S.joint=l.id;else{selected=owner.id;member=l===owner?null:l.id}
   if(S.back){S.rearTarget=l.id;keepStack()}
-  if(kind==='tuck'){
-   // Preview a drag on the stable mesh. Commit one operation on release
-   // so an endpoint never chases its own changing projection.
+  if(kind==='refine'){
+   const op=picked.op;
+   const under=(refine==='under')!==!!shift;
+   Object.assign(g,{type:'bend',l,op,kind,before,proj,stroke:{points:[point],radius:brush,under}});
+   remember(l,op);S.bendHover=null;S.focusUntil=0;S.request();return
+  }
+  if(kind==='tuck'||kind==='axis'){
+   // Place both grips on a stable surface, then deform it on release.
    const op=picked.op,endpoint=picked.endpoint??1;
    const draft=op?{...op,points:op.points.map(a=>a.slice())}:
-     {mode:'tuck',points:[point,point.slice()],...settings(l)};
-   if(op)selectedPin.set(l,op);
+    {points:[point,point.slice()],...settings(l),...(kind==='tuck'?{mode:'tuck'}:{mode:'bend',flex:true})};
+   if(!op&&kind==='tuck'&&recipients.get(l)&&lowerPieces(l).some(p=>p.id===recipients.get(l)))draft.targetId=recipients.get(l);
+   if(op)remember(l,op);
    Object.assign(g,{type:'bend',l,op,kind,before,draft,endpoint,proj});
    S.anim=null;S.focusUntil=0;S.bendHover=null;S.brush=null;
    if(switched&&!S.back)renderLayers();
-   renderProperties();showSupport(l,draft.points);S.request();return
+   renderProperties();if(kind==='tuck')showSupport(l,draft.points,draft.targetId);
+   S.request();return
   }
-  const op=picked.op||{mode:'bend',points:[point],...settings(l)};
-  selectedPin.set(l,op);
+  const op=picked.op||{mode:'bend',flex:true,points:[point],...settings(l)};
   Object.assign(g,{type:'bend',l,op,kind,grip,before,fresh:!picked.op,proj,
    origin:op.points[0].slice(),radius:op.radius,height:op.height});
   S.anim=null;S.focusUntil=0;S.bendHover=null;S.brush=null;
   if(g.fresh){(l.ops||=[]).push(op);touch(l)}
+  remember(l,op);
   if(switched&&!S.back)renderLayers();
   renderProperties();S.request()
  }
  function extend(g,x,y){
   const {op,l,kind,grip,origin}=g,dx=x-g.x,dy=y-g.y;
+  if(kind==='refine'){
+   const p=S.pixel(x,y,l),list=g.stroke.points,prev=list.at(-1);
+   if(Math.hypot(p[0]-prev[0],p[1]-prev[1])>=Math.min(2,g.stroke.radius*.2)){
+    list.push(p);S.request()
+   }
+   return
+  }
   if(!g.moved&&Math.hypot(dx,dy)<3)return;
   g.moved=true;
-  if(kind==='tuck'){
+  if(kind==='tuck'||kind==='axis'){
    const p=S.pixel(x,y,l),tex=g.proj.m.tex,a=g.draft.points[g.endpoint];
    if(!Pieces.pick(tex,...p)){
     // Keep a tip on paper even if the pointer ended just past a narrow strand.
@@ -321,7 +447,8 @@ const BendTool=(()=>{
     for(let j=0;j<2;j++)p[j]=a[j]+(p[j]-a[j])*low
    }
    g.draft.points[g.endpoint]=p;
-   showSupport(l,g.draft.points);S.request();return
+   if(kind==='tuck')showSupport(l,g.draft.points,g.draft.targetId);
+   S.request();return
   }
   if(kind==='radius'){
    const delta=(dx*grip.tx+dy*grip.ty)/(grip.tx**2+grip.ty**2);
@@ -338,25 +465,57 @@ const BendTool=(()=>{
    // Drag distance sets absolute height on a new point. On an existing
    // point, add the change to its own height. A click uses the preset.
    const screenDy=S.roll?S.spinDelta(dx,dy)[1]:dy;
-   const h=g.fresh&&Math.abs(screenDy)<3?g.height:round((g.fresh?0:g.height)-screenDy*.45,-75,75);
+   const limit=heightRange(op)*15;
+   const h=g.fresh&&Math.abs(screenDy)<3?g.height:round((g.fresh?0:g.height)-screenDy*.45,-limit,limit);
    if(op.height===h)return;
    op.height=h
   }
   touch(l);readout(op)
  }
+ // Ignore strokes in empty space or outside the overlap, including
+ // transparent holes. Check between samples for fast pen movement.
+ function brushContact(l,lower,stroke){
+  const m=S.sprite(l),n=S.sprite(lower),r=stroke.radius;
+  const dx=l.x+m.x-lower.x-n.x,dy=l.y+m.y-lower.y-n.y;
+  const step=Math.max(1,Math.floor(r/4));
+  let [a,b]=stroke.points[0];
+  for(const [x,y] of stroke.points){
+   const k=Math.min(4096,Math.max(1,Math.ceil(Math.hypot(x-a,y-b)/step)));
+   for(let i=1;i<=k;i++){
+    const u=a+(x-a)*i/k,v=b+(y-b)*i/k;
+    if(u+r<0||v+r<0||u-r>=m.w||v-r>=m.h)continue;
+    for(let j=-r;j<=r;j+=step)for(let h=-r;h<=r;h+=step){
+     if(j*j+h*h<=r*r&&Pieces.pick(m.tex,u+h,v+j)&&Pieces.pick(n.tex,u+dx+h,v+dy+j))return true
+    }
+   }
+   a=x;b=y
+  }
+  return false
+ }
  function end(g,x,y){
   extend(g,x,y);
   const {op,l,origin}=g;
-  if(g.kind==='tuck'){
+  if(g.kind==='refine'){
+   clearHover();
+   const visible=S.viewSprites?.get(l.id)?.tuckTargetId;
+   const lower=lowerPieces(l).find(p=>p.id===(op.targetId||visible))||supportAt(l,op.points,op.targetId).paper;
+   if(!lower){
+    toast('먼저 끝을 아래 조각과 겹치게 놓으세요.');return
+   }
+   if(!brushContact(l,lower,g.stroke))return;
+   (op.refine||=[]).push(g.stroke);touch(l);commit(g.before);sound();return
+  }
+  if(g.kind==='tuck'||g.kind==='axis'){
    clearHover();
    const [a,b]=g.draft.points;
    if(!g.moved||Math.hypot(a[0]-b[0],a[1]-b[1])<1){
-    render();if(!op)toast('고정점에서 끼울 끝까지 끌어 주세요.');return
+    render();if(!op)toast(g.kind==='tuck'?'고정점에서 끼울 끝까지 끌어 주세요.':'고정할 곳에서 들어 올릴 끝까지 드래그하세요.');return
    }
    if(op&&op.points.every((p,i)=>p.every((v,j)=>v===g.draft.points[i][j]))){render();return}
    if(op)op.points=g.draft.points;
    else (l.ops||=[]).push(g.draft);
-   selectedPin.set(l,op||g.draft);
+   capHeight(op||g.draft);
+   remember(l,op||g.draft);
    touch(l);commit(g.before);sound();
    if(!S.back&&!S.solo)reveal();
    return
@@ -371,7 +530,7 @@ const BendTool=(()=>{
   if(!show||S.orbit||S.auto||S.turning||S.flipping||S.rawPaper)return;
   const l=target(),op=valid(l)&&chosen(l),proj=op&&projection(l);
   const preview=S.bendHover;
-  const draft=gesture?.kind==='tuck'&&gesture.l===l?gesture.draft:null;
+  const tuck=cross(),draft=gesture?.l===l?gesture.draft:null;
   if(!proj&&!preview&&!draft)return;
   c.save();S.poseCtx(c,S.dpr);
   c.lineJoin='round';c.lineCap='round';
@@ -383,6 +542,31 @@ const BendTool=(()=>{
    c.beginPath();for(const a of line)c.lineTo(...a);c.closePath();
    c.lineWidth=faint?2.2:2.8;c.strokeStyle=faint?'#193a345e':'#153e38ad';c.stroke();
    c.setLineDash(faint?[2,5]:[5,4]);c.lineWidth=1.45;c.strokeStyle='#fffdf6';c.stroke();c.setLineDash([])
+  }
+  if(tuck&&refine){
+   const stroke=gesture?.kind==='refine'?gesture.stroke:null;
+   const q=stroke?gesture.proj:proj;
+   const points=stroke?stroke.points:preview?.l===l?[preview.point]:[];
+   if(q&&points.length){
+    const r=stroke?.radius||brush,under=stroke?stroke.under:(refine==='under')!==!!preview?.shift;
+    // Preview the width on the paper, even obliquely. Commit one brush
+    // pass as one undo step without cutting or repainting either piece.
+    const [x,y]=points.at(-1),color=under?'#267fa3':'#da6a2c';
+    if(points.length>1){
+     c.beginPath();
+     for(const p of points)c.lineTo(...q.screen(p));
+     c.lineWidth=Math.max(2,r*2*Math.sqrt(Math.abs(q.p.a*q.p.d)));c.strokeStyle=color+'62';c.stroke()
+    }
+    c.beginPath();
+    for(let i=0;i<40;i++){
+     const angle=i*Math.PI/20;
+     c.lineTo(...q.screen([x+r*Math.cos(angle),y+r*Math.sin(angle)]))
+    }
+    c.closePath();c.fillStyle=color+'42';c.fill();
+    c.lineWidth=3.5;c.strokeStyle='#16352ead';c.stroke();c.lineWidth=1.5;c.strokeStyle='#fffcea';c.stroke();
+    dot(...q.screen([x,y]),3,color)
+   }
+   c.restore();return
   }
   if(tuck){
    // A live mask hit only predicts a recipient. Confirm actual contact
@@ -423,27 +607,51 @@ const BendTool=(()=>{
   }
   if(preview&&!gesture&&!moving){
    const q=projection(preview.l);
-   if(q){
-    const ph=circle(q,{points:[preview.point],radius:settings(preview.l).radius});
-    outline(ph,true);dot(...ph.c,2,'#e57836')
-   }
+   if(q)dot(...q.screen(preview.point),4,axis?'#da7729':'#267363')
   }
-  if(proj){
-   const shape=circle(proj,op),{grip,c:[x,y]}=shape;
-   if(!moving){
-    outline(shape,false);
-    dot(grip.x,grip.y,5.4,'#237766')
+  const item=draft||op,q=draft?gesture.proj:proj;
+  if(q&&item){
+   for(const pt of pins(l))if(pt!==item&&(!draft||pt!==gesture.op)){
+    for(const p of pt.points)dot(...q.screen(p),3.6,pt.height<0?'#337c99':'#b77643')
    }
-   for(const pt of pins(l))if(pt!==op)dot(...proj.screen(pt.points[0]),4.3,pt.height<0?'#337c99':'#dd7733');
-   const color=op.height<0?'#237897':'#e37732';
+   const [x,y]=q.screen(item.points.at(-1));
+   if(item.flex){
+    if(!moving){
+     const m=S.sprite(l),paths=PaperCurve.footprint(m.embossField||m.field,item,m.tex);
+     c.beginPath();
+     for(const line of paths){
+      if(!line.length)continue;
+      c.moveTo(...q.screen(line[0]));
+      for(let j=1;j<line.length;j++)c.lineTo(...q.screen(line[j]))
+     }
+     c.strokeStyle='#12383499';c.lineWidth=2.6;c.stroke();c.setLineDash([4,5]);
+     c.strokeStyle='#fffce6db';c.lineWidth=1.4;c.stroke();c.setLineDash([])
+    }
+    if(directional(item)){
+     const [[ax,ay],[bx,by]]=item.points,len=Math.hypot(bx-ax,by-ay);
+     const [px,py]=q.screen(item.points[0]);
+     if(len>0){
+      const dx=(by-ay)*item.radius/len,dy=(ax-bx)*item.radius/len;
+      c.beginPath();c.moveTo(...q.screen([ax+dx,ay+dy]));c.lineTo(...q.screen([ax-dx,ay-dy]));
+      c.lineWidth=3.7;c.strokeStyle='#4e3329c9';c.stroke();c.lineWidth=1.7;c.strokeStyle='#ffcb76';c.stroke();
+      c.beginPath();c.moveTo(px,py);c.lineTo(x,y);
+      c.lineWidth=3.5;c.strokeStyle='#123b37c7';c.stroke();c.lineWidth=1.7;c.strokeStyle='#fffff2';c.stroke()
+     }
+     dot(px,py,6.5,'#df7425');dot(px,py,2,'#fff7d3')
+    }
+   }else if(!moving){
+    const shape=circle(q,item);
+    outline(shape,false);dot(shape.grip.x,shape.grip.y,5.4,'#237766')
+   }
+   const color=item.height<0?'#237897':item.flex?'#237563':'#e37732';
    c.shadowColor='#142b2970';c.shadowBlur=3;
    dot(x,y,7,color);c.shadowBlur=0;
    if(S.roll){c.translate(x,y);c.rotate(-S.roll);c.translate(-x,-y)}
    c.strokeStyle='#fffef7';c.lineWidth=1.6;
    c.beginPath();c.moveTo(x-2.8,y);c.lineTo(x+2.8,y);
-   if(op.height>=0){c.moveTo(x,y-2.8);c.lineTo(x,y+2.8)}c.stroke();
+   if(item.height>=0){c.moveTo(x,y-2.8);c.lineTo(x,y+2.8)}c.stroke();
    if(gesture?.type==='bend'&&gesture.kind!=='move'){
-    const msg=gesture.kind==='radius'?(document.documentElement?.lang==='en'?'Radius ':'반경 ')+mm(op.radius):signed(op.height);
+    const msg=gesture.kind==='radius'?(document.documentElement?.lang==='en'?'Radius ':'반경 ')+mm(item.radius):signed(clamp(item.height,-15*heightRange(item),15*heightRange(item)));
     c.font='bold 13px system-ui, sans-serif';c.textAlign='center';c.textBaseline='middle';
     const w=c.measureText(msg).width+20;
     c.fillStyle='#173e38ed';roundRect(c,x-w/2,y-43,w,24,10);c.fill();
@@ -452,11 +660,33 @@ const BendTool=(()=>{
   }
   c.restore()
  }
- return {active,adjusting,selectLayer,enter,toolbar,bind,hint,panel,begin,extend,end,remove,hover,overlay}
+ return {active,adjusting,selectLayer,enter,toolbar,bind,hint,panel,begin,extend,end,remove,hover,overlay,brushSize}
 })();
 
 English.add({
- '뒤로 끼우기':'Tuck Behind',
+ '교차':'Cross','교차 (X)':'Cross (X)','따라 휘기':'Pull','축으로 휘기':'Hinge',
+ '교차 놓기':'Cross pieces','교차 설정':'Crossing settings','교차할 조각':'Piece to cross',
+ '교차 삭제':'Remove','모두 풀기':'Clear crossings',
+ '이 조각의 교차만 모두 제거':'Clear every crossing on this piece',
+ '선택한 교차 삭제 (Delete)':'Remove selected crossing (Delete)',
+ '자동 선택':'Auto','아래 조각':'Lower piece','뒤로':'Behind','앞으로':'In front',
+ '뒤로 더 넣기':'Push behind','앞으로 꺼내기':'Bring forward',
+ '다듬기 초기화':'Reset brush edits','다듬기 붓 크기':'Refine brush size','붓 크기':'Brush size',
+ '범위':'Spread','구부리기 범위':'Bend spread','교차 폭':'Crossing width','교차 깊이':'Crossing depth',
+ '이 점도 따라 휘기 적용':'Convert to connected bend',
+ '먼저 끝을 아래 조각과 겹치게 놓으세요.':'First move the tip onto the lower piece.',
+ '겹친 곳을 문질러 뒤로 더 넣으세요':'Brush the overlap to push it behind',
+ '겹친 곳을 문질러 앞으로 꺼내세요':'Brush the overlap to bring it forward',
+ '고정할 곳에서 들어 올릴 끝까지 드래그하세요.':'Drag from the pivot to the tip you want to lift.',
+ '고정할 곳에서 들어 올릴 끝까지 드래그 · 끝점으로 높이 조절':'Drag from pivot to tip · Drag the tip vertically to lift',
+ '종이를 위아래로 끌면 연결된 부분도 따라 휘어요':'Drag up or down to bend the connected paper',
+ '겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 교차 놓기로 돌아가면 점을 옮길 수 있어요.':'Only the overlap changes. Resize with [ ]. Return to Cross pieces to move the handles.',
+ '주황색은 고정점, 파란색은 뒤로 보낼 끝이에요. 위쪽 다듬기에서 경계를 칠해 보세요.':'Orange marks the pivot and blue marks the tucked tip. Use Behind or In front to adjust the seam.',
+ '윗조각에서 고정할 곳을 누르고 아래 조각과 겹치는 곳까지 끌어 보세요.':'On the upper piece, drag from the pivot to where it overlaps the lower piece.',
+ '고정할 곳에서 끝까지 그으세요. 주황색 점은 축을 옮기고 끝점은 높이를 바꿔요.':'Drag from pivot to tip. Move the orange point to shift the hinge. Drag the tip up or down for height.',
+ '위아래로 끌어 높이를 바꿔요. 잘린 틈을 건너뛰지 않고 이어진 종이만 따라 휘어요.':'Drag up or down. The bend follows connected paper around cuts and holes.',
+ '따라 휘기로 종이를 위아래로 끌면 연결된 부분도 함께 휘어요. 축으로 휘기는 고정할 곳에서 들어 올릴 끝까지 그으세요. 끝점을 위아래로 끌어 높이를, 점 이동으로 방향을 바꿔요.':'Use Pull to lift connected paper. For a Hinge, drag from the pivot to the free tip. Drag the tip vertically for height or use Move point to change direction.',
+ '윗조각에서 고정할 곳을 누르고 아래 조각 뒤로 보낼 끝까지 끌어 보세요. 다듬기의 뒤로 또는 앞으로를 골라 겹친 경계를 칠하세요. 붓 크기는 [ ] 키로 바꿀 수 있어요.':'On the upper piece, drag from the pivot to the tip to tuck behind the lower piece. Brush the seam with Behind or In front. Use [ ] to resize the brush.',
  '윗조각에서 고정할 곳을 누르고 뒤로 넣을 끝까지 끌어 주세요':'Drag from the pivot to the tip on the upper piece',
  '주황색 점은 고정하고 파란색 끝만 아래 조각 뒤로 넣어요. 두 점을 끌어 위치를 바꾸세요.':'The orange pivot stays in place. The blue tip slips behind the lower piece. Drag either point to adjust.',
  '고정점에서 끼울 끝까지 끌어 주세요.':'Drag from the pivot to the tip.',

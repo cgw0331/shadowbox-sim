@@ -101,10 +101,14 @@ const ProjectFile=(()=>{
     if(m.frame)frame(m.frame);
     if(m.relief){
      const r=m.relief;
-     record(r,'x y width height dx dy low high faces');
-     if('faces' in r)verifyRuns(r.faces,r.width*r.height);
+     record(r,'x y width height dx dy low high faces flex');
      number(r.width,2,512,true);number(r.height,2,512,true);
      number(r.dx,.1,10);number(r.dy,.1,10);number(r.x,-1e-5,r.dx+.01);number(r.y,-1e-5,r.dy+.01);
+     if('faces' in r)verifyRuns(r.faces,r.width*r.height);
+     if('flex' in r){
+      record(r.flex,'low high');
+      verifyRuns(r.flex.low,r.width*r.height);verifyRuns(r.flex.high,r.width*r.height)
+     }
      verifyRuns(r.low,r.width*r.height);verifyRuns(r.high,r.width*r.height)
     }
    }
@@ -114,9 +118,11 @@ const ProjectFile=(()=>{
   function strokes(ops,type){
    check(Array.isArray(ops));operations+=ops.length;check(operations<=30000);
    for(const op of ops){
-    record(op,type==='edgeStrokes'?'points radius color opacity':type==='glaze'?'points radius kind':op.mode==='curl'?'mode points radius rise tip':
-     op.mode==='bend'||op.mode==='tuck'?'mode points radius height':'mode points radius force color opacity instant sculpt auto all mask face soft');
-    if(type==='edgeStrokes'){
+    record(op,type==='refine'?'points radius under':type==='edgeStrokes'?'points radius color opacity':type==='glaze'?'points radius kind':op.mode==='curl'?'mode points radius rise tip':
+     op.mode==='bend'?'mode points radius height flex':op.mode==='tuck'?'mode points radius height targetId refine':'mode points radius force color opacity instant sculpt auto all mask face soft');
+    if(type==='refine'){
+     check(typeof op.under==='boolean')
+    }else if(type==='edgeStrokes'){
      color(op.color);if('opacity' in op)number(op.opacity,0,1)
     }else if(type==='glaze')check([0,1,2].includes(op.kind));
     else{
@@ -125,9 +131,13 @@ const ProjectFile=(()=>{
      if('soft' in op)check(type==='ops'&&op.mode==='raise'&&typeof op.soft==='boolean');
      if('face' in op)check(type==='ops'&&['compress','raise','dent','edge'].includes(op.mode)&&['front','back'].includes(op.face));
      if(op.mode==='tuck'){
-      check(op.points?.length===2);number(op.radius,4,512);number(op.height,0,75)
+      check(op.points?.length===2);number(op.radius,4,512);number(op.height,0,75);
+      // A named receiver may be on the shelf while its upper sheet is edited.
+      if('targetId' in op)id(op.targetId);
+      if('refine' in op)strokes(op.refine,'refine')
      }else if(op.mode==='bend'){
-      check(op.points?.length===1);number(op.radius,4,512);number(op.height,-75,75)
+      if('flex' in op)check(typeof op.flex==='boolean');
+      check(op.points?.length===1||op.flex&&op.points?.length===2);number(op.radius,4,512);number(op.height,-75,75)
      }else if(op.mode==='curl'){
       check(op.points?.length===2);number(op.rise,0,45);number(op.tip,-75,75)
      }

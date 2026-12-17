@@ -208,7 +208,13 @@ const Seating=(()=>{
      }
      if(tucks?.length){
       const under=candidates.filter(b=>levels[b.i]<levels[p.i]-.001);
-      for(const op of tucks)Tuck.apply(p,op,levels,under,update)
+      // On a shared plane the earlier sheet is painted underneath its
+      // sibling. Let a crossing locally reverse that order without changing
+      // the plane's level or treating a peer as an ordinary support.
+      for(const b of placed){
+       if(b.group===p.group&&b.i<p.i&&Math.abs(levels[b.i]-levels[p.i])<=.001&&overlap(p,b))under.push(b)
+      }
+      for(const op of tucks)Tuck.apply(p,op,levels,under,update,visible)
      }
     }
     placed.push(p);

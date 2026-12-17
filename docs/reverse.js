@@ -10,7 +10,7 @@ const Reverse=(()=>{
   if(S.back){
    const l=target();if(!l){S.back=false}else{
     if(S.solo||S.rearTarget)S.rearTarget=l.id;
-    if(!['paint','bend'].includes(tool))tool='press'
+    if(!['paint','bend','cross'].includes(tool))tool='press'
    }
   }
   main.classList.toggle('reverse',!!S.back);
@@ -66,17 +66,17 @@ const Reverse=(()=>{
   if(S.back!==g.initialBack){
    if(S.back){
     previous=g.startTool;
-    tool=['paint','bend'].includes(previous)?previous:'press';
+    tool=['paint','bend','cross'].includes(previous)?previous:'press';
     if(previous!=='press')modes.press='raise';
     if(g.focus)S.rearTarget=g.focus.id
    }else{
     leave();
-    if(['paint','bend'].includes(g.startTool))tool=g.startTool;
+    if(['paint','bend','cross'].includes(g.startTool))tool=g.startTool;
     // A selected paper was being inspected on its own. Keep the same
     // framing on return; the normal exit control goes back to the stack.
     if(g.focus&&g.focus!==S.solo&&g.focus.id!=='base'&&Assembly.owner(g.focus)===g.focus&&!Assembly.grouped(g.focus)){
      lastMode=tool;S.solo=g.focus;S.joint=g.focus.id;selected=g.focus.id;
-     if(!['press','paint','trim','resin','bend'].includes(tool))tool='press'
+     if(!['press','paint','trim','resin','bend','cross'].includes(tool))tool='press'
     }
    }
    clearHover();render()
@@ -179,7 +179,7 @@ const Reverse=(()=>{
  }
  function prefix(){
   if(!S.back)return '<button id="flipPiece" class="reverseAction">'+icon('turn')+'선택한 종이 뒤집기</button>';
-  return '<label class="rearLabel" for="rearPick">'+(tool==='bend'?'구부릴 조각':tool==='paint'?'칠할 종이':'누를 종이')+'</label><select id="rearPick"></select>'+
+  return '<label class="rearLabel" for="rearPick">'+(tool==='cross'?'교차할 조각':tool==='bend'?'구부릴 조각':tool==='paint'?'칠할 종이':'누를 종이')+'</label><select id="rearPick"></select>'+
     '<p class="rearHint">'+(tool==='bend'?'위로 끌면 앞면이 볼록해져요.':tool==='paint'?(modes.paint==='side'?'선택한 조각의 옆면을 따라 그려요. 앞뒷면의 그림은 그대로예요.':'지금 보이는 뒷면에만 색을 입혀요.'):{raise:'뒷면을 누르면 앞면이 볼록해져요.',edge:'잘린 가장자리의 흰 단면을 눌러요.',unpress:'문지른 곳의 엠보싱만 지워요.'}[modes.press])+'</p>'
  }
  function controls(){
@@ -216,7 +216,7 @@ const Reverse=(()=>{
   if(!S.back)return;
   const pick=byId('rearPick');
   function option(v,text){const el=document.createElement('option');el.value=v;el.textContent=text;pick.appendChild(el)}
-  if(!S.solo)option('',tool==='bend'?'전체 카드 · 조각 선택':'전체 카드 · 배경 편집');else if(Assembly.editing())option('','조립한 모습');
+  if(!S.solo)option('',(tool==='bend'||tool==='cross')?'전체 카드 · 조각 선택':'전체 카드 · 배경 편집');else if(Assembly.editing())option('','조립한 모습');
   for(const [i,l] of list().entries())option(l.id,(i+1)+' · '+l.name);
   pick.value=S.rearTogether?'':S.rearTarget||'';
   pick.onchange=()=>{

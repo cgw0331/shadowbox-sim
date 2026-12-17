@@ -141,10 +141,11 @@ class Studio {
     m.field=cached.field;m.range=cached.range
    }else{
     m.field=m.embossField;
-    if(curves.length){
+    if(curves.length||m.seed?.flex){
      const {top}=m.embossField;
      const f=m.field={...m.embossField,top:top.slice(),curl:new Float32Array(top.length)};
-     for(const op of curves)PaperCurve.apply(f,op);
+     if(m.seed?.flex)Recut.applyFlex(f,m.seed);
+     for(const op of curves)PaperCurve.apply(f,op,tex);
      for(let j=0;j<top.length;j++)f.curl[j]=f.top[j]-top[j];
      if(f.instant===undefined||curves.some(op=>op.mode==='curl'))f.instant=true;
      if(curves.some(op=>op.mode==='bend'&&op.radius<=Math.max(f.dx,f.dy)*10))f.fine=true

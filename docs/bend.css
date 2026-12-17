@@ -1,4 +1,4 @@
-/* The tool tray stays five rows high, with the bend tool beside the stylus. */
+/* The shaping tools share a five-row tray with the stylus. */
 #desk.bending #inspector{overflow:auto;scrollbar-width:thin}
 #desk.bending #layers{min-height:96px}
 #desk.bending.solo:not(.assembled) #layers{min-height:0}
@@ -44,11 +44,11 @@
 #tuckStatus:before{display:inline-block;content:'';width:8px;height:8px;margin-right:6px;background:#d97530;border-radius:50%}
 #tuckStatus.contact:before{background:#237897}
 #desk.bending #context .choice button{padding-inline:9px}
-#desk.bending #context .choice #bendTuck{white-space:nowrap}
+#desk.bending #context .choice :is(#bendAxis,#crossPlace){white-space:nowrap}
 html:lang(en) #desk.bending .bendActions:has(#bendDelete) button{font-size:12px}
 @media(max-width:1210px){
  #desk.bending #context .choice button{padding-inline:7px;gap:4px}
- #desk.bending #context .choice #bendTuck svg{display:none}
+ #desk.bending #context .choice :is(#bendAxis,#crossPlace) svg{display:none}
  html:lang(en) #desk.bending .bendActions button svg{display:none}
 }
 @media(max-width:1080px){
@@ -70,4 +70,31 @@ html:lang(en) #desk.bending .bendActions:has(#bendDelete) button{font-size:12px}
  #desk.bending #context .choice button{padding-inline:3px;font-size:10.5px}
  #desk.bending #context #bendSide span{display:none}
  #desk.bending #context .choice #bendSide svg{display:block}
+}
+
+#desk.reverse.bending.crossing #inspector .panelhead h2:after{content:"뒷면 교차"}
+html:lang(en) #desk.reverse.bending.crossing #inspector .panelhead h2:after{content:"Cross on back"}
+.bendExtra{width:100%;min-height:29px;padding:4px 8px;font-size:13px;color:#2b6656;background:#e3efe2;border-radius:9px;margin-top:6px}
+.bendExtra:hover:enabled{background:#d0e7d3}
+#desk.bending #context .refineLabel{padding:0 3px 0 10px;border-left:1px solid #efefec80;font-size:12px;color:#fbf4db;margin-left:4px;white-space:nowrap}
+#desk.crossing #context .choice button[disabled]{opacity:.58}
+#desk.crossing .crossSelect{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;font-weight:650;color:#39584c}
+#crossTarget{flex:1;min-width:0;background:#f7f6ec;color:#244e41;font:inherit;border-radius:8px;border:1px solid #c9d1bf;padding:5px}
+#desk.crossing #context #crossUnder.active{background:#d1effb;color:#174c66}
+#desk.crossing #context #crossOver.active{background:#ffe0c0;color:#813e1a}
+#desk.bending #context .choice button{white-space:nowrap}
+@media(max-width:1200px){
+ #desk.crossing #context .choice :is(#crossUnder,#crossOver) svg{display:none}
+}
+@media(max-width:1000px){
+ #desk.bending #context .choice #bendSide span{display:none}
+ #desk.bending #context .choice #bendSide svg{display:block}
+ #desk.bending #context .refineLabel{display:none}
+}
+@media(max-width:650px){
+ #desk.bending #context .choice :is(#crossPlace,#bendAxis) svg{display:none}
+ #desk.bending #context .choice{gap:1px}
+}
+@media(min-width:651px) and (max-width:1050px){
+ #tools .tool:is([data-tool=bend],[data-tool=press]){font-size:12px;padding-inline:0}
 }

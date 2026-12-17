@@ -66,7 +66,7 @@ const Recut=(()=>{
  }
  // Capture the parent's actual relief, including the pressure at its old
  // edges. Replaying a perimeter operation would flatten every new cut too.
- function imprint(field,x,y,w,h){
+ function imprint(field,x,y,w,h,flex){
   field=field.uncompressed||field;
   const {cols,rows,dx,dy}=field;
   const left=Math.floor(x/dx),up=Math.floor(y/dy);
@@ -74,16 +74,23 @@ const Recut=(()=>{
   const height=Math.min(rows-1,Math.ceil((y+h)/dy))-up+1;
   const low=new Uint8Array(width*height),high=new Uint8Array(width*height);
   const faces=field.frontLoss?new Uint8Array(width*height):null;
-  let used=false;
+  const flexLow=flex&&new Uint8Array(low.length),flexHigh=flex&&new Uint8Array(low.length);
+  let used=false,bent=false;
   for(let j=0,k=0;j<height;j++)for(let i=0;i<width;i++,k++){
    const q=(j+up)*cols+i+left;
    const z=Math.max(-1024,Math.min(1023,Math.round((field.top[q]-(field.curl?.[q]||0))*16)));
    const p=Math.round(field.press[q]*31);
    if(faces&&p)faces[k]=Math.round(255*Math.min(1,field.frontLoss[q]/field.press[q]));
    if(z||p)used=true;
-   low[k]=z&255;high[k]=((z>>8)&7)|(p<<3)
+   low[k]=z&255;high[k]=((z>>8)&7)|(p<<3);
+   if(flex){
+    const v=Math.round(flex[q]*16);
+    if(v)bent=true;
+    flexLow[k]=v&255;flexHigh[k]=(v>>8)&255
+   }
   }
-  if(used)return {dx,dy,width,height,x:x-left*dx,y:y-up*dy,low:encode(low),high:encode(high),...(faces?{faces:encode(faces)}:{})}
+  if(used||bent)return {dx,dy,width,height,x:x-left*dx,y:y-up*dy,low:encode(low),high:encode(high),
+   ...(faces?{faces:encode(faces)}:{}),...(bent?{flex:{low:encode(flexLow),high:encode(flexHigh)}}:{})}
  }
  function unpack(saved){
   if(!saved)return;
@@ -95,11 +102,36 @@ const Recut=(()=>{
    const z=low[i]|((high[i]&7)<<8);
    top[i]=(z>=1024?z-2048:z)/16;press[i]=(high[i]>>3)/31
   }
-  if(!saved.faces)return {...saved,top,press};
-  const faces=new Uint8Array(n),frontLoss=new Float32Array(n);
-  decode(saved.faces,faces,0,1);
-  for(let i=0;i<n;i++)frontLoss[i]=press[i]*faces[i]/255;
-  return {...saved,top,press,frontLoss}
+  const seed={...saved,top,press};
+  if(saved.faces){
+   const faces=new Uint8Array(n);seed.frontLoss=new Float32Array(n);
+   decode(saved.faces,faces,0,1);
+   for(let i=0;i<n;i++)seed.frontLoss[i]=press[i]*faces[i]/255
+  }
+  if(saved.flex){
+   decode(saved.flex.low,low,0,1);decode(saved.flex.high,high,0,1);
+   seed.flex=new Float32Array(n);
+   for(let i=0;i<n;i++){
+    const v=low[i]|(high[i]<<8);
+    seed.flex[i]=(v>=32768?v-65536:v)/16
+   }
+  }
+  return seed
+ }
+ // A cut through a bend can leave the controlling point on the other
+ // half. Keep that half's shape without authoring pins in empty space.
+ // Sample the same source triangles as the pressure grid, independently
+ // of emboss so that flattening one effect never clears the other.
+ function applyFlex(grid,seed){
+  const {cols,rows,dx,dy,top}=grid,{width:w,height:h,flex}=seed;
+  for(let y=0,i=0;y<rows;y++)for(let x=0;x<cols;x++,i++){
+   const u=Math.min(w-1,Math.max(0,(x*dx+seed.x)/seed.dx)),v=Math.min(h-1,Math.max(0,(y*dy+seed.y)/seed.dy));
+   const a=Math.min(w-2,Math.floor(u)),b=Math.min(h-2,Math.floor(v)),p=a+b*w;
+   const fx=u-a,fy=v-b,t=fx+fy>1;
+   const b1=t?1-fy:fx,c1=t?1-fx:fy,k=t?p+w+1:p;
+   const z=flex[k]*(1-b1-c1)+flex[p+1]*b1+flex[p+w]*c1;
+   top[i]=Math.max(-95,Math.min(95,top[i]+z))
+  }
  }
  function original(fragment,art,W,H,b,originX=0,originY=0){
   const {x,y,w,h,data,frame}=fragment;
@@ -127,17 +159,31 @@ const Recut=(()=>{
     for(let j=0;j<runs[k+1];j++)alpha[offset+j]=pixels[(start+j)*4+3]
    }
    const fragment={x:m.x+x0,y:m.y+y0,w,h,data:encode(alpha),frame:l.frame||l.fragment?.frame};
-   if(m.field)fragment.relief=imprint(m.field,x0,y0,w,h);
+   const contains=([x,y])=>{
+    const u=Math.floor(x)-x0,v=Math.floor(y)-y0;
+    return u>=0&&u<w&&v>=0&&v<h&&!!alpha[v*w+u]
+   };
+   const detached=[];
    const offset=op=>({...op,points:op.points.map(([x,y])=>[x-x0,y-y0]),
+    ...(op.refine?{refine:op.refine.map(offset)}:{}),
     ...(op.mask?{mask:{...op.mask,x:op.mask.x-x0,y:op.mask.y-y0}}:{})});
-   // Keep a bend on both sides of a cut through its radius, even when
-   // the control point itself lies on the other half. Ignore distant pins.
+   // Legacy radial bends still affect both halves. A connected bend
+   // stays editable only on the sheet carrying all of its handles.
    const reachesChild=op=>{
     if(op.mode==='tuck'){
      const [[a,b],[x,y]]=op.points,r=op.radius;
-     return Math.min(a,x)-r<x1&&Math.max(a,x)+r>x0&&Math.min(b,y)-r<y1&&Math.max(b,y)+r>y0
+     if(Math.min(a,x)-r<x1&&Math.max(a,x)+r>x0&&Math.min(b,y)-r<y1&&Math.max(b,y)+r>y0)return true;
+     // A painted extension may be the only part of the crossing left.
+     return op.refine?.some(s=>s.under&&s.points.some(([u,v],i)=>{
+      const [p,q]=s.points[i?i-1:0];
+      return Math.min(p,u)-s.radius<x1&&Math.max(p,u)+s.radius>x0&&Math.min(q,v)-s.radius<y1&&Math.max(q,v)+s.radius>y0
+     }))
     }
     if(op.mode!=='bend')return ['paint','unpaint','curl'].includes(op.mode);
+    if(op.flex){
+     if(op.points.every(contains))return true;
+     detached.push(op);return false
+    }
     const [x,y]=op.points[0],r=op.radius;
     if(x+r<=x0||x-r>=x1||y+r<=y0||y-r>=y1)return false;
     for(let k=0;k<runs.length;k+=2){
@@ -148,6 +194,15 @@ const Recut=(()=>{
     return false
    };
    const ops=(l.ops||[]).filter(reachesChild).map(offset);
+   let field=m.field,flex;
+   if(m.seed?.flex||detached.length){
+    field||=EdgeField.build(m.tex);
+    const frozen={...field,top:new Float32Array(field.top.length)};
+    if(m.seed?.flex)applyFlex(frozen,m.seed);
+    for(const op of detached)PaperCurve.apply(frozen,op,m.tex);
+    flex=frozen.top
+   }
+   if(field)fragment.relief=imprint(field,x0,y0,w,h,flex);
    const backOps=l.backOps?.map(offset);
    // Varnish is in paper coordinates. Rebase it just like painted strokes.
    const glaze=l.glaze?.map(op=>({...op,points:op.points.map(([x,y])=>[x-x0,y-y0])}));
@@ -158,7 +213,7 @@ const Recut=(()=>{
     edgeMatch:l.edgeMatch,edgeSupports:l.edgeSupports,edgeStrokes:l.edgeStrokes?.map(offset),x:l.x,y:l.y,gap:l.gap,bond:l.bond,resin:l.resin,hidden:false}
   })
  }
- return {encode,decode,original,children,byStroke,byOutline}
+ return {encode,decode,applyFlex,original,children,byStroke,byOutline}
 })();
 
 function splitPiece(parts,keepFirst=tool==='free'&&splitMode==='line',onCut=null,saveBoth=false){
@@ -175,13 +230,15 @@ function splitPiece(parts,keepFirst=tool==='free'&&splitMode==='line',onCut=null
  if(Assembly.all().length-1+useful.length>(current?.pieceLimit||32)+1){toast('선반에 자리가 부족해요. 조각은 그대로 뒀어요.');return}
  const start=1+Math.max(0,...Assembly.all().map(p=>p.index||0));
  const kids=Recut.children(l,S.sprite(l),useful,start);
+ // The retained half replaces its parent, including as a named receiver
+ // of a crossing, a tape anchor or a gravity hold. Offcuts get fresh IDs.
+ kids[keepFirst?0:1].id=l.id;
  if(onCut)kids.forEach(onCut);
  edit(()=>{
   cancelPoints();S.focusUntil=0;S.anim=null;S.pour=null;
   if(grouped){
    const keep=keepFirst?kids.shift():kids.pop();
    for(const k of ['plane','rim','fromBase','forceTop','tapedTo','tapeLift','conform'])if(k in l)keep[k]=l[k];
-   for(const part of S.solo.attached)if(part.tapedTo===l.id)part.tapedTo=keep.id;
    if(l.groupName)keep.groupName=l.groupName;
    if(l===S.solo){
     keep.attached=l.attached;
