@@ -97,7 +97,7 @@ const Depth=(()=>{
   });
   sound('glue');
   toast((all?'전체':affected.length>1?'같은 층':sel.name)+
-   (release?' · 밀착을 풀고 원래 굴곡을 복원했어요.':' · 겹치는 곳을 받침의 굴곡에 맞춰요.'))
+   (release?' · 밀착을 풀고 원래 굴곡을 복원했어요.':' · 받침에 닿는 가장자리만 붙이고 안쪽 볼륨은 살려요.'))
  }
  function controls(l){
   const list=group();if(!list.includes(l))return;
@@ -123,8 +123,8 @@ const Depth=(()=>{
   const fitButton=(id,on,label,hint)=>'<button id="'+id+'" aria-pressed="'+on+'" title="'+hint+'">'+label+'</button>';
   const one=fitted(l),all=Assembly.flatten(list).every(fitted);
   box.insertAdjacentHTML('afterbegin','<div class="seatLine"><span id="footLabel"></span>'+
-   fitButton('flattenOne',one,one?'밀착 해제':'밀착',one?'선택한 층의 원래 굴곡 복원 · 종이풀과 간격 0 mm 유지':'선택한 층에 종이풀을 발라 아래 굴곡에 맞추기')+
-   fitButton('flattenAll',all,all?'전체 해제':'전체 밀착',all?'모든 층의 원래 굴곡 복원 · 종이풀과 간격 0 mm 유지':'모든 층에 종이풀을 발라 아래 굴곡에 맞추기')+'</div>');
+   fitButton('flattenOne',one,one?'밀착 해제':'밀착',one?'선택한 층의 원래 굴곡 복원 · 종이풀과 간격 0 mm 유지':'선택한 층에서 받침에 닿는 가장자리만 붙이기 · 종이풀 0 mm')+
+   fitButton('flattenAll',all,all?'전체 해제':'전체 밀착',all?'모든 층의 원래 굴곡 복원 · 종이풀과 간격 0 mm 유지':'모든 층에서 받침에 닿는 가장자리만 붙이기 · 종이풀 0 mm')+'</div>');
   const label=byId('footLabel');label.textContent=below?'받침 · '+below.name:l.hidden?'숨긴 조각':'바탕 조각';label.title=label.textContent;
   action('flattenOne',()=>flush(false));action('flattenAll',()=>flush(true))
  }

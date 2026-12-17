@@ -296,7 +296,7 @@ English.add({
   "눌러서 오린 조각은 선반에 모여요. 바로 겹치기를 고르면 곧바로 카드에 올라가요.": "Click a shape to cut it out and send it to the shelf. Select Layer now to place cutouts directly on the card.",
   "카드에서는 원하는 부분을 둘러 오려요. 조각을 열고 선으로 나누면 가장 큰 두 조각을 남겨요. 둘러 오리면 안팎에서 가장 큰 조각을 하나씩 남겨요. 떨어진 파편은 자동으로 정리해요.": "On the card, trace around the shape you want. On an open piece, a line cut keeps the two largest parts. A lasso cut keeps the largest piece on each side of the outline. Small scraps disappear automatically.",
   "아래쪽 중력을 켜면 놓은 종이가 카드 면으로만 내려앉아요. 테이프 두께는 유지돼요. 끄면 조각을 움직여도 현재 높이가 고정돼요. 정밀하게 옮길 땐 핀셋을 쓰세요.": "Turn on Gravity at the bottom to settle pieces toward the card while preserving tape thickness. Turn it off to keep pieces at their current height as you move them. Use Tweezers for precise placement.",
-  "밀착과 자동 받침": "Flush layers and automatic support",
+  "밀착과 자동 받침": "Conform and auto support",
   "다른 곳에 있는 높은 조각은 무시하고 겹친 종이 위에 올려요. 밀착은 선택한 층을, 전체 밀착은 모든 층을 종이풀 0 mm로 바꿔요. 휘어 있는 부분과 엠보싱은 유지해요.": "A piece rests on the paper it overlaps. Taller pieces elsewhere won’t lift it. Set flush applies paste at 0 mm to the selected layer. Set all flush does this for every layer. Bends and embossing stay in place.",
   "구부리기 (B)": "Bend (B)",
   "조각을 고르고 볼록하게 만들 곳을 눌러요. 점을 위로 끌면 솟고 아래로 끌면 들어가요. 원 가장자리의 손잡이로 넓이를 바꾸세요. 다른 곳을 눌러 점을 더하거나 점 이동으로 위치를 바꿀 수 있어요. Delete로 선택한 점만 지워요.": "Select a piece and click to add a bend point. Drag up to raise the paper or down to make a dent. Drag the handle on the circle to change the radius. Click elsewhere to add another point, or choose Move point to reposition one. Delete removes just the selected point.",
@@ -424,7 +424,7 @@ English.add({
  '앞면은 그대로 두고 뒷면을 눌러 두께를 줄여요.':'Press the back to thin the paper while the front stays in place.',
  '우클릭으로 기울이고 Shift를 누른 채 우클릭으로 좌우로 끌어 화면을 돌려요. 아래 각도 버튼으로도 조절할 수 있어요. R을 누르면 앞면이 똑바로 보여요.':'Right-drag to tilt. Shift + right-drag horizontally to rotate the view or use the angle control at the bottom. Press R to reset to the upright front.',
  '압착은 반대쪽을 받친 채 누른 면의 두께를 줄여요. 볼록과 오목은 높이도 바꿔요. 옆에서 보기로 단면을 확인하고 지우개로 두께와 높이를 복원하세요.':'Compress thins the paper from the visible side. Raise and Dent also change the shape. Check the side view or use the Eraser to restore thickness and relief.',
- '윗조각을 선택하고 밀착을 누르면 아랫조각의 굴곡을 따라 붙어요. 밀착 해제로 원래 곡면을 되살릴 수 있어요.':'Select the upper piece and press Conform to follow the shape of the piece underneath. Release it to restore its original shape.',
+ '윗조각을 고르고 밀착을 누르세요. 잘린 가장자리 중 아랫조각과 겹치는 부분만 붙어요. 안쪽의 엠보싱과 굴곡은 그대로 남아요. 밀착 해제를 누르면 원래 모양으로 돌아가요.':'Select the upper piece and press Conform. Only the cut edges that overlap the piece below will stick. Bends and embossing inside the edges keep their shape. Press Release fit to restore the original shape.',
  '끝부분 끼우기':'Tuck a tip',
  '두 조각을 겹치고 위쪽 조각을 고르세요. 구부리기에서 뒤로 끼우기를 누르고 고정할 곳에서 아래로 넘길 끝까지 끌어 보세요.':'Overlap two pieces and select the upper one. Choose Tuck Behind in Bend, then drag from a fixed point to the tip to slip behind.'
 });

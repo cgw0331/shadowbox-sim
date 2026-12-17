@@ -51,8 +51,9 @@ const Seating=(()=>{
   const has=(u,v)=>u>=0&&u<w&&v>=0&&v<h&&a[(u|0)+(v|0)*w]>=96;
   const rise=f?(u,v)=>read(f,f.top,u,v):()=>0;
   const drop=f?(u,v)=>t*(1-(f.instant?.999:.99)*read(f,f.press,u,v))-rise(u,v):()=>t;
+  const frontLoss=f?.frontLoss?(u,v)=>.999*(t-(l.resin?3:0))*read(f,f.frontLoss,u,v):null;
   const curve=f?.curl?(u,v)=>read(f,f.curl,u,v):()=>0;
-  return {l,i,t,x,y,w,h,has,rise,drop,curve,bent:!!f?.curl,m,mask}
+  return {l,i,t,x,y,w,h,has,rise,drop,frontLoss,curve,bent:!!f?.curl,m,mask}
  }
  const overlap=(a,b)=>a.x<b.x+b.w&&a.y<b.y+b.h&&a.x+a.w>b.x&&a.y+a.h>b.y;
  function layout(layers,studio,bulk,rim){
@@ -202,10 +203,7 @@ const Seating=(()=>{
       const support=Conform.pick(p,candidates,levels,supports[p.i]);
       if(support){
        supports[p.i]=support.i;
-       // The first sculpted layer on a plain board is the former for the
-       // upper papers. Don't erase its dome when flushing a whole stack.
-       if(support.l.id!=='base'||support.m.field||!p.m.field||candidates.length>1)
-        update(p,Conform.fit(p,support,levels[p.i],levels,candidates))
+       update(p,Conform.fit(p,support,levels[p.i],levels,candidates))
       }
      }
      if(tucks?.length){
@@ -243,6 +241,8 @@ const Seating=(()=>{
     return high===-Infinity||high<a.sill?null:high
    }
    function omit(u,v){
+    // Edge glue has no spacer. Never fill the air under a raised centre.
+    if(l.conform&&l.gap===0&&l.bond==='paste')return true;
     if(a.bent&&Math.abs(a.curve(u,v))>.7)return true;
     for(const b of bent){
      const U=u+x-b.x,V=v+y-b.y;

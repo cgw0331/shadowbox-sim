@@ -87,6 +87,163 @@ const Conform=(()=>{
          a.has(x-rx,y+ry)&&b.has(u-rx,v+ry)||
          a.has(x+rx,y+ry)&&b.has(u+rx,v+ry)
  }
+ // A sheet bridges a cut lip. Following the last row of the lower cut
+ // exactly would stamp its silhouette into the middle of the upper print.
+ // Two sliding box passes give a smooth tent filter in linear time.
+ function tent(values,w,h,r,tmp){
+  const norm=1/(2*r+1);
+  for(let pass=0;pass<2;pass++){
+   for(let start=0;start<values.length;start+=w){
+    let sum=0;
+    for(let x=-r;x<=r;x++)sum+=values[start+Math.max(0,Math.min(w-1,x))];
+    for(let x=0;x<w;x++){
+     tmp[start+x]=sum*norm;
+     sum+=values[start+Math.min(w-1,x+r+1)]-values[start+Math.max(0,x-r)]
+    }
+   }
+   for(let x=0;x<w;x++){
+    let sum=0;
+    for(let y=-r;y<=r;y++)sum+=tmp[x+Math.max(0,Math.min(h-1,y))*w];
+    for(let y=0;y<h;y++){
+     values[x+y*w]=sum*norm;
+     sum+=tmp[x+Math.min(h-1,y+r+1)*w]-tmp[x+Math.max(0,y-r)*w]
+    }
+   }
+  }
+ }
+ function spreadLift(smooth,w,h,radius,tmp){
+   // Expand by the exact reach of the tent. Every smoothed sample then
+   // includes at least the clearance required at the point it covers.
+   for(let reach=2*radius,step=1;reach;step*=2){
+    const d=Math.min(step,reach);reach-=d;
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)
+     tmp[i]=Math.max(smooth[i],smooth[i-Math.min(d,x)],smooth[i+Math.min(d,w-1-x)]);
+    for(let y=0,i=0;y<h;y++){
+     const a=Math.min(d,y)*w,b=Math.min(d,h-1-y)*w;
+     for(let x=0;x<w;x++,i++)smooth[i]=Math.max(tmp[i],tmp[i-a],tmp[i+b])
+    }
+   }
+   tent(smooth,w,h,radius,tmp)
+ }
+ function bridge(delta,fixed,free,lip,grid,floor){
+  const {cols:w,rows:h,dx,dy}=grid;
+  // Stay below 1 mm per pass and scale down for small parts.
+  const r=Math.max(1,Math.round(Math.min(14/Math.max(dx,dy),.038*Math.max(w-1,h-1))));
+  const mix=Float32Array.from(fixed),tmp=new Float32Array(delta.length);
+  tent(mix,w,h,r,tmp);
+  tent(free,w,h,r,tmp);
+  // The free-side weight fades inward from the last printed contact.
+  // A transparent margin or the upper cut itself is not a support edge.
+  // Leave the small contact patch of a thin strand securely seated.
+  let peak=0;
+  for(let i=0;i<mix.length;i++)if(mix[i]>peak)peak=mix[i];
+  if(peak<=.35){extend(delta,fixed,w,h);return}
+  const strength=Math.min(1,(peak-.35)/.4);
+  for(let i=0;i<mix.length;i++){
+   const t=1-Math.min(1,free[i]);
+   mix[i]=strength*(1-t*t*t*t*t*t)
+  }
+  // Bridge only the pressed front lip, not a rear indentation. Work on
+  // offsets: preserve stock thickness, the original print and free bends.
+  const extended=delta.slice();
+  if(lip)for(let i=0;i<mix.length;i++)extended[i]+=mix[i]*lip[i];
+  extend(extended,fixed,w,h);
+  const smooth=free;
+  if(floor)for(let i=0;i<extended.length;i++)extended[i]=Math.max(extended[i],floor[i]);
+  smooth.set(extended);
+  tent(smooth,w,h,r,tmp);
+  // Where the receiving edge rises, simply clipping the smoothed result
+  // to it would create a second seam. Spread the missing clearance to
+  // both sides before tapering it back into the contact patch.
+  let lift=false;
+  for(let i=0;i<delta.length;i++){
+   const shift=extended[i]+mix[i]*(smooth[i]-extended[i]);
+   const constraint=fixed[i]?delta[i]:floor?floor[i]:-Infinity;
+   extended[i]=shift;
+   smooth[i]=mix[i]>0?Math.max(0,constraint-smooth[i]):0;
+   if(smooth[i]>1e-5)lift=true
+  }
+  if(lift)spreadLift(smooth,w,h,Math.max(1,Math.round(r/4)),tmp);
+  for(let i=0;i<delta.length;i++)delta[i]=extended[i]+mix[i]*smooth[i]
+ }
+ // Distance to a glued edge, including the free side of a contact.
+ // A taper based on the receiver's binary mask would leave a step.
+ function pinDistance(pins,d,w,h,dx,dy){
+  const diag=Math.hypot(dx,dy);
+  for(let i=0;i<d.length;i++)d[i]=pins[i]?0:Infinity;
+  for(const dir of [1,-1]){
+   const row=w*dir;
+   for(let y=0,k=dir>0?0:d.length-1;y<h;y++)for(let x=0;x<w;x++,k+=dir){
+    if(pins[k])continue;
+    if(x)d[k]=Math.min(d[k],d[k-dir]+dx);
+    if(y){
+     d[k]=Math.min(d[k],d[k-row]+dy);
+     if(x)d[k]=Math.min(d[k],d[k-row-dir]+diag);
+     if(x+1<w)d[k]=Math.min(d[k],d[k-row+dir]+diag)
+    }
+   }
+  }
+ }
+ // Only the upper cut line is bonded. Extend the rim displacement, never
+ // its absolute height, so embossing, thickness and bends keep their shape.
+ // Everywhere else contact is unilateral: a lower sheet can push up but
+ // it cannot pull the middle of a raised cutout down into a hollow.
+ function rimFit(item,f,contact,need,free,lip,floor,overhang){
+  const {cols:w,rows:h,dx,dy}=f,n=need.length,step=Math.max(dx,dy);
+  const {distance,outside}=EdgeField.rim(item.m.tex,f);
+  const pins=new Uint8Array(n),rest=new Float32Array(n);
+  let count=0;
+  for(let i=0;i<n;i++)if(contact[i]&&!outside[i]&&distance[i]<=step){
+   pins[i]=1;rest[i]=need[i];count++
+  }
+  // A support completely enclosed by a larger cutout touches no rim.
+  // Keep the original sculpt and allow it to rest above the obstruction.
+  if(!count){
+   let lift=0;
+   for(let i=0;i<n;i++){
+    if(contact[i])lift=Math.max(lift,need[i]);
+    if(floor)lift=Math.max(lift,floor[i])
+   }
+   return rest.fill(lift)
+  }
+  if(count<n)extend(rest,pins,w,h);
+  let blocked=false,sculpted=false;
+  const pinch=item.t*(f.instant?.999:.99);
+  for(let i=0;i<n;i++){
+   if(floor)floor[i]-=rest[i];
+   if(contact[i]){
+    need[i]=Math.max(0,need[i]-rest[i]);
+    if(lip&&!need[i])lip[i]=0
+   }
+   if(need[i]>1e-5||floor&&floor[i]>1e-5){
+    blocked=true;
+    if(!outside[i]&&distance[i]>step&&Math.abs(f.top[i]+pinch*(f.press?.[i]||0))>.05)sculpted=true
+   }
+  }
+  if(!blocked)return rest;
+  // Smooth the reaction around a lower cut edge, leaving actual glue
+  // points fixed even when they are close to the receiver's edge.
+  const limits=need.slice();
+  if(overhang)bridge(need,contact,free,lip,f,floor);
+  else extend(need,contact,w,h);
+  // A recess pressed against solid stock needs clearance around it. Raise
+  // the surrounding shoulder instead of squashing the recess into a plane.
+  if(sculpted){
+   if(floor)for(let i=0;i<n;i++)need[i]=Math.max(floor[i],need[i]);
+   const reach=Math.max(1,Math.round(Math.min(18/step,.095*Math.min(w,h))));
+   spreadLift(need,w,h,reach,free)
+  }
+  pinDistance(pins,free,w,h,dx,dy);
+  const span=Math.min(item.w,item.h);
+  const radius=Math.max(4*step,sculpted?Math.min(55,.32*span):Math.min(13,.08*span));
+  for(let i=0;i<n;i++){
+   if(pins[i])continue;
+   const u=Math.min(1,free[i]/radius);
+   const blend=u*u*(3-2*u);
+   rest[i]+=Math.max(limits[i],floor?floor[i]:0,blend*need[i])
+  }
+  return rest
+ }
  // A translated assembly and edits on a different stack can reuse a fit.
  // Keep just one solution per editable sprite without retaining old supports.
  const cache=new WeakMap(),ids=new WeakMap();
@@ -110,9 +267,11 @@ const Conform=(()=>{
   if(!m.field&&!support.m.field&&!others.length&&Math.abs(base+item.t-level)<1e-6)return m;
   const f=m.field||EdgeField.build(m.tex),{cols,rows,dx,dy,press}=f;
   const n=cols*rows,delta=new Float32Array(n),fixed=new Uint8Array(n);
+  const free=new Float32Array(n),pressed=support.frontLoss;
+  const lip=pressed?new Float32Array(n):null;
   const floor=others.length?new Float32Array(n).fill(-Infinity):null;
   const pinch=item.t*(f.instant?.999:.99);
-  let contact=0;
+  let contact=0,overhang=false;
   for(let j=0,k=0;j<rows;j++){
    const y=j*dy,Y=item.y+y;
    for(let i=0;i<cols;i++,k++){
@@ -124,8 +283,11 @@ const Conform=(()=>{
     const U=X-support.x,V=Y-support.y;
     if((printed&&support.has(U+u-x,V+v-y))||rimContact(item,support,x,y,U,V,dx*.5,dy*.5)){
      fixed[k]=1;contact++;
-     delta[k]=base+support.rise(Math.max(0,Math.min(U,support.w)),Math.max(0,Math.min(V,support.h)))-bottom
-    }
+     const a=Math.max(0,Math.min(U,support.w)),b=Math.max(0,Math.min(V,support.h));
+     const face=base+support.rise(a,b);
+     delta[k]=face-bottom;
+     if(lip)lip[k]=support.frontLoss(a,b)
+    }else if(printed){free[k]=1;overhang=true}
     // Other sheets stop penetration, but do not pull free strands down
     // onto the flat board where the chosen curved support ends.
     if(floor&&(printed||fixed[k]))for(let a=0;a<others.length;a++){
@@ -133,7 +295,9 @@ const Conform=(()=>{
      if(!p.has(r+u-x,s+v-y))continue;
      floor[k]=Math.max(floor[k],levels[p.i]+p.rise(r,s)-bottom)
     }
-    if(fixed[k]&&floor)delta[k]=Math.max(delta[k],floor[k])
+    if(fixed[k]&&floor&&floor[k]>delta[k]){
+     delta[k]=floor[k];if(lip)lip[k]=0
+    }
    }
   }
   // A one-pixel strand on large artwork may sit entirely between mesh
@@ -153,17 +317,17 @@ const Conform=(()=>{
    }
    if(!contact)return m
   }
-  if(contact<n)extend(delta,fixed,cols,rows);
+  const shifts=rimFit(item,f,fixed,delta,free,lip,floor,overhang);
   let lo=0,hi=0,changed=false;
   const top=new Float32Array(n);
   for(let k=0;k<n;k++){
-   const shift=floor?Math.max(delta[k],floor[k]):delta[k];
+   const shift=shifts[k];
    if(Math.abs(shift)>.000001)changed=true;
    top[k]=f.top[k]+shift;
    lo=Math.min(lo,top[k]);hi=Math.max(hi,top[k])
   }
   if(!changed)return m;
-  const field={...f,top,uncompressed:f.uncompressed||f};
+  const field={...f,top,conformed:true,uncompressed:f.uncompressed||f};
   return {...m,field,range:[lo,hi],front:null,bleedView:null}
  }
  return Object.freeze({pick,fit})

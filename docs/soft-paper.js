@@ -48,7 +48,7 @@ const SoftPaper=(()=>{
     // Preserve the last row/column when simplifying unusually dense meshes.
     const planar=last?.top===top?last.planar:!top.some(Boolean);
     const smoothPlane=planar&&(!press||!(last?.press===press?last.crimped:press.some(Boolean)));
-    const instant=!!f.instant,front=!direct&&instant&&abs(yaw)+abs(pitch)<1e-6;
+    const instant=!!f.instant,front=!direct&&(instant||f.conformed)&&abs(yaw)+abs(pitch)<1e-6;
     // Do not decimate a pinpoint imprint out of existence. Front editing
     // uses the complete grid and a single upsampled light pass.
     // Motion uses fewer samples and returns to full relief at pointer-up.

@@ -402,5 +402,7 @@ const EdgeField=(()=>{
     }
     return {...raw,top,press,uncompressed:raw}
   }
-  return Object.freeze({build,resolve});
+  // Reuse the pressure mesh's actual cut contour, including interior holes.
+  const rim=(tex,f)=>rimMap(tex,f.cols,f.rows,f.dx,f.dy);
+  return Object.freeze({build,resolve,rim});
 })();
