@@ -90,7 +90,7 @@ const Depth=(()=>{
   add('top','맨 위로 쌓기');add('rim','프레임으로 고정');
   const siblings=peers(list,l);
   for(const [i,p] of list.entries())if(l!==p){
-   add('match:'+p.id,'같은 층 · '+(i+1)+' '+p.name)
+   add('match:'+p.id,'같은 층 · '+(i+1)+' '+(S.solo?p.name:PieceNames.display(p)))
   }
   el.value=siblings.length?'match:'+siblings[0].id:rim(l)?'rim':l.fromBase?'base':l.forceTop?'top':'stack';
   el.title=siblings.length?'같은 층의 조각은 간격을 함께 조절해요.':'목록에서 같은 높이에 놓을 다른 조각을 선택하세요.';

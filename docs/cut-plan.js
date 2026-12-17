@@ -88,7 +88,7 @@ const CutPlan=(()=>{
     level=plane&&planes.get(plane)||++layers;
     if(plane)planes.set(plane,level)
    }
-   const piece={id:l.id,num,name:en?English.text(name):name,frame,external,
+   const piece={id:l.id,num,name:en&&!l.named?English.text(name):name,named:!!l.named,frame,external,
     x,y,w:map.w,h:map.h,tex:m.tex,alpha,
     dx:l.x||0,dy:l.y||0,shelf:parked,level,tag:parked?'S'+(++stored):number(level)};
    pieces.push(piece);source.pieces.push(piece)

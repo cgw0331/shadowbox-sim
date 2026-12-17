@@ -133,7 +133,7 @@ const Rack=(()=>{
    check.type='checkbox';check.checked=true;
    check.onchange=()=>{if(check.checked)enabled.add(l);else enabled.delete(l);update()};
    const image=document.createElement('canvas');image.width=image.height=84;S.thumbnail(l,image);
-   const name=document.createElement('span');name.textContent=l.name;label.title=l.name;
+   const name=document.createElement('span');PieceNames.write(name,l,true);label.title=PieceNames.display(l);
    label.append(check,image,name);byId('mockList').appendChild(label);return check
   });
   function update(){

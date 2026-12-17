@@ -139,7 +139,7 @@ const Recut=(()=>{
    const glaze=l.glaze?.map(op=>({...op,points:op.points.map(([x,y])=>[x-x0,y-y0])}));
    const rootName=l.rootName||l.name;
    const index=number++;
-   return {id:makeid(),rev:makeid(),part:l.part,...(l.external?{external:l.external}:{}),rootName,name:index+' · '+rootName,
+   return {id:makeid(),rev:makeid(),part:l.part,...(l.external?{external:l.external}:{}),rootName,...(l.named?{named:true}:{}),name:index+' · '+rootName,
     index,fragment,ops,backOps,glaze,...(l.stock?{stock:true}:{}),edgeInk:l.edgeInk,
     edgeMatch:l.edgeMatch,edgeSupports:l.edgeSupports,edgeStrokes:l.edgeStrokes?.map(offset),x:l.x,y:l.y,gap:l.gap,bond:l.bond,resin:l.resin,hidden:false}
   })
@@ -168,7 +168,7 @@ function splitPiece(parts,keepFirst=tool==='free'&&splitMode==='line',onCut=null
    for(const k of ['plane','rim','fromBase','forceTop','tapedTo','tapeLift'])if(k in l)keep[k]=l[k];
    for(const part of S.solo.attached)if(part.tapedTo===l.id)part.tapedTo=keep.id;
    if(l===S.solo){
-    keep.attached=l.attached;
+    keep.attached=l.attached;if(l.groupName)keep.groupName=l.groupName;
     const list=isTray(l)?S.tray:S.layers;
     list.splice(list.indexOf(l),1,keep);
     if(selected===l.id)selected=keep.id;

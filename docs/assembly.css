@@ -66,3 +66,35 @@
  .bondOptions button{font-size:13px}
 }
 @media(max-width:390px){#soloBar button svg:not(#addPiece svg){display:none}#soloBar button{font-size:11.5px;padding-inline:7px}}
+
+/* Separate buttons keep rename out of the piece's drag and attach targets. */
+#rack .addCell .renamePiece {
+ position:absolute;bottom:calc(var(--lip) + 2px);left:0;z-index:2;
+ width:19px;height:19px;background:#fff7df;color:#285949;
+ border:1px solid #fffdf6;box-shadow:0 1px 3px #38240c59
+}
+#rack .renamePiece svg {width:13px;height:13px}
+#desk.largeRack #rack .renamePiece {width:25px;height:25px}
+#desk.largeRack #rack .renamePiece svg {width:15px;height:15px}
+@media(pointer:coarse){#rack .addCell .renamePiece {width:24px;height:24px}}
+#desk.keepPreview .renamePiece {display:none}
+#layers .layer:has(.renamePiece) {gap:4px}
+#layers .layer .renamePiece,#partName .renamePiece,.groupTitle .renamePiece {
+ width:26px;height:26px;color:#316354;background:#295b480c
+}
+#layers .renamePiece svg,#partName .renamePiece svg {width:16px;height:16px}
+#layers .renamePiece:is(:hover,:focus-visible),#partName .renamePiece:is(:hover,:focus-visible),
+#rack .addCell .renamePiece:is(:hover,:focus-visible) {background:#216c58;color:#fff}
+#layers .layername b,#partName b,.groupTitle b,.joinIntro b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#layers .layername small {max-width:100%;flex-wrap:wrap;row-gap:1px}
+.groupTitle {display:flex;align-items:center;gap:7px;color:#285949;background:#ecf0df;border-radius:9px;padding:5px 6px 5px 9px}
+.groupTitle small {color:#52695c;font-size:12px}
+.groupTitle b {flex:1;font-size:14px}
+#modal:has(#renameForm) {width:min(410px,94vw)}
+#renameForm .joinIntro {padding:14px;gap:13px}
+#renameForm .joinIntro canvas {width:64px;height:64px}
+#renameForm label {flex:1;min-width:0;font-weight:700;font-size:14px}
+#pieceName {display:block;background:#fffdf6;font:inherit;font-size:16px;color:#173e34;width:100%;border:1px solid #afc6b1;border-radius:8px;padding:9px;margin-top:5px;user-select:text}
+#pieceName:focus {outline:2px solid #2d8066;outline-offset:1px}
+#renameError {font-size:14px;color:#a03526;margin:10px 0 0}
+#renameForm .modalnote {line-height:1.55;word-break:keep-all}

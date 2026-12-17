@@ -74,7 +74,7 @@ const PlanUI=(()=>{
    if(base)list.append(el('b','',t('그대로 보관','Keep whole')),el('span','',t('맨 아래에 깔아요.','Use as the base.')));
    for(const p of card.pieces.slice(0,6)){
     const row=el('div','cpName');
-    row.append(el('b','',p.tag),el('span','',p.name));row.title=p.name;list.append(row)
+    row.append(el('b','',p.tag),el('span','',p.name));if(p.named)row.dataset.noI18n='';row.title=p.name;list.append(row)
    }
    if(card.pieces.length>6)list.append(el('span','','+ '+(card.pieces.length-6)));
    center.append(cv,list);b.append(heading);
@@ -93,7 +93,7 @@ const PlanUI=(()=>{
   function partRow(p){
    const row=el('div','cpPart'),cv=surface(120,104),txt=el('span','cpCaption');
    PlanDraw.thumb(cv.getContext('2d'),p,0,0,120,104);
-   txt.append(el('b','',p.name));
+   txt.append(el('b','',p.name));if(p.named)txt.firstChild.dataset.noI18n='';
    row.append(el('b','cpID',p.tag),cv,txt);
    return row
   }

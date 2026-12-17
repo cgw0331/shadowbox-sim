@@ -159,7 +159,8 @@ const Assembly=(()=>{
     '<h3 class="joinLabel">접착 재료</h3><div class="bondOptions">'+bondChoices(mat,'data-bond')+'</div>'+
     '<h3 class="joinLabel">'+(selectedPiece?'이 조각을 누르면 카드에 붙어요':'조각을 누르면 바로 붙어요')+'</h3><div class="joinChoices"></div><p class="modalnote">붙이면 한 묶음으로 움직여요. 먼저 위치를 맞추려면 옮기기에서 선반 조각을 카드로 끌어오세요.</p>');
   const head=modal.querySelector('.joinIntro');
-  head.querySelector('b').textContent=S.solo?anchor.name:current.title;S.thumbnail(anchor,head.querySelector('canvas'));
+  if(S.solo)PieceNames.write(head.querySelector('b'),anchor,true);else head.querySelector('b').textContent=current.title;
+  S.thumbnail(anchor,head.querySelector('canvas'));
   const refresh=()=>modal.querySelectorAll('[data-bond]').forEach(el=>{
    const active=+el.dataset.bond===mat;
    el.classList.toggle('chosen',active);el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active))
@@ -169,8 +170,8 @@ const Assembly=(()=>{
   for(const item of selectedPiece?[preselect]:list){
    const button=document.createElement('button');button.className='joinTile';
    button.innerHTML='<canvas width="220" height="175"></canvas><span></span>';
-   button.lastChild.textContent=item.name+(grouped(item)?' · '+members(item).length+'겹':'');
-   button.title=item.name+' 붙이기';button.setAttribute('aria-label',button.title);
+   PieceNames.stackLabel(button.lastChild,item);
+   button.title=PieceNames.display(item)+' 붙이기';button.setAttribute('aria-label',button.title);
    S.thumbnail(item,button.firstChild);
    button.onclick=()=>{
     hide();glue=mat;
@@ -199,11 +200,13 @@ const Assembly=(()=>{
   const cell=document.createElement('div');cell.className='addCell';
   holder.appendChild(cell);cell.appendChild(button);
   const copy=document.createElement('button');copy.className='quickCopy';
-  copy.title=l.name+' 복제';copy.setAttribute('aria-label',copy.title);
+  const name=PieceNames.display(l);
+  copy.title=name+' 복제';copy.setAttribute('aria-label',copy.title);
   copy.innerHTML=icon('copy');copy.onclick=()=>duplicate(l);cell.appendChild(copy);
+  cell.appendChild(PieceNames.button(l,grouped(l)));
   if(!S.solo||l===S.solo)return;
   const add=document.createElement('button');add.className='quickJoin';
-  add.setAttribute('aria-label',l.name+' 바로 붙이기');add.title=l.name+' 바로 붙이기';
+  add.setAttribute('aria-label',name+' 바로 붙이기');add.title=name+' 바로 붙이기';
   add.innerHTML=icon('plus');add.onclick=()=>attach(l);cell.appendChild(add)
  }
  function inspector(){
@@ -212,16 +215,21 @@ const Assembly=(()=>{
   holder.innerHTML='';byId('count').textContent=list.length;
   if(!grouped(root)){
    settings.innerHTML='<div id="partName">'+icon('solo')+'<b></b>'+btn('partDelete','trash','조각 삭제')+'</div>';
-   settings.querySelector('b').textContent=root.name;action('partDelete',removeSelected);
+   PieceNames.write(settings.querySelector('b'),root);
+   byId('partDelete').before(PieceNames.button(root));action('partDelete',removeSelected);
    if(tool==='glue'||tool==='move'){
     settings.insertAdjacentHTML('beforeend','<p class="joinTip">이 조각을 바탕으로 쓸 수 있어요. 선반에서 다른 조각을 골라 붙이세요.</p>')
    }
    return
   }
+  const heading=document.createElement('div');heading.className='groupTitle';
+  heading.innerHTML='<small>묶음 이름</small><b></b>';
+  PieceNames.write(heading.querySelector('b'),root,true);
+  heading.append(PieceNames.button(root,true));holder.append(heading);
   for(let i=list.length-1;i>=0;i--){
    const part=list[i],row=document.createElement('div');row.className='layer'+(part===l?' picked':'')+(part.hidden?' buried':'');
    row.innerHTML=icon(i?'layers':'lock')+'<canvas class="thumb" width="100" height="100"></canvas><button class="layername"><b></b><small></small></button>';
-   row.querySelector('b').textContent=part.name;
+   PieceNames.write(row.querySelector('b'),part);
    row.querySelector('small').innerHTML=i?bondLabel(part):Depth.rim(part)?'프레임 · 맨 앞':'바탕 · 고정';
    S.thumbnail(part,row.querySelector('canvas'),true);
    row.onclick=()=>choose(part);
@@ -229,6 +237,7 @@ const Assembly=(()=>{
     row.insertAdjacentHTML('beforeend',btn('jointEye'+i,part.hidden?'hidden':'eye',part.hidden?'조각 보이기':'조각 숨기기'));
     row.querySelector('.round').onclick=e=>{e.stopPropagation();edit(()=>{part.hidden=!part.hidden})}
    }
+   row.querySelector('.layername').after(PieceNames.button(part));
    holder.appendChild(row)
   }
   holder.scrollTop=old;
@@ -252,3 +261,88 @@ const Assembly=(()=>{
  }
  return {loose,mounting,members,flatten,all,owner,grouped,editing,pick,available,translate,bounds,support,thumbnail,attach,detach,picker,bar,trayButton,inspector,choose,position}
 })();
+
+// A group is a stack on a real piece of paper. Keep that sheet's own
+// name when the stack is named, split up, or placed on the card.
+const PieceNames=(()=>{
+ const display=l=>Assembly.grouped(l)&&l.groupName||l.name;
+ const title=group=>group?'묶음 이름 바꾸기':'조각 이름 바꾸기';
+ function write(el,l,group=false){
+  const value=group?display(l):l.name;
+  el.toggleAttribute('data-no-i18n',!!(group&&l.groupName||l.named));
+  el.textContent=value;el.title=value
+ }
+ function stackLabel(el,l){
+  const name=document.createElement('span');
+  write(name,l,true);el.replaceChildren(name);
+  if(Assembly.grouped(l))el.append(' · '+Assembly.members(l).length+'겹')
+ }
+ function button(l,group=false){
+  const b=document.createElement('button');
+  b.type='button';b.className='round renamePiece';b.innerHTML=icon('pen');
+  b.title=title(group)+' (F2)';
+  b.setAttribute('aria-label',title(group)+' · '+(group?display(l):l.name));
+  b.onpointerdown=e=>e.stopPropagation();
+  b.ondragstart=e=>e.preventDefault();
+  b.onclick=e=>{e.stopPropagation();open(l,group)};
+  b.disabled=ShelfTrim.pending();
+  return b
+ }
+ function open(l,group=false){
+  if(!l||l.id==='base'||gesture||modal.open||ShelfTrim.pending()||!Assembly.all().includes(l))return;
+  const previous=group?display(l):l.name;
+  const initial=(group&&l.groupName||l.named)?previous:English.ui(previous);
+  const panel=main.classList.contains('panel');
+  show(title(group),'<form id="renameForm"><div class="joinIntro"><canvas width="156" height="156"></canvas>'+
+   '<label for="pieceName"><span>'+(group?'묶음 이름':'조각 이름')+'</span>'+
+   '<input id="pieceName" type="text" autocomplete="off" maxlength="60" required aria-describedby="renameError"></label></div>'+
+   (group?'<p class="modalnote">선반과 레이어에 표시할 이름이에요. 안쪽 조각 이름은 그대로 유지돼요.</p>':'')+
+   '<p id="renameError" role="alert" hidden></p><div class="dialogActions"><button class="secondary" type="button" id="renameCancel">취소</button>'+
+   '<button class="cta" type="submit" id="renameSave">이름 저장</button></div></form>');
+  if(panel)modal.addEventListener('close',()=>main.classList.add('panel'),{once:true});
+  const form=byId('renameForm'),input=byId('pieceName'),error=byId('renameError');
+  S.thumbnail(l,form.querySelector('canvas'),!group);
+  input.value=initial;input.focus();input.select();
+  action('renameCancel',hide);
+  function valid(){
+   const value=input.value.trim();
+   const issue=!value?'이름을 입력해 주세요.':/[<>"&\x00-\x1f\x7f]/.test(value)?'이름에 < > " & 기호는 쓸 수 없어요.':'';
+   error.hidden=!issue;error.textContent=issue;
+   input.setAttribute('aria-invalid',String(!!issue));byId('renameSave').disabled=!!issue;
+   return !issue
+  }
+  input.oninput=valid;
+  input.onkeydown=e=>{if(e.key==='Enter'&&e.isComposing)e.preventDefault()};
+  form.onsubmit=e=>{
+   e.preventDefault();if(!valid())return;
+   const value=input.value.trim();hide();
+   if(value===initial||!Assembly.all().includes(l))return;
+   edit(()=>{
+    if(group)l.groupName=value;
+    else{
+     l.name=value;l.named=true;
+     if('rootName' in l)l.rootName=value
+    }
+   })
+  }
+ }
+ function shortcut(target){
+  const button=target.closest?.('.addCell,.layer,#partName,.groupTitle')?.querySelector('.renamePiece');
+  if(button){button.click();return}
+  const fromShelf=!S.solo&&(main.classList.contains('rackOpen')||base());
+  const l=fromShelf?S.tray.find(p=>p.id===trayPick):cur();
+  if(l)open(l,!S.solo&&Assembly.grouped(l))
+ }
+ return {display,write,stackLabel,button,shortcut}
+})();
+English.add({
+ '조각 이름 바꾸기':'Rename piece','묶음 이름 바꾸기':'Rename group',
+ '조각 이름 바꾸기 (F2)':'Rename piece (F2)','묶음 이름 바꾸기 (F2)':'Rename group (F2)',
+ '이름 저장':'Save name','조각 이름':'Piece name','묶음 이름':'Group name',
+ '이름을 입력해 주세요.':'Enter a name.',
+ '이름에 < > " & 기호는 쓸 수 없어요.':'Names cannot contain < > " or &.',
+ '선반과 레이어에 표시할 이름이에요. 안쪽 조각 이름은 그대로 유지돼요.':'This name appears on the shelf and in Layers. Each piece keeps its own name.'
+},[
+ [/^(조각|묶음) 이름 바꾸기 · (.+)$/,(_,type,name)=>(type==='묶음'?'Rename group':'Rename piece')+' · '+English.text(name)],
+ [/^· (\d+)겹$/,(_,n)=>'· '+n+' layers']
+]);

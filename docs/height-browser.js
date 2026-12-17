@@ -47,16 +47,16 @@ const HeightBrowser=(()=>{
   item.className='layer heightPiece'+(picked?' picked':'');
   item.setAttribute('aria-pressed',String(picked));
   const height=mm(z)+' mm';
-  const parent=child?' · '+owner.name+' 묶음':'';
-  item.title=l.name+parent+' · 바탕에서 '+height;
+  const parent=child?' · '+PieceNames.display(owner)+' 묶음':'';
+  item.title=PieceNames.display(l)+parent+' · 바탕에서 '+height;
   item.setAttribute('aria-label',item.title);
   const thumb=document.createElement('canvas');thumb.width=thumb.height=90;thumb.className='thumb';
   S.thumbnail(l,thumb,true);
   const name=document.createElement('span');name.className='layername';
-  const text=document.createElement('b');text.textContent=l.name;name.appendChild(text);
+  const text=document.createElement('b');PieceNames.write(text,l,true);name.appendChild(text);
   if(child){
    const group=document.createElement('span');group.className='heightParent';
-   group.textContent=owner.name+' 묶음';name.appendChild(group)
+   group.textContent=PieceNames.display(owner)+' 묶음';name.appendChild(group)
   }
   const value=document.createElement('strong');value.textContent=height;
   item.append(thumb,name,value);
