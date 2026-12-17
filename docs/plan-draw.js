@@ -106,7 +106,7 @@ const PlanDraw=(()=>{
   }
  }
  function diagram(c,plan,card,X,Y,W,H,mode='guide',focus=0){
-  const {art,w,h}=plan,{pieces}=card;
+  const {art,w,h,pieces}=card;
   const b=fit(card.w,card.h,X,Y,W,H),s=b.scale,base=card.kind==='base';
   c.save();c.translate(b.x,b.y);
   const sw=Math.max(.14,Math.min(b.w,b.h)*.005);
@@ -142,16 +142,18 @@ const PlanDraw=(()=>{
  // Each source card appears exactly once. The lower index only lists parts
  // on this page, keeping their global layer numbers on multi-page projects.
  function summary(plan,cards,index,total){
-  const {t,count}=plan;
+  const {t,mainCount:count,externalCount}=plan;
   const here=new Set(cards.map(card=>card.num));
   const order=plan.order.filter(p=>here.has(p.card));
   const cv=surface(1680,2376),c=cv.getContext('2d');
   c.scale(8,8);c.fillStyle='white';c.fillRect(0,0,210,297);
   c.imageSmoothingQuality='high';
-  text(c,t('카드별 재단','Card map'),11,15,6.6,ink,800);
-  text(c,countText(plan),199,15,6,green,800,'right');
-  text(c,plan.title,11,24,3.7,soft,600,'left',116);
-  text(c,t('바탕 1장  +  재단 '+(count-1)+'장','1 base  +  '+(count-1)+' to cut'),199,24,3.65,soft,600,'right');
+  text(c,externalCount?t('원본별 재단','Cut by source'):t('카드별 재단','Card map'),11,15,6.6,ink,800);
+  text(c,countText(plan),199,15,externalCount?4.7:6,green,800,'right',122);
+  text(c,plan.title,11,24,3.7,soft,600,'left',externalCount?94:116);
+  const baseText=t('바탕 1장  +  재단 '+(count-1)+'장','1 base  +  '+(count-1)+' to cut');
+  const extras=externalCount?t('  +  외부 '+externalCount+'장','  +  '+externalCount+' extra'):'';
+  text(c,baseText+extras,199,24,3.65,soft,600,'right');
   rule(c,11,29,199,29,green,.46);
   const wide=plan.w>plan.h*1.1;
   const n=cards.length,inset=n===3&&!wide&&order.length<=13;
@@ -162,16 +164,23 @@ const PlanDraw=(()=>{
   const rowH=Math.min(order.length<6?12:8.45,104/Math.max(1,listRows));
   const limit=order.length&&!inset?273-listRows*rowH:282;
   const W=(188-4*(cols-1))/cols;
-  const H=Math.min((limit-38-4*(rows-1))/rows,(W-6)*plan.h/plan.w+19);
+  const aspect=Math.max(...cards.map(card=>card.h/card.w));
+  const H=Math.min((limit-38-4*(rows-1))/rows,(W-6)*aspect+19);
   const legend=inset?40+H:Math.min(limit,41+H*rows+4*(rows-1));
   const left=inset?11+W+4:11;
   cards.forEach((card,i)=>{
    const x=11+(i%cols)*(W+4),y=33+Math.floor(i/cols)*(H+4),base=card.kind==='base';
-   box(c,x,y,W,H,2.35,base?'#e7f2ea':paper);
+   box(c,x,y,W,H,2.35,base?'#e7f2ea':card.external?'#f8eedc':paper);
    text(c,label(plan,card),x+3.5,y+5.9,3.8,ink,800);
    const qty=card.pieces.length;
    text(c,base?t('바탕','Base'):t(qty+'개',qty+(qty===1?' part':' parts')),x+W-3.5,y+5.9,3.1,green,700,'right');
-   diagram(c,plan,card,x+3,y+11,W-6,H-14.5,'guide')
+   if(card.external){
+    const dimensions=mm(card.w*plan.scale)+' × '+mm(card.h*plan.scale)+' mm';
+    text(c,card.title,x+3.5,y+11.1,3,soft,600,'left',W-32);
+    text(c,dimensions,x+W-3.5,y+11.1,2.7,soft,600,'right',28)
+   }
+   const pad=card.external?15:11;
+   diagram(c,plan,card,x+3,y+pad,W-6,H-pad-3.5,'guide')
   });
   if(order.length){
    const hasShelf=order.some(p=>p.shelf),same=order.some((p,i)=>!p.shelf&&order[i-1]?.level===p.level);
@@ -196,34 +205,55 @@ const PlanDraw=(()=>{
  }
  // A second PDF contains clean copies for printing personal images directly.
  // Each copy can supply both a frame and cutouts from its window.
- function originals(plan){
-  const {art,width,height,count,t}=plan,gap=3;
+ function originals(plan,extrasOnly=false){
+  const {width,height,t,scale}=plan,gap=3;
+  const cards=extrasOnly?plan.cards.filter(card=>card.external):plan.cards;
+  // Pack the clean originals at one common physical scale. Never enlarge an
+  // imported effect to fill a card or draw a copy of the card underneath it.
   function packing(rotated){
-   const w=rotated?height:width,h=rotated?width:height;
-   const cols=Math.floor((192+gap)/(w+gap)),rows=Math.floor((262+gap)/(h+gap));
-   return {rotated,w,h,cols,rows,capacity:rows*cols}
+   const sheets=[];
+   let rows=[],row,used=0;
+   for(const card of cards){
+    const w=(rotated?card.h:card.w)*scale,h=(rotated?card.w:card.h)*scale;
+    if(w>192.0001||h>262.0001)return null;
+    if(!row||row.w+gap+w>192.0001||used+Math.max(row.h,h)>262.0001){
+     if(row)used+=row.h+gap;
+     if(used+h>262.0001){sheets.push(rows);rows=[];used=0}
+     row={w:0,h:0,items:[]};rows.push(row)
+    }
+    row.w+=(row.items.length?gap:0)+w;row.h=Math.max(row.h,h);
+    row.items.push({card,w,h,rotated})
+   }
+   if(rows.length)sheets.push(rows);
+   return sheets
   }
   const a=packing(false),b=packing(true);
-  const {rotated,w,h,cols,capacity}=Math.min(count,b.capacity)>a.capacity?b:a;
-  const total=Math.ceil(count/capacity);
-  return Array.from({length:total},(_,index)=>()=>{
+  const sheets=b&&b.length<a.length?b:a;
+  return sheets.map((rows,index)=>()=>{
    const cv=surface(1680,2376),c=cv.getContext('2d');
    c.scale(8,8);c.fillStyle='#fff';c.fillRect(0,0,210,297);
    c.imageSmoothingQuality='high';
-   const n=Math.min(capacity,count-index*capacity);
-   text(c,t('원본 인쇄','Print originals')+'   ·   '+mm(width)+' × '+mm(height)+' mm   /   '+n+t('장',n===1?' copy':' copies')+'   /   '+(index+1)+' of '+total,10,10,3.2,ink,700);
+   const n=rows.reduce((sum,r)=>sum+r.items.length,0);
+   const heading=extrasOnly?t('외부 이미지 인쇄','Print extra images'):t('원본 인쇄','Print originals');
+   const size=extrasOnly?'':(plan.externalCount?t('   ·   카드 ','   ·   Card '):'   ·   ')+mm(width)+' × '+mm(height)+' mm';
+   text(c,heading+size+'   /   '+n+t('장',n===1?' copy':' copies')+'   /   '+(index+1)+' of '+sheets.length,10,10,3.2,ink,700,'left',99);
    text(c,'A4    100%     /    50 mm',140,10,3.1,soft,600,'right');
    rule(c,145,10,195,10,ink,.23);for(const x of [145,195])rule(c,x,8.5,x,11.5,ink,.23);
-   const left=(210-(w+gap)*Math.min(cols,n)+gap)/2,top=150-((h+gap)*Math.ceil(n/cols)-gap)/2;
-   for(let i=0;i<n;i++){
-    const x=left+(i%cols)*(w+gap),y=top+Math.floor(i/cols)*(h+gap);
-    c.save();c.translate(x,y);
-    if(rotated){c.translate(w,0);c.rotate(Math.PI/2)}
-    c.drawImage(art,0,0,width,height);c.restore();
-    for(const [dx,u] of [[-1,x],[1,x+w]])for(const [dy,v] of [[-1,y],[1,y+h]]){
-     rule(c,u+dx*.12,v,u+dx*1.35,v,'#333',.13);
-     rule(c,u,v+dy*.12,u,v+dy*1.35,'#333',.13)
+   let top=150-(rows.reduce((sum,r)=>sum+r.h+gap,0)-gap)/2;
+   for(const row of rows){
+    let x=(210-row.w)/2;
+    for(const {card,w,h,rotated} of row.items){
+     const y=top+(row.h-h)/2;
+     c.save();c.translate(x,y);
+     if(rotated){c.translate(w,0);c.rotate(Math.PI/2)}
+     c.drawImage(card.art,0,0,card.w*scale,card.h*scale);c.restore();
+     for(const [dx,u] of [[-1,x],[1,x+w]])for(const [dy,v] of [[-1,y],[1,y+h]]){
+      rule(c,u+dx*.12,v,u+dx*1.35,v,'#333',.13);
+      rule(c,u,v+dy*.12,u,v+dy*1.35,'#333',.13)
+     }
+     x+=w+gap
     }
+    top+=row.h+gap
    }
    return cv
   })

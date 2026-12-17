@@ -122,3 +122,13 @@
  #cpPDF svg{display:none}
 }
 @media(max-height:540px){#cpStatus,.cpHead #cpName{display:none}.cpSettings,.cpHead,.cpFoot{padding-block:5px}.cpGuide .cpDiagram{position:static}}
+#cpExtras[hidden]{display:none}
+.cpTile.cpExtra,#cpExtras{background:#f8eedc;border-color:#dbc6a8;color:#694522}
+.cpSource{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;color:#835525}
+.cpTile.cpExtra .cpTileTitle{margin-bottom:3px}
+.cpTile.cpExtra .cpSource{margin-bottom:5px}
+.cpDetail .cpSource{white-space:normal;overflow-wrap:anywhere}
+#cpExtras:hover:not(:disabled){background:#754f29;color:white}
+@media(max-width:660px){
+ .cpSave:has(#cpExtras:not([hidden])){display:grid;grid-template-columns:1fr 1fr}
+}

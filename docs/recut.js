@@ -94,11 +94,11 @@ const Recut=(()=>{
   }
   return {...saved,top,press}
  }
- function original(fragment,art,W,H,b){
+ function original(fragment,art,W,H,b,originX=0,originY=0){
   const {x,y,w,h,data,frame}=fragment;
   const tex=surface(w,h),c=tex.getContext('2d');
   if(frame)c.drawImage(MatFrame.make(art,W,H,b,frame),-x-b,-y-b);
-  else c.drawImage(art,-x,-y,W,H);
+  else c.drawImage(art,originX-x,originY-y,W,H);
   const pixels=c.getImageData(0,0,w,h);
   decode(data,pixels.data);c.putImageData(pixels,0,0);
   return {tex,x,y,w,h,seed:unpack(fragment.relief)}
@@ -139,7 +139,7 @@ const Recut=(()=>{
    const glaze=l.glaze?.map(op=>({...op,points:op.points.map(([x,y])=>[x-x0,y-y0])}));
    const rootName=l.rootName||l.name;
    const index=number++;
-   return {id:makeid(),rev:makeid(),part:l.part,rootName,name:index+' · '+rootName,
+   return {id:makeid(),rev:makeid(),part:l.part,...(l.external?{external:l.external}:{}),rootName,name:index+' · '+rootName,
     index,fragment,ops,backOps,glaze,...(l.stock?{stock:true}:{}),edgeInk:l.edgeInk,
     edgeMatch:l.edgeMatch,edgeSupports:l.edgeSupports,edgeStrokes:l.edgeStrokes?.map(offset),x:l.x,y:l.y,gap:l.gap,bond:l.bond,resin:l.resin,hidden:false}
   })

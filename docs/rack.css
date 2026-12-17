@@ -173,3 +173,57 @@
  .mockChecklist {max-height:23dvh}
  .mockFooter .dialogActions {margin-left:auto}
 }
+
+/* Import into the existing shelf, even while editing another assembly. */
+#addExternal{display:flex;gap:6px;width:100%;margin:6px 0 7px;padding:6px 3px;border-radius:9px;background:#e2eee1;color:#235f50;font-size:13px;line-height:1.2}
+#addExternal svg{width:16px;height:16px}
+#addExternal:hover{background:#cee5d5}
+#rack.folded #addExternal{display:none}
+#rack .outsidePiece span:before{content:'';display:inline-block;width:6px;height:6px;background:#f6ad4e;border-radius:50%;margin-right:3px;vertical-align:1px;box-shadow:0 0 0 1px #86542160}
+body.dropShelf #rack{box-shadow:0 0 0 4px #ffcc69,0 6px 16px #16382877}
+body.dropShelf:after{content:"여기에 놓으면 선반에 추가돼요";background:#193d3780}
+html:lang(en) body.dropShelf:after{content:"Drop to add a shelf piece"}
+#modal:has(#outsideEditor){width:min(760px,calc(100vw - 28px))}
+.outsideGrid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(208px,1fr);gap:22px}
+.outsideMat{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;height:clamp(275px,45dvh,430px);padding:14px;background:radial-gradient(#77633835 .9px,transparent 1px) 50% 50% / 14px 14px,#eae6d9;border-radius:16px;box-shadow:inset 0 1px 5px #66422a23}
+#outsideCanvas{max-width:100%;max-height:100%;width:auto;height:auto;touch-action:none;cursor:grab;box-shadow:0 2px 8px #173d3340;background:conic-gradient(#efede7 25%,#fff 0 50%,#efede7 0 75%,#fff 0) 50% 50% / 16px 16px}
+#outsideCanvas:active{cursor:grabbing}
+.outsideControls{display:flex;flex-direction:column;justify-content:center;min-width:0;gap:10px}
+.outsideName{display:flex;align-items:baseline;gap:8px;justify-content:space-between;padding-bottom:9px;border-bottom:1px dashed #c5c5ac}
+.outsideName b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}
+.outsideName small{flex:none;color:#607365;font-size:12px}
+.outsideControls label{font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:space-between}
+.outsideControls output{font-variant-numeric:tabular-nums;color:#226454}
+.outsideControls input[type=range]{margin:3px 0 7px;flex:none}
+.outsideTools{display:flex;gap:6px}
+.outsideTools button{flex:1;gap:4px;border-radius:9px;font-size:13px;padding:8px 4px;background:#e2ecdf;color:#255d4e}
+.outsideTools button[aria-pressed=true]{background:#286b5c;color:#fff}
+.outsideTools svg,#outsideEditor .dialogActions svg{width:17px;height:17px}
+.outsideControls label.outsideCheck{justify-content:flex-start;gap:6px;cursor:pointer}
+.outsideCheck input{margin:0;width:17px;height:17px;accent-color:var(--teal)}
+.outsideControls p,.outsideHelp{font-size:13px;line-height:1.55;color:#55685b;word-break:keep-all}
+.outsideHelp{margin-top:14px;background:#edf0de;padding:10px 13px;border-radius:10px;color:#345b4b}
+#outsideEditor .dialogActions{margin-top:16px;flex-wrap:wrap}
+#outsideCancel{margin-right:auto}
+@media (min-width:651px) {
+ #desk:not(.largeRack,.reverse) #leftSide{max-height:calc(100dvh - var(--head) - 15px);overflow-y:auto;scrollbar-width:thin;padding:4px;margin-left:-4px;width:calc(var(--leftW) + 8px);scrollbar-color:#6aa793 transparent}
+ #desk.largeRack #rack #pieces{max-height:max(var(--row),calc(100dvh - var(--head) - 282px))}
+}
+@media (max-height:700px){#addExternal{font-size:12px;padding:4px 0;margin:3px 0}}
+@media (max-width:650px) {
+ .rackOpen #rack{max-height:calc(100dvh - var(--head) - 188px);overflow:auto}
+ .solo.rackOpen #rack{max-height:calc(100dvh - var(--head) - 242px)}
+ #modal:has(#outsideEditor){padding:15px}
+ .outsideGrid{grid-template-columns:1fr;gap:10px}
+ .outsideMat{height:clamp(145px,30dvh,320px);padding:9px}
+ .outsideControls{gap:7px}
+ .outsideName{padding-bottom:5px}
+ #outsideEditor .dialogActions{gap:5px}
+ #outsideEditor .dialogActions button{font-size:13px;padding:0 9px;gap:4px}
+ #outsideEditor .dialogActions svg{display:none}
+}
+h1.wordmark{margin:0}
+h1.wordmark small{display:none}
+@media(min-width:1400px){
+ h1.wordmark small{display:block;margin-top:4px;text-align:center;letter-spacing:0;color:#547164;font:650 10px/1.1 system-ui,sans-serif}
+}

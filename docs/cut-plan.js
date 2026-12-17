@@ -57,12 +57,23 @@ const CutPlan=(()=>{
   const width=Math.min(max,Math.max(1,Number(opts.width)||initial));
   const gap=opts.gap==null ? .5 : Math.max(0,Number(opts.gap)||0);
   const scale=width/w,t=(ko,us)=>en?us:ko;
-  const pieces=[],cards=[],planes=new Map();
+  const pieces=[],planes=new Map();
+  // Solve each print separately. A shelf duplicate or recut keeps its
+  // original source, regardless of where it was moved on the workbench.
+  const main={art,w,h,x:0,y:0,pieces:[]},sources=new Map([[null,main]]);
   let layers=0,stored=0;
   for(const [i,l] of rows.entries()){
    const frame=!!(l.frame||l.fragment?.frame),src=studio.sprite(l);
    const m=frame?fitFrame(studio,src):src,map=Pieces.mapFor(m.tex);
-   let alpha=MyArt.own(studio.def)&&!frame?normalized(studio,m,map.a):map.a;
+   const external=l.external||null;
+   if(!sources.has(external)){
+    const record=studio.externals.get(external);
+    const {x,y,w,h,title}=record;
+    sources.set(external,{external,title,x,y,w,h,art:ExternalArt.image(record),pieces:[]})
+   }
+   const source=sources.get(external);
+   const x=Math.round(m.x-source.x),y=Math.round(m.y-source.y);
+   let alpha=!frame&&(external||MyArt.own(studio.def))?normalized(source,{x,y,tex:m.tex},map.a):map.a;
    if(!alpha.some(a=>a>=96)){
     if(!alpha.some(a=>a>=8))continue;
     alpha=alpha.map(a=>a>=8?255:0)
@@ -77,30 +88,40 @@ const CutPlan=(()=>{
     level=plane&&planes.get(plane)||++layers;
     if(plane)planes.set(plane,level)
    }
-   pieces.push({id:l.id,num,name:en?English.text(name):name,frame,
-    x:Math.round(m.x),y:Math.round(m.y),w:map.w,h:map.h,tex:m.tex,alpha,
-    dx:l.x||0,dy:l.y||0,shelf:parked,level,tag:parked?'S'+(++stored):number(level)})
+   const piece={id:l.id,num,name:en?English.text(name):name,frame,external,
+    x,y,w:map.w,h:map.h,tex:m.tex,alpha,
+    dx:l.x||0,dy:l.y||0,shelf:parked,level,tag:parked?'S'+(++stored):number(level)};
+   pieces.push(piece);source.pieces.push(piece)
   }
-  // Single conflict graph: a part can be cut from inside any frame opening.
-  // The intact backing is never available as cutting stock.
-  const result=CutSolver.solve(pieces,gap/scale);
-  cards.push({num:1,kind:'base',pieces:[],w,h});
-  for(const group of result.groups){
-   const num=cards.length+1,items=group.map(i=>pieces[i]);
-   for(const p of items)p.card=num;
-   cards.push({num,kind:'cut',pieces:items,w,h})
+  // The backing stays whole. Window mats share the main conflict graph.
+  const cards=[{num:1,kind:'base',pieces:[],art,w,h}];
+  let exact=true,lower=1,externalCount=0;
+  for(const source of sources.values()){
+   const {external,title,art,w,h,pieces}=source;
+   const result=CutSolver.solve(pieces,gap/scale);
+   lower+=result.lower;
+   if(!result.exact)exact=false;
+   for(const group of result.groups){
+    const num=cards.length+1,items=group.map(i=>pieces[i]);
+    for(const p of items)p.card=num;
+    const card={num,kind:external?'external':'cut',pieces:items,art,w,h};
+    if(external)Object.assign(card,{external,title,externalNum:++externalCount});
+    cards.push(card)
+   }
   }
   const frameCount=cards.filter(c=>c.pieces.some(p=>p.frame)).length;
   const order=pieces.slice().sort((a,b)=>a.shelf-b.shelf||a.level-b.level||a.num-b.num);
   return {w,h,art,b,en,t,title:opts.title||studio.def.title,scale,width,height:h*scale,max,
    shelf,shelfCount:shelved.length,pieces,cards,count:cards.length,frameCount,order,layers,
-   exact:result.exact,lower:1+result.lower,gap}
+   mainCount:cards.length-externalCount,externalCount,exact,lower,gap}
  }
  function label(plan,card){
-  return plan.t('카드 ','Card ')+number(card.num)
+  return card.external?plan.t('외부 ','Extra ')+number(card.externalNum):plan.t('카드 ','Card ')+number(card.num)
  }
  function countText(plan){
-  const {t,count,exact}=plan;
+  const {t,count,exact,mainCount:n,externalCount:m}=plan;
+  if(m)return t((exact?'':'권장 ')+'카드 '+n+'장 + 외부 '+m+'장',
+   (exact?'':'Suggested ')+n+(n===1?' card':' cards')+' + '+m+(m===1?' extra print':' extra prints'));
   return t((exact?'총 ':'권장 ')+count+'장',(exact?'':'Suggested ')+count+(count===1?' card':' cards'))
  }
  return Object.freeze({build,dimensions,number,mm,label,countText})

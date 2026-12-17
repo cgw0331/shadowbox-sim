@@ -59,7 +59,7 @@ class Studio {
   new ResizeObserver(()=>this.resize()).observe(this.canvas);
  }
  load(art,def){
-  this.paperMm=null;
+  this.paperMm=null;this.externals=new Map();
   this.turning=null;this.flipping=null;this.rearTogether=false;this.back=false;this.backStyle="default";this.customBack=null;this.flipArt=null;this.rearTarget=null;this.rearSprites=new Map();
   this.solo=null;this.single=null;this.joint=null;this.soloBox=null;this.brush=null;this.glazing=null;this.preview=null;this.art=art;this.def=def;
   this.w=def.w||1024;this.h=def.h||1536;this.b=Math.round(Math.min(this.w,this.h)*.047);
@@ -101,8 +101,11 @@ class Studio {
  original(l){
   if(l.id==='base')return this.base;
   if(l.fragment){
-   const m=Recut.original(l.fragment,this.art,this.w,this.h,this.b);
-   return m
+   if(l.external){
+    const src=this.externals.get(l.external);
+    return Recut.original(l.fragment,ExternalArt.image(src),src.w,src.h,0,src.x,src.y)
+   }
+   return Recut.original(l.fragment,this.art,this.w,this.h,this.b)
   }
   if(l.frame){
    const args=[this.w,this.h,this.b,l.frame],tex=MatFrame.make(this.art,...args),path=new Path2D();

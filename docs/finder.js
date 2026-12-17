@@ -5,7 +5,7 @@ const Finder=(()=>{
  let d=null,worker=null,serial=0,scheduled=0;
  const modes={subject:'피사체',color:'비슷한 색',wire:'자석 올가미',parts:'파츠 추천'};
  const shelfWire=()=>!!S.solo&&tool==='free'&&splitMode==='wire';
- const active=()=>!!current&&(shelfWire()||!current.cuts.length&&tool==='cut');
+ const active=()=>!!current&&(shelfWire()||tool==='cut'&&(!current.cuts.length||!!Assembly.pick()?.external));
  const progress=()=>!!d&&(!!d.preview||d.busy||d.anchors.length>0||d.chosen.length>0);
  function stop(){
   serial++;clearTimeout(scheduled);worker?.terminate();worker=null;d=null;

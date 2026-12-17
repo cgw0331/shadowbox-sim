@@ -167,16 +167,19 @@ const MyArt=(()=>{
    if(!e.dataTransfer?.types.includes('Files'))return;
    e.preventDefault();
    if(!accepts(e))return;
-   e.dataTransfer.dropEffect='copy';document.body.classList.add('dropArt')
+   e.dataTransfer.dropEffect='copy';document.body.classList.add('dropArt');
+   document.body.classList.toggle('dropShelf',!!e.target.closest?.('#rack,#rackMini'))
   },true);
-  document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dropArt')});
+  document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dropArt','dropShelf')});
   document.addEventListener('drop',e=>{
-   document.body.classList.remove('dropArt');
+   document.body.classList.remove('dropArt','dropShelf');
    if(!e.dataTransfer?.types.includes('Files'))return;
    e.preventDefault();e.stopPropagation();
-   if(accepts(e))load(e.dataTransfer.files[0])
+   if(!accepts(e))return;
+   if(e.target.closest?.('#rack,#rackMini'))ExternalArt.load(e.dataTransfer.files[0]);
+   else load(e.dataTransfer.files[0])
   },true);
-  window.addEventListener('blur',()=>document.body.classList.remove('dropArt'));
+  window.addEventListener('blur',()=>document.body.classList.remove('dropArt','dropShelf'));
   document.addEventListener('paste',e=>{
    if(gesture||(modal.open&&!byId('importBtn'))||e.target.closest('input,textarea,[contenteditable]'))return;
    const pic=[...e.clipboardData?.files||[]].find(f=>f.type.startsWith('image/'));

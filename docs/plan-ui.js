@@ -21,7 +21,7 @@ const PlanUI=(()=>{
    '<div class="cpNav"><button id="cpMap">'+t('카드별 재단','Card map')+'</button><button id="cpOrder">'+t('레이어 순서','Layer order')+'</button>'+
    '<div class="cpPages"><button id="cpPrev" aria-label="'+t('이전 도면','Previous page')+'">‹</button><span id="cpPage"></span><button id="cpNext" aria-label="'+t('다음 도면','Next page')+'">›</button></div></div>'+
    '<div id="cpBody"></div><div class="cpFoot"><div id="cpStatus" role="status"></div>'+
-   '<div class="cpSave"><button id="cpOriginal">'+t('원본 인쇄 PDF','Print originals')+'</button>'+
+   '<div class="cpSave"><button id="cpExtras" hidden>'+t('외부만 인쇄 PDF','Print extras')+'</button><button id="cpOriginal">'+t('원본 인쇄 PDF','Print originals')+'</button>'+
    '<button id="cpPNG">'+t('요약 PNG','Summary PNG')+'</button>'+
    '<button id="cpPDF">'+icon('download')+t('요약 PDF','Summary PDF')+'</button></div></div>';
   document.body.appendChild(dlg);
@@ -42,8 +42,12 @@ const PlanUI=(()=>{
    plan=data;pages=PlanDraw.pages(plan);
    $('Width').max=plan.max;$('Width').value=mm(plan.width);$('Height').textContent=mm(plan.height);
    $('Count').textContent=countText(plan);
+   $('Extras').hidden=!plan.externalCount;
+   $('Original').textContent=plan.externalCount?t('전체 인쇄 PDF','Print all'):t('원본 인쇄 PDF','Print originals');
+   $('Map').textContent=plan.externalCount?t('원본별 재단','Cut by source'):t('카드별 재단','Card map');
    $('Basis').textContent=(plan.exact?t('최소','Minimum'):t('추천','Suggested'))+
-    t(' · 바탕 1 + 재단 '+(plan.count-1),' · 1 base + '+(plan.count-1)+' to cut')+' · '+totalParts(plan.pieces.length);
+    t(' · 바탕 1 + 재단 '+(plan.mainCount-1),' · 1 base + '+(plan.mainCount-1)+' to cut')+
+    (plan.externalCount?t(' + 외부 '+plan.externalCount,' + '+plan.externalCount+' extra'):'')+' · '+totalParts(plan.pieces.length);
    $('Order').disabled=!plan.pieces.length;
    show(0);
    if(Math.abs(plan.width-requested)>.051)status(t('A4 도안에 맞게 가로를 '+mm(plan.width)+' mm로 조정했어요.','Width adjusted to '+mm(plan.width)+' mm to fit the A4 template.'))
@@ -57,6 +61,11 @@ const PlanUI=(()=>{
   }
   for(const id of ['Width','Gap','Shelf'])$(id).onchange=rebuild;
   $('Width').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+  function sourceInfo(card){
+   const line=el('div','cpSource',card.title+' · '+mm(card.w*plan.scale)+' × '+mm(card.h*plan.scale)+' mm');
+   line.title=line.textContent;
+   return line
+  }
   function tile(card){
    const base=card.kind==='base',b=button('',base?'cpTile cpBase':'cpTile',base?()=>zoom(PlanDraw.preview(plan,card)):()=>openCard(card.num));
    const heading=el('div','cpTileTitle');
@@ -68,7 +77,9 @@ const PlanUI=(()=>{
     row.append(el('b','',p.tag),el('span','',p.name));row.title=p.name;list.append(row)
    }
    if(card.pieces.length>6)list.append(el('span','','+ '+(card.pieces.length-6)));
-   center.append(cv,list);b.append(heading,center);return b
+   center.append(cv,list);b.append(heading);
+   if(card.external){b.classList.add('cpExtra');b.append(sourceInfo(card))}
+   b.append(center);return b
   }
   function overview(cards){
    const area=$('Body'),grid=el('div','cpGrid');
@@ -97,7 +108,9 @@ const PlanUI=(()=>{
    const area=$('Body'),wrap=el('div','cpGuide'),left=button('','cpDiagram',()=>zoom(PlanDraw.preview(plan,card,active))),
     right=el('div','cpDetail'),list=el('div','cpList');
    left.title=t('크게 보기','Enlarge');left.setAttribute('aria-label',left.title);
-   right.append(el('h3','',label(plan,card)+'  ·  '+totalParts(card.pieces.length)),list);
+   right.append(el('h3','',label(plan,card)+'  ·  '+totalParts(card.pieces.length)));
+   if(card.external)right.append(sourceInfo(card));
+   right.append(list);
    const update=id=>{
     active=active===id?0:id;
     left.replaceChildren(PlanDraw.preview(plan,card,active));
@@ -122,6 +135,7 @@ const PlanUI=(()=>{
    const notes=[t('아래 → 위','Bottom to top')];
    if(plan.layers<plan.pieces.filter(p=>!p.shelf).length)notes.push(t('같은 번호는 같은 층','Same number, same layer'));
    if(plan.shelfCount&&plan.shelf)notes.push(t('S는 선반','S = shelf'));
+   if(plan.externalCount)notes.push(t('외부 이미지는 원본별로 따로 계산해요. 실물 카드가 있으면 외부만 인쇄하세요.','Extra images are counted by source. Already have the cards? Print just the extras.'));
    return notes.join('   ·   ')
   }
   function openCard(num,focus=0){
@@ -157,19 +171,22 @@ const PlanUI=(()=>{
      file=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));cv.width=cv.height=1;
      suffix='-Summary'+(pages.length>1?'-'+number(page+1):'')+'.png'
     }else{
-     const originals=mode==='original';
-     file=await PlanPDF.create(originals?PlanDraw.originals(plan):pages,
+     const extras=mode==='extras',originals=mode==='original'||extras;
+     file=await PlanPDF.create(originals?PlanDraw.originals(plan,extras):pages,
       f=>status(t('PDF 만드는 중  ','Creating PDF  ')+Math.round(f*100)+'%'),abort.signal);
-     suffix=originals?'-Originals.pdf':'-Summary.pdf'
+     suffix=extras?'-Extras.pdf':originals?'-Originals.pdf':'-Summary.pdf'
     }
     if(!file)throw Error('Empty file');
     if(!dlg.open)return;
     download(file,name+suffix);
-    status(mode==='original'?t('원본 '+plan.count+'장 · 100%로 인쇄하세요.','Print '+plan.count+' copies at 100%.'):t('요약 도면을 저장했어요.','Summary saved.'))
+    if(mode==='extras')status(t('외부 '+plan.externalCount+'장 · 100%로 인쇄하세요.','Print extra images at 100%.'));
+    else if(mode==='original')status(countText(plan)+t(' · 100%로 인쇄하세요.',' · Print at 100%.'));
+    else status(t('요약 도면을 저장했어요.','Summary saved.'))
    }catch(err){
     if(!abort.signal.aborted){console.warn('Plan export',err);status(t('저장하지 못했어요. 다시 시도해 주세요.','Export failed. Please try again.'))}
    }finally{busy=false;for(const s of sections)s.inert=false}
   }
+  $('Extras').onclick=()=>save('extras');
   $('PNG').onclick=()=>save('png');$('PDF').onclick=()=>save('pdf');$('Original').onclick=()=>save('original');
   rebuild()
  }

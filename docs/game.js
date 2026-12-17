@@ -79,7 +79,7 @@ function starter(d){
  for(let [i,p] of d.start.entries())ls.push({id:p,part:p,name:d.cuts.find(k=>p===k.id).name,x:0,y:0,gap:[.5,1,2,1.5][i],resin:0,hidden:false})
  return {layers:ls,selected:d.hero||'base'}
 }
-function snapState(){return {...(S.paperMm!=null?{paperMm:S.paperMm}:{}),...(S.holds?{holds:normal(S.holds)}:{}),backStyle:S.backStyle,customBack:S.customBack,layers:normal(S.layers),tray:normal(S.tray),selected,solo:S.solo?.id,soloTool:S.solo?tool:undefined,joint:S.joint,trayPick}}
+function snapState(){return {...ExternalArt.snapshot(),...(S.paperMm!=null?{paperMm:S.paperMm}:{}),...(S.holds?{holds:normal(S.holds)}:{}),backStyle:S.backStyle,customBack:S.customBack,layers:normal(S.layers),tray:normal(S.tray),selected,solo:S.solo?.id,soloTool:S.solo?tool:undefined,joint:S.joint,trayPick}}
 // Older built-in drafts live in localStorage. Use the same IndexedDB store as
 // imported art for large paper masks, and keep reading either storage format.
 const draftError='이전 작업을 읽지 못해 덮어쓰지 않았어요. 새 작업은 .SB 파일로 저장해 주세요.';
@@ -120,6 +120,7 @@ async function save(){
  toast(draftWarning,4500);return false
 }
 function restore(state){
+ S.externals=new Map((state.externals||[]).map(r=>[r.id,r]));
  S.paperMm=Depth.validPaper(state.paperMm)?state.paperMm:null;
  Gravity.reset(state.holds);corners=[];S.stroke=[];S.layers=normal(state.layers);S.tray=normal(state.tray||[]);
  S.backStyle=state.backStyle||'default';S.customBack=state.customBack||null;Reverse.ensure();
@@ -133,7 +134,7 @@ function restore(state){
  if(S.solo&&!Assembly.editing())S.explode=S.targetSpread=0;
  S.focusUntil=0;S.brush=null;S.bendHover=null;S.strokeId=null;S.hover=null;S.anim=null;S.pour=null;sliderStart=null;render()}
 function commit(before,update=true){
- Gravity.commit(before);S.dropped=null;undo.push(before);if(undo.length>45)undo.shift();redo=[];if(update)render();save()
+ ExternalArt.prune();Gravity.commit(before);S.dropped=null;undo.push(before);if(undo.length>45)undo.shift();redo=[];if(update)render();save()
 }
 function edit(fn){let b=snapState();fn();commit(b)}
 function travel(from,to){
@@ -156,9 +157,11 @@ async function openCard(d,state=null,fresh=false,remember=true){
    if(current)return;
    unreadableDrafts.add(d.id)
   }
+  const chosen=state||draft||starter(d);
+  // Decode source prints before replacing the active project. Failure leaves it intact.
+  await ExternalArt.prepare(chosen);
   if(draft)localCache[d.id]=draft;
   Tweezers.reset();ShelfTrim.reset();Finder.stop();current=d;corners=[];lastMode='cut';S.load(art,d);undo=[];redo=[];flatPose();
-  const chosen=state||draft||starter(d);
   tool='cut';restore({...chosen,solo:null});
   byId('cardName').toggleAttribute?.('data-no-i18n',MyArt.own(d));byId('cardName').textContent=d.title;LessonGuide.opened();Reverse.prewarm();
   // Viewing or leaving a design must not overwrite another tab's edits.
@@ -457,6 +460,7 @@ function renderPieces(){
  for(let l of S.tray){
   const el=document.createElement('button');el.className='piece'+(trayPick===l.id?' chosen':'');el.draggable=true;
   el.title=l.name+' 크게 편집';el.setAttribute('aria-label',el.title);el.innerHTML='<canvas width="150" height="150"></canvas><span></span>';el.lastChild.textContent=l.name;
+  if(l.external)el.classList.add('outsidePiece');
   S.thumbnail(l,el.firstChild);holder.appendChild(el);
   Assembly.trayButton(l,el,holder);
   el.onclick=()=>{
@@ -1241,7 +1245,7 @@ function deckSelect(){
  Output.loadButton();
  action('importBtn',()=>byId('import').click())
 }
-MyArt.listen();
+MyArt.listen();ExternalArt.listen();
 action('choose',deckSelect);
 action('help',()=>{
  const info=[

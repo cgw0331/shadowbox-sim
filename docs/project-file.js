@@ -21,7 +21,7 @@ const ProjectFile=(()=>{
   cv.getContext('2d').drawImage(pic,0,0,w,h);
   return cv.toDataURL('image/png')
  }
- async function decodeImage(src,w,h){
+ function verifyPNG(src,w,h){
   check(typeof src==='string'&&src.length<20*1024*1024&&src.startsWith(prefix));
   const encoded=src.slice(prefix.length);
   check(encoded.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(encoded));
@@ -30,6 +30,9 @@ const ProjectFile=(()=>{
   check(head.startsWith('\x89PNG\r\n\x1a\n\0\0\0\rIHDR'));
   const size=i=>head.charCodeAt(i)*16777216+head.charCodeAt(i+1)*65536+head.charCodeAt(i+2)*256+head.charCodeAt(i+3);
   check(size(16)===w&&size(20)===h);
+ }
+ async function decodeImage(src,w,h,verified=false){
+  if(!verified)verifyPNG(src,w,h);
   const img=await imageLoad(src);
   check(img.width===w&&img.height===h);
   return img
@@ -60,7 +63,7 @@ const ProjectFile=(()=>{
   number(v.x,-8192,8192);number(v.y,-8192,8192)
  }
  function validateState(s,design){
-  record(s,'layers tray selected trayPick backStyle holds paperMm');
+  record(s,'layers tray selected trayPick backStyle holds paperMm externals');
   if('paperMm' in s)check(Depth.validPaper(s.paperMm));
   check(['default','paper','upload'].includes(s.backStyle));
   if('holds' in s){
@@ -68,6 +71,21 @@ const ProjectFile=(()=>{
    for(const row of s.holds){
     check(Array.isArray(row)&&row.length===3);
     id(row[0]);id(row[1]);number(row[2],-100,10000)
+   }
+  }
+  // Each imported print travels once, even when cut into many pieces.
+  // Bounds are in the original print, independent of each piece's placement.
+  const sources=new Map(),used=new Set();
+  if('externals' in s){
+   check(Array.isArray(s.externals)&&s.externals.length<=(design.pieceLimit||32));
+   const W=design.w||1024,H=design.h||1536;
+   for(const src of s.externals){
+    record(src,'id title src w h x y');id(src.id);label(src.title);
+    check(!sources.has(src.id));
+    number(src.w,1,W,true);number(src.h,1,H,true);
+    number(src.x,0,W-src.w,true);number(src.y,0,H-src.h,true);
+    verifyPNG(src.src,src.w,src.h);
+    sources.set(src.id,src)
    }
   }
   const ids=new Set(),cuts=new Set(design.cuts.map(c=>c.id));
@@ -120,7 +138,7 @@ const ProjectFile=(()=>{
    }
   }
   function paper(l,base=false,attached=false,anchors=null){
-   record(l,'id part name rev x y gap resin hidden ops glaze backOps bond tapedTo tapeLift plane fromBase forceTop rim frame edgeInk edgeMatch edgeSupports edgeStrokes attached fragment custom index rootName back');
+   record(l,'id part name rev x y gap resin hidden ops glaze backOps bond tapedTo tapeLift plane fromBase forceTop rim frame edgeInk edgeMatch edgeSupports edgeStrokes attached fragment custom index rootName back external');
    id(l.id);id(l.part);label(l.name);
    check(!ids.has(l.id)&&ids.size<1+(design.pieceLimit||32));ids.add(l.id);
    check((l.id==='base')===base);
@@ -139,6 +157,13 @@ const ProjectFile=(()=>{
    if(base)check(l.part==='base'&&!l.hidden&&!l.attached&&!l.frame&&!l.custom&&!l.fragment);
    if('frame' in l)frame(l.frame);
    if('fragment' in l)mask(l.fragment,true);
+   if('external' in l){
+    const src=sources.get(l.external),f=l.fragment;
+    check(src&&!base&&f&&!('frame' in f)&&!('frame' in l)&&!('custom' in l));
+    number(f.x,src.x,src.x+src.w-f.w,true);
+    number(f.y,src.y,src.y+src.h-f.h,true);
+    used.add(l.external)
+   }
    if('custom' in l){
     const p=l.custom;
     record(p,'x y w h id name d');extent(p);id(p.id);label(p.name);
@@ -168,14 +193,16 @@ const ProjectFile=(()=>{
   const card=new Set(['base']);
   s.layers.forEach((l,i)=>paper(l,i===0,false,i?card:null));
   for(const l of s.tray)paper(l);
+  check(used.size===sources.size);
   if(!s.layers.some(l=>l.id===s.selected))s.selected='base';
   if(!s.tray.some(l=>l.id===s.trayPick))delete s.trayPick
  }
  async function pack(title){
-  const {layers,tray,selected,trayPick,customBack,backStyle,holds,paperMm}=snapState();
+  const {layers,tray,selected,trayPick,customBack,backStyle,holds,paperMm,externals}=snapState();
   const w=S.w,h=S.h,b=S.b;
   const front=MyArt.own(current)?{w,h,png:png(S.art,w,h)}:{builtin:current.id};
   const state={layers,tray,selected,trayPick,...(paperMm!=null?{paperMm}:{}),...(holds?{holds}:{}),backStyle:!['paper','default'].includes(backStyle)?'upload':backStyle};
+  if(externals?.length)state.externals=externals;
   validateState(state,current);
   const doc={format:'ShadowBox Sim',version:1,title:cleanTitle(title||current.title),front,state};
   const id=customBack||(state.backStyle==='upload'&&backStyle);
@@ -217,6 +244,11 @@ const ProjectFile=(()=>{
    state.customBack=makeid();
    if(state.backStyle==='upload')state.backStyle=state.customBack
   }else check(state.backStyle!=='upload');
+  // Decode in sequence to bound transient memory. Register nothing if a
+  // later PNG is corrupt. validateState already checked all PNG headers.
+  const images=[];
+  for(const src of state.externals||[])images.push(await decodeImage(src.src,src.w,src.h,true));
+  images.forEach((img,i)=>ExternalArt.register(state.externals[i],img));
   return {design,state,rear,title}
  }
  async function saveProject(title){
@@ -242,7 +274,10 @@ const ProjectFile=(()=>{
    confirmBox('‘'+title+'’ 작업 파일을 열까요?',summary+note,'열기',async()=>{
     if(loading||gesture)return;
     let prior;
-    if(!custom)try{prior=current===design?snapState():await readDraft(design.id)||starter(design)}
+    if(!custom)try{
+     prior=current===design?snapState():await readDraft(design.id)||starter(design);
+     if(prior.externals?.length)await ExternalArt.prepare(prior)
+    }
     catch{toast(draftError,5000);return}
     if(rear)Reverse.registerBack(state.customBack,rear);
     let saved=await openCard(design,state);
