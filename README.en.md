@@ -1,10 +1,10 @@
-# ShadowBox Sim
+# ShadowBox Sim · TCG Shadow Box Card Simulator
 
 [한국어](README.md) · **[English](README.en.md)**
 
 **[Play in your browser](https://cgw0331.github.io/shadowbox-sim/)** · **[Download the offline ZIP](https://cgw0331.github.io/shadowbox-sim/ShadowBoxSim.zip)** · [Assemble the Starry Fox](https://cgw0331.github.io/shadowbox-sim/?card=foxlab) · [Creator @cgw0331](https://github.com/cgw0331)
 
-Build a 3D paper card by cutting out shapes, curving the paper and stacking the pieces. Start with a fox, bunny or whale, or choose **My art** to import your own illustration. The workshop is free. Select **ENG** in the upper right to switch the controls to English.
+Try a design in this free **TCG shadow box card simulator** before cutting real trading cards. Cut, emboss and stack paper layers in 3D, then print a plan showing how many cards you need and where to cut. Start with a fox, bunny or whale, or choose **My art** to import your own illustration. Select **ENG** in the upper right to switch the controls to English.
 
 <p align="center"><a href="https://cgw0331.github.io/shadowbox-sim/?card=foxshow"><img src="examples/StarryFox.png" width="320" alt="The assembled Starry Fox with rounded cheeks, a curled tail and a star pin on its scarf."></a></p>
 
@@ -16,7 +16,13 @@ Build a 3D paper card by cutting out shapes, curving the paper and stacking the 
 2. Choose **Place One** to take the next piece from the shelf. Press `T` to tape it to the paper below. **Full Step** places all the remaining pieces in the current step.
 3. Open **Tutorial → Bend the Face** and drag a point on the fox’s forehead or cheeks up or down to change the height. There are five points on the face and 75 on the entire card. The practice card and finished example save separately.
 
-## Plan a physical card · v1.3.1
+## Import pieces from other images
+
+1. To start a new base, choose **Import Image** and set the paper thickness from 0.01 to 3.00 mm. To add an effect to the current design, choose **Import piece** on the shelf or drop an image directly onto the shelf.
+2. Adjust the size and rotation, then drag the image into position in the preview. Transparent PNGs keep their clear areas.
+3. Select **Cut now** to trim the piece or **Add to shelf** to place it later. The editable `.SB` file includes the source images and cutouts.
+
+## Plan a physical card
 
 [Open the Starry Fox cutting plan](https://cgw0331.github.io/shadowbox-sim/?card=foxshow&plan=1)
 
@@ -24,7 +30,8 @@ Choose **Finish → Cutting plan** for built-in or imported artwork. Each card s
 
 - **Summary PDF** and **Summary PNG** show only the card map and layer order. Read from the bottom layer up. Matching numbers share a layer. Starry Fox fits on one A4 page. Larger projects use up to nine cards per page.
 - Hidden parts are skipped. Turn on **Include shelf** to count stored pieces marked S. Set print width and clearance (default 0.5 mm) to match your materials.
-- **Print originals** makes clean copies at print size. Print at 100% and measure the 50 mm bar. Use the summary for reference only.
+- The plan counts extra prints separately from the main card. Two adjacent cutouts from one image can share a print with **Clearance** set to **0 mm**. Overlapping copies need separate prints. Choose **Print extras** if you already have the physical cards.
+- **Print originals** or **Print all** makes clean copies at print size. Print at 100% and measure the 50 mm bar. Use the summary for reference only.
 
 ## Color the cut edges
 
