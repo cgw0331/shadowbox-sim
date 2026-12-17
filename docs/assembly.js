@@ -9,6 +9,20 @@ const Assembly=(()=>{
  const grouped=l=>!!l?.attached?.length;
  const editing=()=>grouped(S.solo);
  const pick=()=>S.solo?.attached?.find(l=>l.id===S.joint)||S.solo;
+ // A nested stack is stored once in its owner's flat print order. Its
+ // internal joints are the tree used for moving and detaching that stack.
+ const carried=l=>!l?[]:l.attached?.length?members(l):[l,...Tape.descendants(l)];
+ function handle(l){
+  if(!S.solo)return owner(l);
+  if(!l.tapedTo||l===S.solo)return l;
+  // Walk backwards only: project files require every parent before its
+  // children. A grip on the visible top picks up the whole subassembly.
+  const list=S.solo.attached||[];
+  for(let i=list.indexOf(l)-1;i>=0&&l.tapedTo;i--){
+   if(list[i].id===l.tapedTo&&!list[i].hidden)l=list[i]
+  }
+  return l
+ }
  const available=()=>S.tray.filter(l=>l!==S.solo);
  // A loose piece has no mounting surface on the shelf. Its old spacer
  // must not silently appear again on the board. Interior joints, the rim
@@ -30,7 +44,7 @@ const Assembly=(()=>{
  }
  function translate(root,x,y){
   const dx=x-root.x,dy=y-root.y;
-  for(const member of root.attached||[]){member.x+=dx;member.y+=dy}
+  for(const member of carried(root))if(member!==root){member.x+=dx;member.y+=dy}
   root.x=x;root.y=y
  }
  function bounds(list,studio=S){
@@ -60,7 +74,7 @@ const Assembly=(()=>{
   return 0
  }
  function center(l,target){
-  const a=bounds([target]),b=bounds([l]);
+  const a=bounds([target]),b=bounds(carried(l));
   translate(l,l.x+(a.x+a.w/2-b.x-b.w/2),l.y+(a.y+a.h/2-b.y-b.h/2))
  }
  function thumbnail(l,canvas,studio){
@@ -93,6 +107,9 @@ const Assembly=(()=>{
   if(!root||!l||l===root||!S.tray.includes(l)||gesture)return;
   edit(()=>{
    cancelPoints();stopOrbit();S.anim=null;S.pour=null;
+   // Record all existing internal joints before changing the outer mount.
+   // Quick-add and drag also need them, even when the new mount is loose.
+   Tape.seal(l);
    arrange(l,xy,atCenter);
    S.tray.splice(S.tray.indexOf(l),1);
    if(material!==null)setBond(l,material);
@@ -100,8 +117,7 @@ const Assembly=(()=>{
    else if(tool==='glue')setBond(l,glue);
    l.hidden=false;
    const explicit=material!==null||tool==='glue';
-   if(explicit)Tape.seal(l);
-   const stack=Depth.order(members(l));delete l.attached;
+   const stack=members(l);delete l.attached;
    Depth.insert(root.attached||=[],l,pick(),0,stack);
    if(explicit&&!Depth.rim(root))Tape.connect(l,material??glue);
    S.joint=l.id;trayPick=isTray(root)?root.id:S.tray[0]?.id;
@@ -228,10 +244,18 @@ const Assembly=(()=>{
   heading.innerHTML='<small>묶음 이름</small><b></b>';
   PieceNames.write(heading.querySelector('b'),root,true);
   heading.append(PieceNames.button(root,true));holder.append(heading);
+  // Keep individual sheets selectable, and mark the whole branch that
+  // will move or return to the shelf with the selected sheet.
+  const branch=new Set(fixed?[]:carried(l)),counts=new Map();
   for(let i=list.length-1;i>=0;i--){
    const part=list[i],row=document.createElement('div');row.className='layer'+(part===l?' picked':'')+(part.hidden?' buried':'');
-   row.innerHTML=icon(i?'layers':'lock')+'<canvas class="thumb" width="100" height="100"></canvas><button class="layername"><b></b><small></small></button>';
-   PieceNames.write(row.querySelector('b'),part);
+   const n=1+(counts.get(part.id)||0);
+   if(part.tapedTo)counts.set(part.tapedTo,(counts.get(part.tapedTo)||0)+n);
+   if(part!==l&&branch.has(part))row.classList.add('joinedMember');
+   const mark=i&&n>1?'<span class="branchCount">'+n+'겹</span>':icon(i?'layers':'lock');
+   row.innerHTML=mark+'<canvas class="thumb" width="100" height="100"></canvas><button class="layername"><b></b><small></small></button>';
+   const namedGroup=!!i&&n>1&&!!part.groupName&&['move','glue'].includes(tool);
+   PieceNames.write(row.querySelector('b'),part,namedGroup);
    row.querySelector('small').innerHTML=i?bondLabel(part):Depth.rim(part)?'맨 앞에 고정됨':'바탕 · 고정';
    S.thumbnail(part,row.querySelector('canvas'),true);
    row.onclick=()=>choose(part);
@@ -239,7 +263,7 @@ const Assembly=(()=>{
     row.insertAdjacentHTML('beforeend',btn('jointEye'+i,part.hidden?'hidden':'eye',part.hidden?'조각 보이기':'조각 숨기기'));
     row.querySelector('.round').onclick=e=>{e.stopPropagation();edit(()=>{part.hidden=!part.hidden})}
    }
-   row.querySelector('.layername').after(PieceNames.button(part));
+   row.querySelector('.layername').after(PieceNames.button(part,namedGroup));
    holder.appendChild(row)
   }
   holder.scrollTop=old;
@@ -253,7 +277,7 @@ const Assembly=(()=>{
   const i=list.indexOf(l);
   settings.innerHTML='<div class="keyline">'+icon('height')+'붙인 높이<strong id="gap"></strong></div>'+
    '<div class="controlRow">'+btn('lower','minus','간격 줄이기')+'<input id="height" aria-label="붙인 높이 mm" type="range" min="0" max="5" step="0.1">'+btn('higher','plus','간격 늘리기')+'</div>'+
-   '<div class="bar">'+btn('raise','up','한 층 위로',i===list.length-1)+btn('sink','down','한 층 아래로',i===1)+'<i class="vr"></i><button id="detachPiece">'+icon('rack')+'떼어 선반에</button></div>';
+   '<div class="bar">'+btn('raise','up','한 층 위로',i===list.length-1)+btn('sink','down','한 층 아래로',i===1)+'<i class="vr"></i><button id="detachPiece">'+icon('rack')+(branch.size>1?'묶음째 선반에':'떼어 선반에')+'</button></div>';
   Depth.controls(l);syncHeight();
   const h=byId('height');
   h.oninput=()=>{if(!sliderStart)sliderStart=snapState();adjust(+h.value)};
@@ -261,13 +285,13 @@ const Assembly=(()=>{
   action('lower',()=>edit(()=>adjust(l.gap-.1)));action('higher',()=>edit(()=>adjust(l.gap+.1)));
   action('raise',()=>shift(l,1));action('sink',()=>shift(l,-1));action('detachPiece',()=>detach(l))
  }
- return {loose,mounting,members,flatten,all,owner,grouped,editing,pick,available,translate,bounds,support,thumbnail,attach,detach,picker,bar,trayButton,inspector,choose,position}
+ return {loose,mounting,members,carried,handle,flatten,all,owner,grouped,editing,pick,available,translate,bounds,support,thumbnail,attach,detach,picker,bar,trayButton,inspector,choose,position}
 })();
 
 // A group is a stack on a real piece of paper. Keep that sheet's own
 // name when the stack is named, split up, or placed on the card.
 const PieceNames=(()=>{
- const display=l=>Assembly.grouped(l)&&l.groupName||l.name;
+ const display=l=>l.groupName&&(Assembly.grouped(l)||S.solo?.attached?.some(p=>p.tapedTo===l.id))?l.groupName:l.name;
  const title=group=>group?'묶음 이름 바꾸기':'조각 이름 바꾸기';
  function write(el,l,group=false){
   const value=group?display(l):l.name;

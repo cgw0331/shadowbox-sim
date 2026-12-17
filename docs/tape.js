@@ -83,21 +83,25 @@ const Tape=(()=>{
   const {levels}=Depth.layout([...parts.slice(0,i),free]);
   l.tapeLift=Math.max(0,levels[i]-levels[j]-Depth.bulk(l)-l.gap*15)
  }
- function setLink(l,parent,lift){
-  Depth.leave(l);l.tapedTo=parent.id;
+ function setLink(l,parent,lift,internal=false){
+  if(!internal)Depth.leave(l);
+  l.tapedTo=parent.id;
   if(!l.bond)l.bond=l.gap>0?'black':'paste';
   if(l.gap||l.bond!=='paste')delete l.conform;
-  l.tapeLift=l.conform?0:lift
+  l.tapeLift=l.conform&&!internal?0:lift
  }
  // A former shelf assembly may already contain manually positioned members.
  // Keep those with their original base when joining it to another assembly.
  function seal(root){
-  if(!root.attached?.length)return;
-  const parts=Assembly.members(root),{levels,supports}=Depth.layout(parts);
-  for(let i=1;i<parts.length;i++){
-   const p=parts[i];if(p.tapedTo)continue;
-   const j=supports[i]<i?supports[i]:0;
-   setLink(p,parts[j],levels[i]-levels[j]-Depth.bulk(p)-p.gap*15)
+  if(!root.attached?.some(p=>!p.tapedTo))return;
+  // Measure in display order (contents can sit behind a frame), but
+  // always store the root before its children. Never replace a real joint.
+  const parts=Depth.order(Assembly.members(root)),{levels,supports}=Depth.layout(parts);
+  const base=parts.indexOf(root);
+  for(let i=0;i<parts.length;i++){
+   const p=parts[i];if(p===root||p.tapedTo)continue;
+   const j=supports[i]<i?supports[i]:base;
+   setLink(p,parts[j],levels[i]-levels[j]-Depth.bulk(p)-p.gap*15,true)
   }
  }
  function connect(l,material){
@@ -113,7 +117,7 @@ const Tape=(()=>{
   if(host===l||host===owner&&!S.solo||S.solo&&Assembly.members(owner).indexOf(parent)>=Assembly.members(owner).indexOf(l))return null;
   if(!overlap(l,parent))return null;
   Depth.leave(l);setBond(l,material);
-  Gravity.release(Assembly.members(l));
+  Gravity.release(Assembly.carried(l));
   const result=measure(l,list);
   if(!result)return null;
   const lift=result.lift;

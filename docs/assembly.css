@@ -19,6 +19,9 @@
 .solo.assembled #properties:not(:empty){padding-bottom:12px;border-bottom:1.5px dashed #dedbc9;margin:0 0 10px}
 .solo.assembled.finding #layers,.solo.assembled.finding #count{display:none}
 .solo.assembled .layer{cursor:pointer}
+.solo.assembled .layer.joinedMember{background:#eef5e9;box-shadow:inset 3px 0 #77aa90}
+.solo.assembled .layer.joinedMember:hover{background:#e2f0df}
+.branchCount{flex:none;min-width:22px;padding:3px;font-weight:700;text-align:center;border-radius:5px;background:#286857;color:#fffbeb;font-size:11px;line-height:1.15}
 .solo.assembled #layers .layername{max-width:calc(100% - 58px)}
 #detachPiece{font-size:13px;border-radius:9px;padding:0 7px;gap:4px;width:auto}
 #detachPiece svg{width:16px;height:16px}

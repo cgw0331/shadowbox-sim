@@ -45,7 +45,7 @@ const Gravity=(()=>{
   const list=S.solo?Assembly.members(S.solo):Assembly.flatten(S.layers);
   const incoming=list.filter(l=>!source.has(l.id)&&!l.hidden&&l.id!=='base');
   const moved=list.find(l=>l.id===S.dropped);
-  const lifted=new Set([...incoming,...(moved?Assembly.members(moved):[])].map(l=>l.id));
+  const lifted=new Set([...incoming,...(moved?Assembly.carried(moved):[])].map(l=>l.id));
   if(S.anim)lifted.add(S.anim.id);
   S.anim=null;
   if(!lifted.size&&!before.holds&&list.length===source.size&&
@@ -74,9 +74,9 @@ const Gravity=(()=>{
    if(drag.x===active.initial[0]&&drag.y===active.initial[1])return z;
    const root=layers.indexOf(drag);
    if(root>=0){
-    const members=Assembly.members(drag);
+    const members=Assembly.carried(drag);
     const lift=Math.max(0,(st.heights?.get(drag.id)?.z??0)-levels[root])+13;
-    for(let i=1;i<layers.length;i++)if(members.includes(layers[i]))z[i]=lift
+    for(let i=0;i<layers.length;i++)if(members.includes(layers[i]))z[i]=lift
    }
    return z
   }
@@ -85,7 +85,10 @@ const Gravity=(()=>{
    if(fall.start===null)fall.start=now;
    const down=travel(Math.max(0,now-fall.start)/1000);
    let airborne=false;
-   for(let i=1;i<layers.length;i++){
+   // A front frame is sorted last. Its first child can be the moving
+   // handle, so exclude the fixed sheet by identity, not by index.
+   for(let i=0;i<layers.length;i++){
+    if(layers[i]===S.solo||layers[i].id==='base')continue;
     const id=layers[i].id,old=fall.source.get(id)?.z??0;
     const h=fall.lifted.has(id)?Math.max(0,old-levels[i])+(fall.source.has(id)?13:28):old-levels[i];
     z[i]=Math.max(0,h-down);

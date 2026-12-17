@@ -182,8 +182,9 @@ function splitPiece(parts,keepFirst=tool==='free'&&splitMode==='line',onCut=null
    const keep=keepFirst?kids.shift():kids.pop();
    for(const k of ['plane','rim','fromBase','forceTop','tapedTo','tapeLift','conform'])if(k in l)keep[k]=l[k];
    for(const part of S.solo.attached)if(part.tapedTo===l.id)part.tapedTo=keep.id;
+   if(l.groupName)keep.groupName=l.groupName;
    if(l===S.solo){
-    keep.attached=l.attached;if(l.groupName)keep.groupName=l.groupName;
+    keep.attached=l.attached;
     const list=isTray(l)?S.tray:S.layers;
     list.splice(list.indexOf(l),1,keep);
     if(selected===l.id)selected=keep.id;

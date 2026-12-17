@@ -148,7 +148,7 @@ const Depth=(()=>{
   const out=[];
   for(let i=0;i<layers.length;i++){
    const l=layers[i];
-   if(l.attached&&rim(l)&&!l.attached.some(p=>p.tapedTo)){
+   if(l.attached&&rim(l)&&!l.attached.some(p=>p.tapedTo===l.id)){
     while(i+1<layers.length&&l.attached.includes(layers[i+1]))out.push(layers[++i])
    }
    out.push(l)

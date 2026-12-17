@@ -285,7 +285,7 @@ function bondPanel(box){
  const under=valid?(Tape.measure(l,stack,true)?.parent||S.layers[0]):null;
  const available=Assembly.available().length>0;
  const display=valid?l:S.solo||S.layers[0];
- const targetName=(S.solo?display.name:PieceNames.display(display))+(!S.solo&&Assembly.grouped(display)?' 묶음':'');
+ const targetName=PieceNames.display(display)+(display!==S.solo&&Assembly.carried(display).length>1?' 묶음':'');
  box.innerHTML='<div class="bondInfo"><canvas width="120" height="120"></canvas><div><small>'+(valid?'붙일 조각':S.solo?'바탕 조각':'배경 카드')+'</small><b></b><span></span></div></div>'+
   (valid?'<button id="applyBond"><i class="bondDot '+bonds[glue]+'"></i>'+adhesives[glue]+' 붙이기</button>':'')+
   '<div class="layerActions bondActions">'+(available?'<button id="fromTray">'+icon('rack')+'선반에서 붙이기</button>':'')+(valid?'<button id="bondSide">'+icon('turn')+(S.yaw||S.pitch?'평면 보기':'옆에서 보기')+'</button>':'')+'</div>';
@@ -498,7 +498,7 @@ function openSolo(l){
  ShelfTrim.reset();if(!S.solo)lastMode=tool;
  cancelPoints();stopOrbit();S.targetSpread=S.explode=0;
  if(isTray(l))trayPick=l.id;else selected=l.id;
- S.solo=l;S.joint=l.attached?.at(-1)?.id||l.id;S.anim=null;S.pour=null;S.focusUntil=0;
+ S.solo=l;S.joint=Assembly.handle(l.attached?.at(-1)||l).id;S.anim=null;S.pour=null;S.focusUntil=0;
  if(tool==='bend')BendTool.enter();
  else if(Assembly.grouped(l))tool='move';
  else if(!brushTool()&&tool!=='resin')tool=(isTray(l)||tool==='free')?'free':'trim';
@@ -823,7 +823,7 @@ function applyTool(x,y){
    if(Assembly.available().length)Assembly.picker();else toast('작업대나 레이어 목록에서 붙일 조각을 골라 주세요.');
    return
   }
-  applyBond(l.tapedTo||S.solo?l:Assembly.owner(l));return
+  applyBond(Assembly.handle(l));return
  }else if(tool==='resin'){
   const p=S.pos(x,y,l);
   edit(()=>{if(!S.solo)selected=Assembly.owner(l).id;else S.joint=l.id;l.resin=resin;delete l.glaze;l.rev=makeid();S.brush=null;S.pour={id:l.id,start:performance.now(),x:p[0],y:p[1]};S.hover=null});sound('resin');
@@ -1211,9 +1211,9 @@ function beginGesture(e){
   Tweezers.begin(gesture,cur(),x,y);return
  }
  if(tool==='move'&&l&&l.id!=='base'){
-  const plane=S.ports.get(l.id),item=S.solo?l:Assembly.owner(l);
+  const plane=S.ports.get(l.id),item=Assembly.handle(l);
   if(S.solo){
-   S.joint=l.id;
+   S.joint=item.id;
    if(l===S.solo){gesture.type='fixed';render();return}
    renderLayers();renderProperties();renderContext()
   }else select(item);
@@ -1286,12 +1286,12 @@ function movePointer(e){
   const l=hit;
   if(l&&(l.id!=='base'||tool==='resin')){
    if(tool==='glue'){
-    const target=l.tapedTo||S.solo?l:Assembly.owner(l);
+    const target=Assembly.handle(l);
     hover={id:l.id,path:!S.sprite(l).shaped?S.sprite(l).path:null,bondTarget:l};
-    label=l===S.solo?'선반에서 조각 붙이기':PieceNames.display(target)+(Assembly.grouped(target)?' 묶음':'')+' 뒷면 · '+adhesives[glue]+' '+steps[glue].toFixed(1)+' mm'
+    label=l===S.solo?'선반에서 조각 붙이기':PieceNames.display(target)+(Assembly.carried(target).length>1?' 묶음':'')+' 뒷면 · '+adhesives[glue]+' '+steps[glue].toFixed(1)+' mm'
    }else{
     if(l.id!=='base'&&!S.sprite(l).shaped)hover={path:S.sprite(l).path,id:l.id};
-    label=tool==='move'?(S.solo?l.name:PieceNames.display(Assembly.owner(l))):materials[resin]+' · '+l.name
+    label=tool==='move'?PieceNames.display(Assembly.handle(l)):materials[resin]+' · '+l.name
    }
    canvas.style.cursor=tool==='move'?'grab':'pointer'
   }else canvas.style.cursor=S.zoom>1?'grab':'default'

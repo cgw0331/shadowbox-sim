@@ -40,7 +40,7 @@ const Tweezers=(()=>{
  function begin(g,l,x,y){
   g.type='drag';g.fine=true;g.l=l;g.before=snapState();g.plane=S.ports.get(l.id);
   g.initial=[l.x,l.y];g.match=S.atLayer(x,y);
-  const near=g.match&&Assembly.members(l).includes(g.match);
+  const near=g.match&&Assembly.carried(l).includes(g.match);
   if(!near)g.match=l;
   g.point=near?S.pos(x,y,g.match):center(l);
   S.anim=null;S.hover=null;S.focusUntil=0;

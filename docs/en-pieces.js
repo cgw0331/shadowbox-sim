@@ -34,7 +34,7 @@ English.add({
   '간격 늘리기':'Increase gap',
   '한 층 위로':'Move up one layer',
   '한 층 아래로':'Move down one layer',
-  '떼어 선반에':'Detach to Shelf',
+  '떼어 선반에':'Detach to Shelf','묶음째 선반에':'Detach group',
   '조각 선반 줄이기':'Collapse Shelf',
   '조각 선반 크게 보기':'Expand Shelf',
   '줄이기':'Collapse',
