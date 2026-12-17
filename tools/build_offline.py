@@ -35,7 +35,7 @@ def build(source):
     root = source.resolve()
 
     def local(name):
-        path = (root / name).resolve()
+        path = (root / name.partition("?")[0]).resolve()
         path.relative_to(root)  # Reject links outside the site.
         return path
 
