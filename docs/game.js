@@ -166,7 +166,7 @@ async function openCard(d,state=null,fresh=false,remember=true){
  finally{loading=false}
 }
 let trayPick=null,sendToTray=get('sendToTray',true),lastMode='cut',dragItem=null;
-let splitMode='line',snapEnabled=get('snap',true),autoEdgeEnabled=get('autoEdge',true);
+let splitMode='line',snapEnabled=get('snap',true),autoEdgeEnabled=get('autoEdge',false);
 function updateSnap(){
  const button=byId('snapToggle');
  button.setAttribute('aria-pressed',String(snapEnabled));
