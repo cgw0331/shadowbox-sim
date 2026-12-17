@@ -2,7 +2,7 @@
 // All page geometry is expressed in millimetres. Screen diagrams use the same
 // cropped masks and original coordinates as the production templates.
 const PlanDraw=(()=>{
- const {number,mm,label,material,shift,countText}=CutPlan;
+ const {mm,label,countText}=CutPlan;
  const ink='#183f39',green='#13695e',soft='#476961',line='#d1ded5',red='#d74c26',paper='#f4f6ef';
  const font='"Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",Arial,sans-serif';
  const geometry=new WeakMap();
@@ -38,7 +38,7 @@ const PlanDraw=(()=>{
     }else if(start>=0){path.moveTo(x,start);path.lineTo(x,y+1);start=-1}
    }
   }
-  const r={x:x0,y:y0,w:x1-x0,h:y1-y0,cx,cy,path};
+  const r={x:x0,y:y0,w:x1-x0,h:y1-y0,cx,cy,depth,path};
   geometry.set(p.tex,r);return r
  }
  function box(c,x,y,w,h,r=0,color=paper,border=null){
@@ -72,53 +72,64 @@ const PlanDraw=(()=>{
   const r=shape(p),b=fit(r.w,r.h,x,y,W,H);
   c.drawImage(p.tex,r.x,r.y,r.w,r.h,b.x,b.y,b.w,b.h)
  }
- function marks(c,items,w,h,r){
+ function marks(c,items,w,h,r,s){
   const used=[];
   for(const item of items){
    const {p,x,y}=item;
    let u,v;
-   const small=item.extent<r*3.1;
+   const small=p.frame||item.extent<r*3.5;
+   // Leave tiny shapes visible. Prefer a leader to a nearby piece of
+   // blank paper, falling back to the nearest free label position.
+   const blank=(u,v)=>items.every(({p})=>{
+    const i=Math.floor(u/s)-p.x,j=Math.floor(v/s)-p.y;
+    return i<0||j<0||i>=p.w||j>=p.h||p.alpha[j*p.w+i]<96
+   });
+   let firstFree;
    for(let k=0;k<120;k++){
     const d=(small?2.55:0)*r+Math.sqrt(k)*r*.87;
     u=clamp(x+d*Math.cos(k*2.4),r*1.2,w-r*1.2);
     v=clamp(y+d*Math.sin(k*2.4),r*1.2,h-r*1.2);
-    if(used.every(([a,b])=>(u-a)**2+(v-b)**2>4.7*r*r))break
+    if(small&&(u-x)**2+(v-y)**2<3*r*r)continue;
+    if(used.some(([a,b])=>(u-a)**2+(v-b)**2<=4.9*r*r))continue;
+    firstFree??=[u,v];
+    if(!small||blank(u,v)&&blank(u-r,v)&&blank(u+r,v)&&blank(u,v-r)&&blank(u,v+r)){
+     firstFree=null;break
+    }
+    if(k>=40)break
    }
+   if(firstFree)[u,v]=firstFree;
    used.push([u,v]);
    if((x-u)**2+(y-v)**2>r*r){
     rule(c,x,y,u,v,'#fff',r*.36);rule(c,x,y,u,v,ink,r*.17)
    }
-   badge(c,number(p.num),u,v,r,p.shelf?'#85532d':ink)
+   badge(c,p.tag,u,v,r,p.shelf?'#85532d':ink)
   }
  }
  function diagram(c,plan,card,X,Y,W,H,mode='guide',focus=0){
-  const {art,w,h}=plan,{pad,pieces}=card;
-  const b=fit(card.w,card.h,X,Y,W,H),s=b.scale,template=mode==='template',base=card.kind==='base';
+  const {art,w,h}=plan,{pieces}=card;
+  const b=fit(card.w,card.h,X,Y,W,H),s=b.scale,base=card.kind==='base';
   c.save();c.translate(b.x,b.y);
-  const sw=template ? .18 : Math.max(.14,Math.min(b.w,b.h)*.005);
-  c.fillStyle=template?'#fff':'#f0f1e9';c.fillRect(0,0,b.w,b.h);
+  const sw=Math.max(.14,Math.min(b.w,b.h)*.005);
+  c.fillStyle='#f0f1e9';c.fillRect(0,0,b.w,b.h);
   c.save();c.beginPath();c.rect(0,0,b.w,b.h);c.clip();
-  if(!template){
-   c.globalAlpha=base?1:(focus ? .1 : .18);
-   c.drawImage(art,pad*s,pad*s,w*s,h*s);c.globalAlpha=1
-  }
+  c.globalAlpha=base?1:(focus ? .1 : .16);
+  c.drawImage(art,0,0,w*s,h*s);c.globalAlpha=1
   const items=[];
   for(const p of pieces){
    if(focus&&focus!==p.num)continue;
-   const x=(p.x+pad)*s,y=(p.y+pad)*s,r=shape(p);
-   if(!template)c.drawImage(p.tex,x,y,p.w*s,p.h*s);
-   items.push({p,r,x:x+r.cx*s,y:y+r.cy*s,extent:Math.min(r.w,r.h)*s})
+   const x=p.x*s,y=p.y*s,r=shape(p);
+   c.drawImage(p.tex,x,y,p.w*s,p.h*s);
+   items.push({p,r,x:x+r.cx*s,y:y+r.cy*s,extent:2*r.depth*s})
   }
   for(const {p,r} of items){
-   c.save();c.translate((p.x+pad)*s,(p.y+pad)*s);c.scale(s,s);
+   c.save();c.translate(p.x*s,p.y*s);c.scale(s,s);
    c.lineCap='round';
-   if(!template){c.lineWidth=sw*2.6/s;c.strokeStyle='white';c.stroke(r.path)}
-   c.lineWidth=sw/s;c.strokeStyle=template?'#161616':red;c.stroke(r.path);c.restore()
+   c.lineWidth=sw*2.6/s;c.strokeStyle='white';c.stroke(r.path)
+   c.lineWidth=sw/s;c.strokeStyle=red;c.stroke(r.path);c.restore()
   }
   c.restore();
-  if(mode==='guide'&&!focus)marks(c,items,b.w,b.h,Math.min(b.w,b.h)*Math.min(.063,.25/Math.sqrt(items.length||1)));
-  c.lineWidth=template ? .16 : Math.min(.3,sw);c.strokeStyle=template?'#737373':'#829f93';
-  if(template)c.setLineDash([1.1,.85]);
+  if(mode==='guide'&&!focus)marks(c,items,b.w,b.h,Math.min(H>300?Infinity:3.6,Math.min(b.w,b.h)*Math.min(.063,.25/Math.sqrt(items.length||1))),s);
+  c.lineWidth=Math.min(.3,sw);c.strokeStyle='#829f93';
   c.strokeRect(0,0,b.w,b.h);c.restore();
   return b
  }
@@ -128,108 +139,63 @@ const PlanDraw=(()=>{
   diagram(cv.getContext('2d'),plan,card,0,0,b.w,b.h,small?'mini':'guide',focus);
   return cv
  }
- function page(plan,kicker,title,info,index,total){
+ // Each source card appears exactly once. The lower index only lists parts
+ // on this page, keeping their global layer numbers on multi-page projects.
+ function summary(plan,cards,index,total){
+  const {t,count}=plan;
+  const here=new Set(cards.map(card=>card.num));
+  const order=plan.order.filter(p=>here.has(p.card));
   const cv=surface(1680,2376),c=cv.getContext('2d');
-  c.scale(8,8);c.fillStyle='#fff';c.fillRect(0,0,210,297);
+  c.scale(8,8);c.fillStyle='white';c.fillRect(0,0,210,297);
   c.imageSmoothingQuality='high';
-  text(c,'SHADOWBOX  /  SIM',12,12,3.35,green,800);
-  text(c,kicker,198,12,3.25,green,700,'right');
-  text(c,title,12,23.3,7.4,ink,800,'left',185);
-  text(c,info,12,33.4,3.55,soft,500,'left',186);
-  rule(c,12,39,198,39,green,.48);
-  rule(c,12,282,198,282);
-  text(c,plan.title,12,287,3,soft,600,'left',146);
-  text(c,number(index+1)+'   /   '+number(total),198,287,3,green,700,'right');
-  return c
- }
- function overview(plan,group,index,total){
-  const {t,pieces,count,width,height,gap}=plan;
-  const sub=t('바탕 1장  +  재단 '+(count-1)+'장     /     '+pieces.length+'개 파트',
-    '1 backing  +  '+(count-1)+' cutting copies     /     '+pieces.length+' parts');
-  const c=page(plan,'01    /    '+t('카드 배분','CARD MAP'),t('제작 도면   ·   ','Cutting plan   ·   ')+countText(plan),
-   sub+'     /     '+mm(width)+' × '+mm(height)+' mm     /     '+t('재단 간격 ','Clearance ')+mm(gap)+' mm',index,total);
-  group.forEach((card,i)=>{
-   const x=12+i%3*63.5,y=45+Math.floor(i/3)*106,base=card.kind==='base';
-   box(c,x,y,59,101,2.8,base?'#e8f2e8':paper);
-   text(c,label(plan,card),x+3.5,y+6.8,3.85,ink,800);
-   const n=card.pieces.length;
-   text(c,base?t('바탕','Keep whole'):t(n+'개 파트',n+(n===1?' part':' parts')),x+55.5,y+6.8,3.2,green,700,'right');
-   diagram(c,plan,card,x+4,y+13,51,74,'mini');
-   const ids=card.pieces.map(p=>number(p.num));
-   text(c,base?t('자르지 마세요','Do not cut'):ids.slice(0,6).join('   ')+(n>6?'  +'+(n-6):''),x+29.5,y+94,3.15,base?green:ink,600,'center',55)
+  text(c,t('카드별 재단','Card map'),11,15,6.6,ink,800);
+  text(c,countText(plan),199,15,6,green,800,'right');
+  text(c,plan.title,11,24,3.7,soft,600,'left',116);
+  text(c,t('바탕 1장  +  재단 '+(count-1)+'장','1 base  +  '+(count-1)+' to cut'),199,24,3.65,soft,600,'right');
+  rule(c,11,29,199,29,green,.46);
+  const wide=plan.w>plan.h*1.1;
+  const n=cards.length,inset=n===3&&!wide&&order.length<=13;
+  const cols=n===1||wide&&n<=3?1:n===2||inset||wide&&n<=6||n===4?2:3;
+  const rows=Math.ceil(n/cols);
+  const listCols=inset?1:order.length>39?4:order.length>12?3:order.length>5?2:1;
+  const listRows=Math.ceil(order.length/listCols);
+  const rowH=Math.min(order.length<6?12:8.45,104/Math.max(1,listRows));
+  const limit=order.length&&!inset?273-listRows*rowH:282;
+  const W=(188-4*(cols-1))/cols;
+  const H=Math.min((limit-38-4*(rows-1))/rows,(W-6)*plan.h/plan.w+19);
+  const legend=inset?40+H:Math.min(limit,41+H*rows+4*(rows-1));
+  const left=inset?11+W+4:11;
+  cards.forEach((card,i)=>{
+   const x=11+(i%cols)*(W+4),y=33+Math.floor(i/cols)*(H+4),base=card.kind==='base';
+   box(c,x,y,W,H,2.35,base?'#e7f2ea':paper);
+   text(c,label(plan,card),x+3.5,y+5.9,3.8,ink,800);
+   const qty=card.pieces.length;
+   text(c,base?t('바탕','Base'):t(qty+'개',qty+(qty===1?' part':' parts')),x+W-3.5,y+5.9,3.1,green,700,'right');
+   diagram(c,plan,card,x+3,y+11,W-6,H-14.5,'guide')
   });
-  const foot=plan.exact?t('현재 윤곽과 간격으로 계산한 최소 장수예요.','Minimum copies for these outlines and this clearance.'):
-    t('추천 배치예요. 최소 장수는 '+plan.lower+'장 이상이에요.','Suggested layout. At least '+plan.lower+' copies are required.');
-  text(c,t('한 카드에 진하게 표시된 부분을 함께 오리세요.','Cut the full-color parts together from each copy.'),12,262,4.05,ink,700);
-  text(c,foot,12,269,3.25,soft);
-  text(c,t('숫자는 조립 순서예요. 같은 번호에 떨어진 윤곽이 여러 개일 수 있어요.','Numbers follow assembly order. One number may have several separate outlines.'),12,275,3.25,soft);
-  return c.canvas
- }
- function ruler(c,plan,x,y){
-  const {t}=plan;
-  rule(c,x,y,x+50,y,ink,.32);
-  for(let i=0;i<=50;i+=5)rule(c,x+i,y,x+i,y-(i%10===0?2.4:1.2),ink,.25);
-  text(c,'50 mm',x+25,y+4.2,3.05,ink,600,'center');
-  text(c,t('A4 · 실제 크기 100%로 인쇄','A4  ·  Print at actual size (100%)'),x,y+12,3.2,green,700);
-  text(c,t('인쇄 후 위 선의 길이를 확인하세요.','Measure the bar before cutting.'),x,y+18,3.1,soft)
- }
- function cutPage(plan,card,parts,index,total,first,split){
-  const {t,scale}=plan,w=card.w*scale,h=card.h*scale,kind=card.kind==='frame';
-  const c=page(plan,'02    /    '+t('재단 가이드','CUTTING GUIDE'),label(plan,card)+'    ·    '+(kind?t('프레임 용지','Frame stock'):t('함께 오릴 파트','Cut together')),
-   mm(w)+' × '+mm(h)+' mm     /     '+t('실선은 재단선, 점선은 원본 외곽선이에요.','Cut the solid contours. The dashed border marks the original sheet.'),index,total);
-  const bottom=split||!first?275:Math.min(182,270-h),span=bottom-46;
-  diagram(c,plan,card,12,46,95,span);
-  const x=114;
-  text(c,t('조립 번호와 부위','Part numbers'),x,50,4.3,green,700);
-  const step=Math.min(20,(span-13)/Math.max(parts.length,1));
-  parts.forEach((p,i)=>{
-   const y=58+(i+.5)*step;
-   rule(c,x,y-step/2,198,y-step/2);
-   badge(c,number(p.num),x+4,y,3.75,p.shelf?'#85532d':ink);
-   thumb(c,p,x+11,y-5,12,10);
-   text(c,p.name,x+26,y-2.1,3.45,ink,700,'left',57);
-   const r=shape(p);
-   text(c,(p.shelf?t('선반  ·  ','Shelf  ·  '):'')+mm(r.w*scale)+' × '+mm(r.h*scale)+' mm',x+26,y+2.9,2.85,soft,500,'left',57)
-  });
-  if(first&&!split){
-   const y=bottom+7;
-   rule(c,12,bottom+3.5,198,bottom+3.5,line,.35);
-   diagram(c,plan,card,12,y,95,h,'template');
-   text(c,t('실물 크기 도안','Full-size template')+'   1:1',x,y+7,4.7,ink,800);
-   text(c,t('위 그림에서 번호와 부위를 확인한 뒤','Use the guide above to identify parts.'),x,y+17,3.2,soft);
-   text(c,t('왼쪽 도안을 원본에 맞춰 오리세요.','Align the left template with your print.'),x,y+23,3.2,soft);
-   ruler(c,plan,x,y+Math.max(41,Math.min(64,h-22)))
+  if(order.length){
+   const hasShelf=order.some(p=>p.shelf),same=order.some((p,i)=>!p.shelf&&order[i-1]?.level===p.level);
+   text(c,t('레이어 순서','Layer order'),left,legend+2.6,4.6,ink,800);
+   const keys=[t('아래 → 위','Bottom to top')];
+   if(same)keys.push(t('같은 번호는 같은 층','Same number, same layer'));
+   if(hasShelf)keys.push(t('S는 선반','S = shelf'));
+   text(c,keys.join('   ·   '),199,legend+2.6,3.15,soft,500,'right',inset?57:144);
+   rule(c,left,legend+7.6,199,legend+7.6,green,.36);
+   const colW=(203-left)/listCols,rowFont=Math.min(order.length<6?4.05:3.45,rowH*.48);
+   order.forEach((p,i)=>{
+    const col=Math.floor(i/listRows),row=i%listRows;
+    const x=left+col*colW,y=legend+8.4+(row+.5)*rowH;
+    if(col&&row===0)rule(c,x-4,legend+10,x-4,legend+8+listRows*rowH,line,.25);
+    const radius=Math.min(order.length<6?3.6:3,rowH*.415);
+    badge(c,p.tag,x+3.3,y,radius,p.shelf?'#865228':ink);
+    text(c,p.name,x+9,y,rowFont,ink,600,'left',colW-16)
+   })
   }
-  return c.canvas
- }
- function fullPage(plan,card,index,total){
-  const {t,scale}=plan,w=card.w*scale,h=card.h*scale;
-  const c=page(plan,'02    /    '+t('실물 크기','ACTUAL SIZE'),label(plan,card)+t('    ·    실물 크기 도안  1:1','    ·    Full-size template  1:1'),
-    mm(w)+' × '+mm(h)+' mm    /    '+t('A4 100% 인쇄  ·  확인선 50 mm','A4 at 100%  ·  50 mm check'),index,total);
-  rule(c,145,33,195,33,ink,.28);for(const x of [145,195])rule(c,x,31,x,35,ink,.28);
-  diagram(c,plan,card,12,45,186,h,'template');
-  return c.canvas
- }
- function assembly(plan,parts,index,total){
-  const {t}=plan;
-  const c=page(plan,'03    /    '+t('조립 순서','ASSEMBLY'),t('바탕부터 차례로 붙이기','Assemble from the backing up'),
-   t('카드 01 위에 번호순으로 붙이세요. 화살표는 원본 위치에서 옮긴 거리예요.','Start on card 01. Arrows show offsets from each original position.'),index,total);
-  box(c,12,44,186,9,1.6,'#e5efe8');
-  const cols=[15,43,98,119,167];
-  [t('번호','No.'),t('부위','Part'),t('용지','Sheet'),t('접착 · 설정 간격','Bond · gap'),t('이동','Offset')].forEach((v,i)=>text(c,v,cols[i],48.5,3.12,green,700));
-  parts.forEach((p,i)=>{
-   const y=60.6+i*14.8;
-   badge(c,number(p.num),19,y,3.6,p.shelf?'#85532d':ink);
-   thumb(c,p,26,y-5.5,13,11);text(c,p.name,43,y,3.35,ink,600,'left',53);
-   text(c,(p.frame?'M ':'')+number(p.card),98,y,3.6,green,700);
-   text(c,material(plan,p),119,y,3,ink,500,'left',46);
-   text(c,shift(plan,p),167,y,2.9,soft,500,'left',31);
-   rule(c,12,y+7.3,198,y+7.3)
-  });
-  return c.canvas
+  if(total>1)text(c,(index+1)+' / '+total,199,289,3.1,soft,600,'right');
+  return cv
  }
  // A second PDF contains clean copies for printing personal images directly.
- // Only artwork cards go on these sheets. The separate mats use other stock.
+ // Each copy can supply both a frame and cutouts from its window.
  function originals(plan){
   const {art,width,height,count,t}=plan,gap=3;
   function packing(rotated){
@@ -263,19 +229,13 @@ const PlanDraw=(()=>{
   })
  }
  function pages(plan){
-  const out=[],add=(draw,type,key)=>{
-   const i=out.length;
-   out.push(Object.assign(()=>draw(i,out.length),{type,key}))
-  };
-  function chunks(items,n,fn){for(let i=0;i<items.length;i+=n)fn(items.slice(i,i+n),i)}
-  chunks(plan.cards,6,group=>add((i,n)=>overview(plan,group,i,n),'overview',group[0].num));
-  for(const card of plan.cards.slice(1)){
-   const split=card.w*plan.scale>95||card.h*plan.scale>111;
-   chunks(card.pieces,8,(parts,j)=>add((i,n)=>cutPage(plan,card,parts,i,n,!j,split),'guide',card.num));
-   if(split)add((i,n)=>fullPage(plan,card,i,n),'template',card.num)
+  const n=plan.cards.length,total=Math.ceil(n/9),perPage=Math.ceil(n/total);
+  const result=[];
+  for(let i=0;i<n;i+=perPage){
+   const cards=plan.cards.slice(i,i+perPage),index=result.length;
+   result.push(Object.assign(()=>summary(plan,cards,index,total),{cards}))
   }
-  chunks(plan.pieces,15,parts=>add((i,n)=>assembly(plan,parts,i,n),'assembly',parts[0].num));
-  return out
+  return result
  }
  return Object.freeze({preview,shape,thumb,pages,originals})
 })();

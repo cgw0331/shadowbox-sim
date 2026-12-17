@@ -28,11 +28,12 @@
 .cpNav button{padding:7px 13px;border-radius:9px;font-size:14px}
 .cpNav button[aria-pressed=true]{background:#236554;color:#fff}
 .cpNav button:hover:not(:disabled,[aria-pressed=true]){background:#e2ebda}
+.cpPages[hidden]{display:none}
 .cpPages{margin-left:auto;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;gap:6px}
 .cpPages button{font-size:22px;line-height:1;width:33px;padding:5px;background:#f0ebde}
 #cpPage{min-width:43px;text-align:center}
 #cpBody{flex:1;min-height:0;padding:10px 23px 18px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.cpNote,.cpHelp,#cpStatus{color:#4d695d;word-break:keep-all;font-size:13px;line-height:1.55}
+.cpNote,#cpStatus{color:#4d695d;word-break:keep-all;font-size:13px;line-height:1.55}
 .cpNote{margin-bottom:11px}
 .cpGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .cpTile{min-width:0;display:block;background:#fffefa;padding:11px 13px 13px;border-radius:15px;border:1px solid #d6dccd;box-shadow:0 2px 3px #203e2f09;text-align:left}
@@ -53,18 +54,18 @@
 .cpDiagram canvas{width:100%;height:100%;object-fit:contain}
 .cpDetail{min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;padding-right:6px}
 .cpDetail h3{font-size:19px;margin:3px 0 5px}
-.cpHelp{margin:5px 0 12px}
-.cpList{margin-bottom:12px}
+
+.cpList{margin:12px 0}
 .cpPartBtn,.cpAssemble{background:#fffefa;border:1px solid #e2e3d7;padding:8px 11px;width:100%;justify-content:space-between;margin-bottom:6px;border-radius:11px;text-align:left}
-.cpPartBtn>small,.cpCaption small,.cpMove{font-size:12px;color:#537265;font-weight:500}
+
 .cpPart{flex:1}
 .cpID{display:inline-flex;align-items:center;justify-content:center;min-width:29px;height:29px;border-radius:50%;font-size:12px;background:#204b41;color:#fff}
 .cpPart canvas{width:48px;height:42px;flex:none}
 .cpCaption{display:grid;gap:3px;min-width:0}
-.cpCaption small{white-space:normal}
-.cpMove{min-width:21%;text-align:center}
+
+
 .cpLink{min-width:18%;text-align:right}
-.cpFull{display:block;max-height:100%;max-width:100%;margin:auto;cursor:zoom-in}
+
 .cpFoot{border-top:1px solid #e3dfd1;padding:14px 24px;gap:15px}
 .cpSave{gap:8px;flex:none}
 .cpSave button,.cpZoomClose{background:#e9ecde;color:#215648;font-size:14px;border-radius:11px;padding:11px 15px}
@@ -114,7 +115,7 @@
  .cpPart,.cpAssemble{gap:5px;font-size:12px}
  .cpPart canvas{width:34px;height:30px}
  .cpPartBtn,.cpAssemble{padding:6px}
- .cpAssemble .cpMove{min-width:14%;font-size:10px}
+
  .cpLink{font-size:11px}
  .cpSave{width:100%;gap:4px}
  .cpSave button{padding:9px 3px;flex:1;font-size:12px}

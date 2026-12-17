@@ -2,7 +2,7 @@
 const Output=(()=>{
  English.add({
   '제작 도면':'Cutting plan',
-  '카드 수 계산 · 재단선 · 조립 순서':'Card count · templates · assembly',
+  '카드별 재단 · 레이어 순서':'Card map · layer order',
   'GIF 저장':'Save GIF',
   'GIF 프레임 수':'GIF frames',
   '프레임이 많을수록 회전이 부드러워지고 저장 시간이 길어져요.':'More frames give a smoother turn and take longer to export.',
@@ -53,7 +53,7 @@ const Output=(()=>{
    for(const id of ['saveSource','saveModel','savePic','saveGif','gifFrames','collect','openPlan'])byId(id).disabled=flag
   }
   settings.querySelector('.formats').insertAdjacentHTML('afterend',
-   '<button id="openPlan" aria-label="제작 도면">'+icon('cards')+'<span>제작 도면<small>카드 수 계산 · 재단선 · 조립 순서</small></span><b>›</b></button>');
+   '<button id="openPlan" aria-label="제작 도면">'+icon('cards')+'<span>제작 도면<small>카드별 재단 · 레이어 순서</small></span><b>›</b></button>');
   action('openPlan',()=>{if(!busy)PlanUI.open(label(),downloadFile)});
   action('saveGif',async()=>{
    if(busy)return;
