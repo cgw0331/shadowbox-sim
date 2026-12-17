@@ -1,7 +1,7 @@
 'use strict';
 // A presentation frame belongs to the finished print, never to the editable layers.
 const Exhibit=(()=>{
- const finishes=[['plain','기본'],['ivory','아이보리 액자'],['walnut','월넛 액자']];
+ const finishes=[['plain','기본'],['ivory','아이보리 액자'],['walnut','월넛 액자'],['magnetic','자석식 카드 홀더']];
  function random(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  }
@@ -61,13 +61,11 @@ const Exhibit=(()=>{
    c.restore()
   }
  }
- function mount(c,art,w,h,r){
-  // A second, enlarged impression of the original scenery on matte paper.
-  const iw=art.naturalWidth||art.width,ih=art.naturalHeight||art.height;
-  const zoom=Math.max(w/iw,h/ih)*1.025;
-  c.fillStyle='#eee6d3';c.fillRect(0,0,w,h);
-  c.globalAlpha=.54;c.drawImage(art,(w-iw*zoom)/2,(h-ih*zoom)/2,iw*zoom,ih*zoom);c.globalAlpha=1;
-  c.fillStyle=gradient(c,0,0,w,h,[[0,'#fffcdf31'],[.48,'#fff2e519'],[1,'#4b301914']]);c.fillRect(0,0,w,h);
+ function mount(c,w,h,r,walnut){
+  // The narrow reveal is paper matting. Repeating the art here would
+  // expose a second copy of its edges whenever the frame tilts.
+  c.fillStyle=gradient(c,0,0,w,h,walnut?[[0,'#eadabd'],[1,'#b79978']]:[[0,'#fffdf4'],[1,'#d5c8b4']]);
+  c.fillRect(0,0,w,h);
   const tile=surface(135,135),g=tile.getContext('2d'),im=g.createImageData(135,135),rand=random(420);
   for(let i=0;i<im.data.length;i+=4){
    const value=rand()+rand()-1;
@@ -82,41 +80,179 @@ const Exhibit=(()=>{
    c.fillRect(0,0,length,depth);c.restore()
   }
  }
- // The frame is a photo mount. Its rails stay still while the assembly
- // turns and the projected bounds change, even when the card is edge-on.
- function frame(art,w,h,walnut){
-  const unit=Math.min(w,h);
-  const R=Math.round(unit*.061),margin=Math.round(unit*.075);
-  const W=w+2*(margin+R),H=h+2*(margin+R);
-  // The rear of the frame projects upward and to the right of its front.
-  const dx=Math.round(R*.59),dy=Math.round(R*.3),pad=Math.round(R*.57);
-  const C=surface(W+dx+2*pad,H+dy+2*pad),c=C.getContext('2d');
-  c.translate(pad,pad+dy);
-  const color=(a,b)=>walnut?a:b;
-  polygon(c,[[0,0],[dx,-dy],[W+dx,-dy],[W,0]],gradient(c,0,-dy,0,0,[
-   [0,color('#6b4128','#eee7d8')],[.1,color('#bd8662','#fffdf3')],[1,color('#986443','#e9e2d1')]
-  ]));
-  polygon(c,[[W,0],[W+dx,-dy],[W+dx,H-dy],[W,H]],gradient(c,W,0,W+dx,0,[
-   [0,color('#51321e','#9d9284')],[.18,color('#4f2f1f','#a99f93')],[1,color('#391e11','#8c8276')]
-  ]));
-  c.fillStyle=color('#402414','#9b9285');c.fillRect(0,0,W,H);
-  c.save();c.beginPath();c.rect(R,R,W-2*R,H-2*R);c.clip();
-  // Visible walls of the recess. The sloping joint meets the lower-left miter.
-  const x=R+dx,y=H-R-dy;
-  polygon(c,[[R,R],[x,R],[x,y],[R,H-R]],gradient(c,R,0,x,0,[
-   [0,color('#4a2714','#999182')],[.16,color('#5c3722','#aca498')],[.8,color('#472416','#827a6f')],[1,color('#2a160b','#665c50')]
-  ]));
-  polygon(c,[[R,H-R],[x,y],[W-R,y],[W-R,H-R]],gradient(c,0,y,0,H-R,[
-   [0,color('#69422b','#b5ab96')],[.18,color('#976542','#e0d8c8')],[1,color('#c88b5d','#fffcf2')]
-  ]));
-  const innerW=W-R-x,innerH=y-R;
-  c.translate(x,R);c.beginPath();c.rect(0,0,innerW,innerH);c.clip();
-  mount(c,art,innerW,innerH,R);
-  c.restore();
-  rails(c,W,H,R,walnut);
-  return {canvas:C,x:Math.round(pad+x+(innerW-w)/2),y:Math.round(pad+dy+R+(innerH-h)/2)}
+ // Coordinates are the paper renderer's native units. Measure once per finish,
+ // including moved pieces, attached groups, adhesive gaps and sculpted relief.
+ function bounds(studio){
+  const b=studio.base,layers=Depth.order(Assembly.flatten(studio.layers.filter(l=>!l.hidden)).filter(l=>!l.hidden));
+  const {levels,distance}=Depth.layout(layers,studio);
+  let left=b.x,right=b.x+b.w,top=b.y,bottom=b.y+b.h,low=-Depth.bulk(layers[0]),high=distance;
+  for(const [i,l] of layers.entries()){
+   const m=studio.sprite(l),x=m.x+l.x,y=m.y+l.y,t=Depth.bulk(l);
+   left=Math.min(left,x);right=Math.max(right,x+m.w);
+   top=Math.min(top,y);bottom=Math.max(bottom,y+m.h);
+   if(m.field)for(const relief of m.field.top){
+    high=Math.max(high,levels[i]+relief);
+    low=Math.min(low,levels[i]+relief-t)
+   }
+  }
+  return {w:right-left,h:bottom-top,depth:high-low,x:(left+right-b.w)/2-b.x,
+   y:(top+bottom-b.h)/2-b.y,z:(low+high-distance+Depth.bulk(layers[0]))/2}
+ }
+ function outline(w,h,r){
+  if(!r)return [[0,0],[w,0],[w,h],[0,h]];
+  const path=[];
+  for(const [j,[x,y]] of [[w-r,r],[w-r,h-r],[r,h-r],[r,r]].entries()){
+   for(let i=0;i<=8;i++){
+    const angle=(j-1+i/8)*Math.PI/2;
+    path.push([x+r*Math.cos(angle),y+r*Math.sin(angle)])
+   }
+  }
+  return path
+ }
+ function magnet(c,x,y,r){
+  const ring=(size,fill)=>{
+   c.beginPath();c.arc(x,y,size*r,0,Math.PI*2);c.fillStyle=fill;c.fill()
+  };
+  const metal=gradient(c,x-r,y-r,x+r,y+r,[[0,'#495a63'],[.24,'#c4d1d6'],[.38,'white'],[.6,'#95a6ad'],[.85,'#e2ebed'],[1,'#4c6268']]);
+  ring(1.23,'#f7ffff9c');ring(1.14,'#30505fb5');ring(1.01,'#fbffff');ring(.94,'#596971');ring(.85,metal);
+  c.lineWidth=r*.034;c.strokeStyle='#60798477';
+  for(let i=1;i<6;i++){c.beginPath();c.arc(x,y,i*r*.132,0,Math.PI*2);c.stroke()}
+ }
+ function acrylic(c,housing,near,shine){
+  const {w,h,unit:u,r,margin,head}=housing;
+  function rect(x,y,width,height,rad,stroke,line,fill){
+   c.beginPath();c.roundRect(x,y,width,height,rad);
+   if(fill){c.fillStyle=fill;c.fill()}
+   if(stroke){c.lineWidth=line;c.strokeStyle=stroke;c.stroke()}
+  }
+  const rim=(i,line,color,fill)=>rect(i,i,w-2*i,h-2*i,r-i,color,line,fill);
+  const glass=gradient(c,0,0,w,h,[[0,'#f5ffff'],[.27,'#b7d7e7'],[.46,'#ffffff'],[.79,'#82b4cf'],[1,'#e3ffff']]);
+  const inset=(d,stroke,width)=>rect(margin-d,margin+head-d,w-2*margin+2*d,h-2*margin-head+2*d,u*.028+d,stroke,width);
+  if(!near){
+   rim(u*.004,u*.007,'#b6ddeaed','#bfeaff29');
+   inset(0,'#254657aa',.009*u);
+   inset(.006*u,'#faffffbd',.005*u);
+   return
+  }
+  rim(.003*u,.006*u,glass,'#dafaff08');
+  rim(.01*u,.006*u,'#344e5f85');
+  rim(.014*u,.003*u,'#ffffffda');
+  rim(.021*u,.004*u,'#d6f7ff88');
+  inset(.006*u,'#15324787',.005*u);inset(.01*u,'#efffffbb',.004*u);
+  c.save();c.beginPath();c.roundRect(0,0,w,h,r);c.clip();
+  // Two broad reflections drift across the cover with the camera.
+  const start=-w*.25+shine*w*.48;
+  c.fillStyle=gradient(c,start,0,start+w*1.2,h*.35,[
+   [0,'#ffffff00'],[.36,'#ffffff00'],[.37,'#ffffff14'],[.49,'#ffffff04'],
+   [.53,'#ffffff20'],[.535,'#ffffff00'],[.85,'#a7e2ff00'],[1,'#acf1ff12']
+  ]);
+  c.fillRect(0,0,w,h);c.restore();
+  const cy=(head+margin)/2;
+  magnet(c,w/2,cy,.038*u);
+  for(const x of [w*.21,w*.79]){
+   rect(x-.06*u,h-.046*u,.12*u,.021*u,.006*u,'#d6faffdf',.0035*u,'#61899b77');
+   rect(x-.044*u,h-.041*u,.088*u,.008*u,.002*u,null,0,'#dbf6ffbd')
+  }
+ }
+ function housing(studio,kind){
+  const box=bounds(studio),unit=Math.min(box.w,box.h),clear=kind==='magnetic',dark=kind==='walnut';
+  const rail=unit*.066,margin=clear?unit*.063:rail+unit*.037,head=clear?unit*.085:0;
+  const w=box.w+2*margin,h=box.h+2*margin+head,r=clear?unit*.041:0;
+  const depth=box.depth+unit*(clear ? .067 : .084);
+  const face={w,h,unit,r,margin,head};
+  const hull=outline(w,h,r);
+  const norm=2048/Math.max(w,h);
+  const width=Math.round(w*norm),height=Math.round(h*norm);
+  let trim,mat;
+  if(!clear){
+   // Rasterize the grain once, at export resolution. The two textures ride
+   // on different physical planes, with a real side wall between them.
+   trim=surface(width,height);mat=surface(width,height);
+   const t=trim.getContext('2d'),m=mat.getContext('2d');
+   const R=Math.max(2,Math.round(rail*norm));
+   rails(t,width,height,R,dark);
+   mount(m,width,height,R,dark)
+  }
+  function project(c,camera,pixelRatio){
+   const dir=camera.back?-1:1,s=Math.sin(camera.pitch),d=Math.cos(camera.pitch);
+   const a=Math.cos(camera.yaw),side=Math.sin(camera.yaw),k=dir*side*s;
+   const dx=side*d,dy=-dir*s;
+   const scale=.944*Math.min(width/Math.hypot(w,Math.abs(s)*h+d*depth),height/(h*d+Math.abs(s)*depth));
+   const x=dir*box.x,y=box.y-head/2,z=dir*box.z;
+   camera.displayLens={scale,cx:width/2-scale*(a*x+k*y+dx*z),cy:height/2-scale*(d*y+dy*z)};
+   const factor=scale*pixelRatio;
+   const point=([u,v],z)=>[a*(u-w/2)+k*(v-h/2)+dx*z,d*(v-h/2)+dy*z];
+   const D=depth/2;
+   function world(){
+    c.setTransform(factor,0,0,factor,pixelRatio*width/2,pixelRatio*height/2)
+   }
+   function plane(z,paint){
+    const [x,y]=point([0,0],z);c.save();c.transform(a,0,k,d,x,y);paint();c.restore()
+   }
+   function wall(path,far,near,inside){
+    for(let i=0;i<path.length;i++){
+     const p=path[i],q=path[(i+1)%path.length],A=point(p,near),B=point(q,near);
+     const cross=(B[0]-A[0])*dy-(B[1]-A[1])*dx;
+     if(inside?cross>=0:cross<=0)continue;
+     const C=point(q,far),E=point(p,far),along=Math.abs(q[1]-p[1])>Math.abs(q[0]-p[0]);
+     const tone=dark?(along?'#57301d':'#865134'):(along?'#a69e8f':'#d2c9b9');
+     const paint=clear?gradient(c,...E,...A,[[0,'#c5f4ffb8'],[.12,'#5c97af68'],[.48,'#e6ffff75'],[.83,'#71a8c5a0'],[1,'#f4ffffd9']]):tone;
+     polygon(c,[A,B,C,E],paint);
+     if(clear){
+      c.beginPath();c.moveTo(...A);c.lineTo(...B);
+      c.strokeStyle='#e3faff9c';c.lineWidth=unit*.002;c.stroke()
+     }else{
+      c.fillStyle=gradient(c,...E,...A,[[0,'#1b0c0647'],[.88,inside?'#12080380':'#ffefcf11'],[1,inside?'#301b135e':'#ffefcf57']]);c.fill()
+     }
+    }
+   }
+   // Paint the rear plate, sides and sill before drawing the paper stack.
+   c.save();world();
+   if(clear){
+    plane(-D,()=>acrylic(c,face,false,side));
+    wall(hull,-D,D-unit*.028,false);wall(hull,D-unit*.028,D,false)
+   }else{
+    wall(hull,-D,D,false);
+    const aperture=[[rail,rail],[w-rail,rail],[w-rail,h-rail],[rail,h-rail]];
+    polygon(c,aperture.map(p=>point(p,D)));c.clip();
+    plane(-D,()=>c.drawImage(mat,0,0,w,h));
+    wall(aperture,-D,D,true)
+   }
+   if(clear){
+    // Contain the renderer's soft paper shadows within the acrylic silhouette.
+    const rear=hull.map(p=>point(p,-D)),front=hull.map(p=>point(p,D));
+    const points=rear.concat(front).sort((p,q)=>p[0]-q[0]||p[1]-q[1]);
+    function chain(points){
+     const line=[];
+     for(const p of points){
+      while(line.length>1){
+       const a=line.at(-2),b=line.at(-1);
+       if((b[0]-a[0])*(p[1]-a[1])>(b[1]-a[1])*(p[0]-a[0]))break;
+       line.pop()
+      }
+      line.push(p)
+     }
+     return line.slice(0,-1)
+    }
+    polygon(c,chain(points).concat(chain(points.reverse())));c.clip()
+   }
+   c.resetTransform();
+   return ()=>{
+    c.restore();c.save();world();
+    plane(D,()=>{
+     if(clear)acrylic(c,face,true,side);
+     else c.drawImage(trim,0,0,w,h)
+    });
+    c.restore()
+   }
+  }
+  return {width,height,project}
  }
  English.add({
+  '자석식 카드 홀더':'Magnetic Card Holder',
+  '자석식 카드 홀더에 담은 완성 작품':'Finished artwork in a magnetic card holder',
+  '액자와 홀더':'Frames & holders',
+  '그림 크기와 쌓인 높이에 맞춰 자동 조절돼요.':'Fits the artwork and stack depth automatically.',
   '완성 작품 미리보기':'Artwork preview',
   '방향키로 회전하고 +와 −로 확대하거나 축소하세요.':'Use the arrow keys to rotate and + or − to zoom.',
   '드래그로 회전 · 휠로 확대 · 휠을 누르고 이동':'Drag to rotate · Scroll to zoom · Middle-drag to pan',
@@ -151,11 +287,13 @@ const Exhibit=(()=>{
     '<button id="printFlip" title="카드 뒤집기">'+icon('turn')+'뒤집기</button>'+btn('printReset','refresh','시점 초기화')+'</div>'+
    '<p class="exhibitHint"><span>드래그로 회전 · 휠로 확대 · 휠을 누르고 이동</span><span>한 손가락으로 회전 · 두 손가락으로 확대 및 이동</span></p>');
   const bar=document.createElement('div');
-  bar.className='exhibitOptions';bar.setAttribute('role','group');bar.setAttribute('aria-label','작품 액자');
+  bar.className='exhibitOptions';bar.setAttribute('role','group');bar.setAttribute('aria-label','액자와 홀더');
   options.innerHTML='<label class="finishCaption" for="workTitle">작품 이름</label>';
   options.appendChild(title);
-  title.insertAdjacentHTML('afterend','<div class="finishCaption">작품 액자</div>');
-  options.append(bar,actions);
+  title.insertAdjacentHTML('afterend','<div class="finishCaption">액자와 홀더</div>');
+  const fitNote=document.createElement('p');
+  fitNote.className='fitNote';fitNote.textContent='그림 크기와 쌓인 높이에 맞춰 자동 조절돼요.';
+  options.append(bar,fitNote,actions);
   actions.insertAdjacentHTML('afterend','<p class="exhibitSaveHint">PNG는 지금 보이는 그대로, GIF는 이 각도에서 한 바퀴 돌아요.</p>');
   options.appendChild(byId('collect'));
   if(note)options.appendChild(note);
@@ -168,7 +306,7 @@ const Exhibit=(()=>{
    single:null,solo:null,compare:false,explode:0,turning:null,rearTogether:true,
    rearTarget:null,rearLight:false,pointer:[0,0],fall:null,stableTurn:true
   });
-  const w=S.w>S.h?2048:1536,h=S.w>S.h?1536:2048;
+  const plain={width:S.w>S.h?2048:1536,height:S.w>S.h?1536:2048};
   const initial=S.yaw+(S.back?Math.PI:0),tilt=S.pitch;
   let angle=initial,pitch=tilt,zoom=1,panX=0,panY=0;
   let mat=null,print=null,dirty=true,draft=false,raf=null,closed=false;
@@ -183,24 +321,29 @@ const Exhibit=(()=>{
    camera.yaw=clamp(turn-half*Math.PI,-Math.PI/2+.0008,Math.PI/2-.0008);
    camera.pitch=pitch;camera.turning=quick?{preview:true}:null;
   }
+  function renderModel(canvas,dpr){
+   const ctx=canvas.getContext('2d'),{width,height}=size();
+   ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);
+   const front=mat?.project(ctx,camera,dpr);
+   try{camera.paint(ctx,width,height,dpr,performance.now(),true)}
+   finally{front?.();camera.displayLens=null}
+  }
   function project(quick){
    pose(angle,quick);
    const dpr=quick ? .375 : 1;
-   if(!print||print.width!==w*dpr)print=surface(w*dpr,h*dpr);
-   const ctx=print.getContext('2d');
-   ctx.resetTransform();ctx.clearRect(0,0,print.width,print.height);
-   camera.paint(ctx,w,h,dpr,performance.now(),true);
+   const {width,height}=size(),w=Math.round(width*dpr),h=Math.round(height*dpr);
+   if(!print||print.width!==w||print.height!==h)print=surface(w,h);
+   renderModel(print,dpr);
    draft=quick;dirty=false
   }
   function size(){
-   return {width:mat?.canvas.width||w,height:mat?.canvas.height||h}
+   return {width:mat?.width||plain.width,height:mat?.height||plain.height}
   }
   function composite(ctx,model){
    const {width:W,height:H}=size(),{width,height}=ctx.canvas;
    ctx.resetTransform();ctx.clearRect(0,0,width,height);
    ctx.setTransform(width/W*zoom,0,0,height/H*zoom,width*((1-zoom)/2+panX),height*((1-zoom)/2+panY));
-   if(mat)ctx.drawImage(mat.canvas,0,0);
-   ctx.drawImage(model,mat?.x||0,mat?.y||0,w,h);
+   ctx.drawImage(model,0,0,W,H);
    ctx.resetTransform()
   }
   function animateFrame(progress,width,height){
@@ -209,10 +352,10 @@ const Exhibit=(()=>{
    // or capture editor controls. GIF and PNG use the same lens and crop.
    const {width:W,height:H}=size();
    const dpr=Math.min(1,Math.ceil(Math.max(width/W,height/H)*zoom*16)/16);
-   const raw=surface(w*dpr,h*dpr),result=surface(width,height);
+   const raw=surface(Math.round(W*dpr),Math.round(H*dpr)),result=surface(width,height);
    pose(angle+progress*TAU,true);
    camera.turning.exporting=true;
-   camera.paint(raw.getContext('2d'),w,h,dpr,performance.now(),true);
+   renderModel(raw,dpr);
    composite(result.getContext('2d'),raw);
    raw.width=raw.height=1;
    return result
@@ -315,7 +458,8 @@ const Exhibit=(()=>{
    button.setAttribute('aria-pressed',String(key==='plain'));
    button.onclick=()=>{
     if(button.getAttribute('aria-pressed')==='true')return;
-    mat=key==='plain'?null:frame(S.art||S.base.tex,w,h,key==='walnut');
+    mat=key==='plain'?null:housing(camera,key);
+    dirty=true;
     image.setAttribute('aria-label',key==='plain'?'완성 작품':label+'에 담은 완성 작품');
     for(const option of bar.children)option.setAttribute('aria-pressed',String(option===button));
     request()

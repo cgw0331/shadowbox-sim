@@ -32,12 +32,14 @@
 .exhibitHint span+span{display:none}
 .finishCaption{display:block;font-size:14px;font-weight:700;color:#3b4c3e}
 .finishSettings #workTitle{margin:6px 0 16px;font-size:16px}
-.exhibitOptions{display:grid;grid-template-columns:.72fr 1.24fr 1.1fr;gap:3px;margin-top:6px;padding:4px;background:#ede9db;border-radius:14px;box-shadow:inset 0 1px 3px #56411b16}
+.exhibitOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin-top:6px;padding:4px;background:#ede9db;border-radius:14px;box-shadow:inset 0 1px 3px #56411b16}
 .exhibitOption{font-size:14px;color:#5d675a;min-width:0;min-height:37px;padding:5px 3px;border-radius:11px;gap:6px}
 .exhibitOption:before{content:'';display:block;width:14px;height:17px;box-sizing:border-box;border-radius:2px;background:linear-gradient(155deg,#8db9ac,#47766d);box-shadow:inset 1px 1px 2px #1b292578,0 0 0 1px #39271930,0 2px 2px #241b1129}
 .exhibitOption[data-finish=plain]:before{background:linear-gradient(145deg,#a3c7ba 5%,#417263);border:1px solid #fff5d6}
 .exhibitOption[data-finish=ivory]:before{border:3px solid #fef9ee;border-right-color:#e7dfce;border-bottom-color:#e4dbc9}
 .exhibitOption[data-finish=walnut]:before{border:3px solid #965c38;border-right-color:#6b3d25;border-bottom-color:#522e1a}
+.exhibitOption[data-finish=magnetic]:before{background:radial-gradient(circle at 50% 15%,#faffff 8%,#546574 10%,transparent 17%),linear-gradient(135deg,#d5f5ff70,#80a9b6 60%,#b5e0f8);border:1px solid #c4e0e9;box-shadow:inset 0 0 0 1px #ffffffb0,0 0 0 1px #37484a77}
+#content .finishSettings .fitNote{font-size:12px;color:#53685c;line-height:1.35;margin:5px 0 0;word-break:keep-all}
 .exhibitOption:hover{background:#fffcf2ad}
 .exhibitOption[aria-pressed=true]{background:#276f5f;color:#fffdf2;box-shadow:inset 0 1px 1px #fff4,0 2px 4px #27382830}
 .finishViewer[inert] .exhibitControls,.exhibitOptions[inert]{opacity:.64}
@@ -46,7 +48,7 @@
 .finishSettings #collect{width:100%;margin-top:2px;height:38px;font-size:14px;box-shadow:none;background:transparent;border:1px solid #d9d5c5}
 .finishSettings #collect:hover{background:#f1ebdc}
 #content .finishSettings .modalnote{margin:10px 0 0;padding-top:9px;border-top:1px solid #dfd8c7}
-:lang(en) .exhibitOption{font-size:12px;gap:4px}
+:lang(en) .exhibitOption{font-size:13px;gap:4px;white-space:normal;line-height:1.2}
 @media(pointer:coarse){.exhibitHint span:first-child{display:none}.exhibitHint span+span{display:inline}}
 @media(max-width:920px){
  #modal:has(.finishViewer){padding:17px}

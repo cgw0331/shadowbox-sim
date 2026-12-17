@@ -10,7 +10,7 @@ const Output=(()=>{
   'GIF 만드는 중':'Creating GIF',
   'GIF 저장을 취소했어요.':'GIF export canceled.',
   'GIF를 만들지 못했어요. 다시 시도해 주세요.':'Could not create the GIF. Please try again.',
-  'GLB는 종이와 검은 테이프를 하나로 저장해요. 액자는 PNG와 GIF에만 담겨요.':'GLB combines the paper and black tape in one model. Frames appear in PNG and GIF only.'
+  'GLB는 종이와 검은 테이프를 하나로 저장해요. 액자와 홀더는 PNG와 GIF에만 담겨요.':'GLB combines the paper and black tape in one model. Frames and holders appear in PNG and GIF only.'
  },[
   [/^한 바퀴 ([\d.]+)초$/,(_,s)=>s+' s per turn'],
   [/^(\d+)장 · ([\d.]+) fps$/,(_,n,fps)=>n+' frames · '+fps+' fps']
@@ -42,7 +42,7 @@ const Output=(()=>{
    '<div id="gifProgress" hidden><progress id="gifMeter" value="0" max="100" aria-label="GIF 만드는 중"></progress><span id="gifPercent">0%</span><button id="cancelGif">취소</button></div>'+
    '<div class="formats"><button id="saveModel">'+icon('cube')+'<span>3D 모델 저장<small>GLB · Blender</small></span></button>'+
    '<button id="saveSource">'+icon('layers')+'<span>작업 파일 저장<small>.SB · 이어 만들기</small></span></button></div>');
-  byId('collect').insertAdjacentHTML('afterend','<div id="exportInfo" role="status">GLB는 종이와 검은 테이프를 하나로 저장해요. 액자는 PNG와 GIF에만 담겨요.</div>');
+  byId('collect').insertAdjacentHTML('afterend','<div id="exportInfo" role="status">GLB는 종이와 검은 테이프를 하나로 저장해요. 액자와 홀더는 PNG와 GIF에만 담겨요.</div>');
   const info=byId('exportInfo'),viewer=byId('content').querySelector('.finishViewer');
   const progress=byId('gifProgress'),meter=byId('gifMeter'),pct=byId('gifPercent');
   const label=()=>title.value.trim()||current.title;

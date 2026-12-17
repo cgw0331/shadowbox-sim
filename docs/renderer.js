@@ -334,7 +334,10 @@ class Studio {
   // Keep the entire turn in frame at a constant camera distance.
   if(output&&this.stableTurn)scale=Math.min(scale,vw/(Math.hypot(extent.w,Math.abs(sn)*extent.h+d*distance)+110));
   if(one&&!output)scale=Math.min(scale*.89,5*this.zoom);
-  const cx=output?vw/2:this.mx+this.pan[0],cy=output?vh/2:this.my+this.pan[1];
+  // Mounted exports share one orthographic camera with the surrounding case.
+  const lens=output&&this.displayLens;
+  if(lens)scale=lens.scale;
+  const cx=output?(lens?.cx??vw/2):this.mx+this.pan[0],cy=output?(lens?.cy??vh/2):this.my+this.pan[1];
   if(!output){this.ports.clear();this.rearSprites.clear();this.unit=scale}
   const plane=(depth,x=0,y=0,id=null)=>{
    const p={a:scale*a,c:scale*skew,d:scale*d,e:cx+scale*(projX*depth+a*(x-midX)+skew*(y-midY)),f:cy+scale*(projY*depth+d*(y-midY))};
