@@ -54,7 +54,11 @@ const ProjectFile=(()=>{
   check(total===length)
  }
  function frame(v){
-  record(v,'style shape width tight');
+  record(v,'kind style shape width tight');
+  if('kind' in v){
+   check(v.kind==='border'?v.style==='print':v.kind==='frame'&&v.style!=='print'&&v.shape==='round');
+   number(v.tight,0,100,true)
+  }
   check(['print','ivory','night','wood'].includes(v.style)&&['round','arch','oval'].includes(v.shape));
   for(const key of ['width','tight'])if(key in v)number(v[key],0,100)
  }
@@ -138,7 +142,7 @@ const ProjectFile=(()=>{
    }
   }
   function paper(l,base=false,attached=false,anchors=null){
-   record(l,'id part name named groupName rev x y gap resin hidden ops glaze backOps bond tapedTo tapeLift plane fromBase forceTop rim frame edgeInk edgeMatch edgeSupports edgeStrokes attached fragment custom index rootName back external');
+   record(l,'id part name fullBleed named groupName rev x y gap resin hidden ops glaze backOps bond tapedTo tapeLift plane fromBase forceTop rim frame edgeInk edgeMatch edgeSupports edgeStrokes attached fragment custom index rootName back external');
    id(l.id);id(l.part);label(l.name);
    check(!ids.has(l.id)&&ids.size<1+(design.pieceLimit||32));ids.add(l.id);
    check((l.id==='base')===base);
@@ -156,6 +160,7 @@ const ProjectFile=(()=>{
    if('edgeInk' in l)color(l.edgeInk);
    number(l.x,-16384,16384);number(l.y,-16384,16384);
    number(l.gap,0,5);check([0,1,2].includes(l.resin));
+   if('fullBleed' in l)check(base&&l.fullBleed===true);
    if(base)check(l.part==='base'&&!l.hidden&&!l.attached&&!l.frame&&!l.custom&&!l.fragment);
    if('frame' in l)frame(l.frame);
    if('fragment' in l)mask(l.fragment,true);
@@ -199,6 +204,13 @@ const ProjectFile=(()=>{
   if(!s.layers.some(l=>l.id===s.selected))s.selected='base';
   if(!s.tray.some(l=>l.id===s.trayPick))delete s.trayPick
  }
+ // Custom backs from old documents include the previous margin. Accept
+ // exactly those two known sizes and validate headers before decoding.
+ async function decodeBack(src,w,h,b){
+  try{verifyPNG(src,w,h)}
+  catch{return decodeImage(src,w+2*b,h+2*b)}
+  return decodeImage(src,w,h,true)
+ }
  async function pack(title){
   const {layers,tray,selected,trayPick,customBack,backStyle,holds,paperMm,externals}=snapState();
   const w=S.w,h=S.h,b=S.b;
@@ -209,13 +221,8 @@ const ProjectFile=(()=>{
   const doc={format:'ShadowBox Sim',version:1,title:cleanTitle(title||current.title),front,state};
   const id=customBack||(state.backStyle==='upload'&&backStyle);
   if(id){
-   const cached=Reverse.customImage(id);
-   if(cached)doc.rear=png(cached,w+2*b,h+2*b);
-   else{
-    const stored=await file('back.'+id);
-    const img=await decodeImage(stored,w+2*b,h+2*b);
-    doc.rear=png(img,w+2*b,h+2*b)
-   }
+   const img=Reverse.customImage(id)||await decodeBack(await file('back.'+id),w,h,b);
+   doc.rear=png(img,img.width,img.height)
   }
   return doc
  }
@@ -242,7 +249,7 @@ const ProjectFile=(()=>{
   validateState(state,design);
   if('rear' in doc){
    const w=design.w||1024,h=design.h||1536,b=Math.round(Math.min(w,h)*.047);
-   rear=await decodeImage(doc.rear,w+2*b,h+2*b);
+   rear=await decodeBack(doc.rear,w,h,b);
    state.customBack=makeid();
    if(state.backStyle==='upload')state.backStyle=state.customBack
   }else check(state.backStyle!=='upload');

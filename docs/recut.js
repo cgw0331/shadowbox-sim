@@ -97,7 +97,10 @@ const Recut=(()=>{
  function original(fragment,art,W,H,b,originX=0,originY=0){
   const {x,y,w,h,data,frame}=fragment;
   const tex=surface(w,h),c=tex.getContext('2d');
-  if(frame)c.drawImage(MatFrame.make(art,W,H,b,frame),-x-b,-y-b);
+  if(frame){
+   const d=MatFrame.pad(W,H,b,frame);
+   c.drawImage(MatFrame.make(art,W,H,b,frame),-x-d,-y-d)
+  }
   else c.drawImage(art,originX-x,originY-y,W,H);
   const pixels=c.getImageData(0,0,w,h);
   decode(data,pixels.data);c.putImageData(pixels,0,0);

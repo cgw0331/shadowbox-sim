@@ -4,11 +4,20 @@
 const CutPlan=(()=>{
  const number=n=>String(n).padStart(2,'0');
  const mm=n=>String(Math.round(n*10)/10);
+ const stock=l=>l.frame||l.fragment?.frame;
  function dimensions(studio,includeShelf){
   const source=roots=>Depth.order(Assembly.flatten(roots.filter(l=>!l.hidden)).filter(l=>!l.hidden&&l.id!=='base'));
   const placed=source(studio.layers),shelved=source(studio.tray);
   const rows=includeShelf?placed.concat(shelved):placed;
-  const max=Math.floor(10*Math.min(180,228*studio.w/studio.h))/10;
+  // The A4 print area is 192 × 262 mm. Reserve room for any rails
+  // outside the print without shrinking the frame independently of its card.
+  const {w,h,b}=studio;
+  let pad=0;
+  for(const l of rows){
+   const spec=stock(l);
+   if(spec?.kind==='frame')pad=Math.max(pad,MatFrame.pad(w,h,b,spec))
+  }
+  const max=Math.floor(10*Math.min(180,228*w/h,192*w/(w+2*pad),262*w/(h+2*pad)))/10;
   return {rows,placed,shelved,max,initial:Math.min(max,Math.round(630*Math.max(1,studio.w/studio.h))/10)}
  }
  // Recover coverage of translucent source pixels independently of printed opacity.
@@ -35,7 +44,7 @@ const CutPlan=(()=>{
   return out
  }
 
- // Generated window mats extend beyond the drawing on the virtual desk.
+ // Legacy window mats extend beyond the drawing on the virtual desk.
  // Fit their entire sheet to the physical print. Recut fragments share the
  // same origin and scale, so cutting a frame in half cannot move either side.
  const fitted=new WeakMap();
@@ -63,10 +72,21 @@ const CutPlan=(()=>{
   const main={art,w,h,x:0,y:0,pieces:[]},sources=new Map([[null,main]]);
   let layers=0,stored=0;
   for(const [i,l] of rows.entries()){
-   const frame=!!(l.frame||l.fragment?.frame),src=studio.sprite(l);
-   const m=frame?fitFrame(studio,src):src,map=Pieces.mapFor(m.tex);
-   const external=l.external||null;
-   if(!sources.has(external)){
+   const spec=stock(l),border=spec?.kind==='border',frame=!!spec&&!border;
+   const src=studio.sprite(l),m=frame&&!spec.kind?fitFrame(studio,src):src;
+   const map=Pieces.mapFor(m.tex);
+   // A border uses the exact original pixels. Decorative frames use
+   // their own full-size stock, even when split into smaller pieces.
+   let external=l.external||null;
+   if(spec?.kind==='frame'){
+    external=['frame',spec.style,spec.shape,spec.tight,spec.width].join(':');
+    if(!sources.has(external)){
+     const d=MatFrame.pad(w,h,b,spec);
+     const print=(!l.fragment&&src.source?.tex)||MatFrame.make(art,w,h,b,spec);
+     const title={ivory:t('아이보리 프레임','Ivory frame'),night:t('별밤 프레임','Starry night frame'),wood:t('원목 프레임','Wood frame')}[spec.style];
+     sources.set(external,{external,title,x:-d,y:-d,w:print.width,h:print.height,art:print,pieces:[]})
+    }
+   }else if(!sources.has(external)){
     const record=studio.externals.get(external);
     const {x,y,w,h,title}=record;
     sources.set(external,{external,title,x,y,w,h,art:ExternalArt.image(record),pieces:[]})
@@ -88,12 +108,12 @@ const CutPlan=(()=>{
     level=plane&&planes.get(plane)||++layers;
     if(plane)planes.set(plane,level)
    }
-   const piece={id:l.id,num,name:en&&!l.named?English.text(name):name,named:!!l.named,frame,external,
+   const piece={id:l.id,num,name:en&&!l.named?English.text(name):name,named:!!l.named,border,frame,external,
     x,y,w:map.w,h:map.h,tex:m.tex,alpha,
     dx:l.x||0,dy:l.y||0,shelf:parked,level,tag:parked?'S'+(++stored):number(level)};
    pieces.push(piece);source.pieces.push(piece)
   }
-  // The backing stays whole. Window mats share the main conflict graph.
+  // Keep one backing intact. Borders can share a print with its centre pieces.
   const cards=[{num:1,kind:'base',pieces:[],art,w,h}];
   let exact=true,lower=1,externalCount=0;
   for(const source of sources.values()){
@@ -110,9 +130,10 @@ const CutPlan=(()=>{
    }
   }
   const frameCount=cards.filter(c=>c.pieces.some(p=>p.frame)).length;
+  const borderCount=cards.filter(c=>c.pieces.some(p=>p.border)).length;
   const order=pieces.slice().sort((a,b)=>a.shelf-b.shelf||a.level-b.level||a.num-b.num);
   return {w,h,art,b,en,t,title:opts.title||studio.def.title,scale,width,height:h*scale,max,
-   shelf,shelfCount:shelved.length,pieces,cards,count:cards.length,frameCount,order,layers,
+   shelf,shelfCount:shelved.length,pieces,cards,count:cards.length,frameCount,borderCount,order,layers,
    mainCount:cards.length-externalCount,externalCount,exact,lower,gap}
  }
  function label(plan,card){

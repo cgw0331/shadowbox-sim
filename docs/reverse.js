@@ -23,7 +23,7 @@ const Reverse=(()=>{
  }
  function leave(){
   S.back=false;S.rearTarget=null;S.rearTogether=false;S.rawPaper=null;S.brush=null;
-  tool=S.solo&&['frame','cut'].includes(previous)?'press':previous
+  tool=S.solo&&['frame','border','cut'].includes(previous)?'press':previous
  }
  function allowed(){return !corners.length&&!ShelfTrim.pending()&&!ShelfTrim.picking()&&!Finder.progress()}
  // A global yaw is folded into a signed face and a small local yaw. No
@@ -226,8 +226,14 @@ const Reverse=(()=>{
   let b=backs.get(m.tex);
   if(!b||b.art!==art||b.guide!==guide||b.x!==m.x||b.y!==m.y){
    const tex=surface(m.w,m.h),c=tex.getContext('2d');
-   c.save();c.translate(st.w+st.b-m.x,-st.b-m.y);c.scale(-1,1);
-   c.drawImage(art,0,0,st.base.w,st.base.h);c.restore();
+   // Outside decorative rails have their own paper reverse. Keep a
+   // custom back at the same registration as the front of the print.
+   const d=art.width===st.w+2*st.b?st.b:0;
+   if(m.x<0||m.y<0||m.x+m.w>st.w||m.y+m.h>st.h){
+    c.fillStyle='#efe2c7';c.fillRect(0,0,m.w,m.h)
+   }
+   c.save();c.translate(st.w-m.x,-m.y);c.scale(-1,1);
+   c.drawImage(art,d,d,st.w,st.h,0,0,st.w,st.h);c.restore();
    c.globalCompositeOperation='destination-in';c.drawImage(m.tex,0,0);
    if(guide){c.globalCompositeOperation='source-atop';c.globalAlpha=.67;c.drawImage(m.tex,0,0)}
    b={tex,art,guide,x:m.x,y:m.y};backs.set(m.tex,b)

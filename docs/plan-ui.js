@@ -135,7 +135,9 @@ const PlanUI=(()=>{
    const notes=[t('아래 → 위','Bottom to top')];
    if(plan.layers<plan.pieces.filter(p=>!p.shelf).length)notes.push(t('같은 번호는 같은 층','Same number, same layer'));
    if(plan.shelfCount&&plan.shelf)notes.push(t('S는 선반','S = shelf'));
-   if(plan.externalCount)notes.push(t('외부 이미지는 원본별로 따로 계산해요. 실물 카드가 있으면 외부만 인쇄하세요.','Extra images are counted by source. Already have the cards? Print just the extras.'));
+   if(plan.borderCount)notes.push(t('재단 간격이 충분하면 테두리와 안쪽 조각을 한 장에서 잘라요.','A border and inner parts can share a card if the cutting clearance allows.'));
+   if(plan.pieces.some(p=>p.frame&&p.external))notes.push(t('장식 프레임은 외부 인쇄물로 따로 계산해요.','Decorative frames count as extra prints.'));
+   else if(plan.externalCount)notes.push(t('외부 이미지는 원본별로 따로 계산해요. 실물 카드가 있으면 외부만 인쇄하세요.','Extra images are counted by source. Already have the cards? Print just the extras.'));
    return notes.join('   ·   ')
   }
   function openCard(num,focus=0){
@@ -157,6 +159,7 @@ const PlanUI=(()=>{
    else detail(plan.cards[num-1],focus);
    area.scrollTop=0;
    status(t('요약 도면 '+pages.length+'쪽','Summary · '+pages.length+(pages.length===1?' page':' pages'))+
+    (plan.borderCount?t('  ·  테두리 포함','  ·  Borders included'):'')+
     (plan.frameCount?t('  ·  프레임 포함','  ·  Frames included'):''))
   }
   async function save(mode){

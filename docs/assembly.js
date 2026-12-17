@@ -230,7 +230,7 @@ const Assembly=(()=>{
    const part=list[i],row=document.createElement('div');row.className='layer'+(part===l?' picked':'')+(part.hidden?' buried':'');
    row.innerHTML=icon(i?'layers':'lock')+'<canvas class="thumb" width="100" height="100"></canvas><button class="layername"><b></b><small></small></button>';
    PieceNames.write(row.querySelector('b'),part);
-   row.querySelector('small').innerHTML=i?bondLabel(part):Depth.rim(part)?'프레임 · 맨 앞':'바탕 · 고정';
+   row.querySelector('small').innerHTML=i?bondLabel(part):Depth.rim(part)?'맨 앞에 고정됨':'바탕 · 고정';
    S.thumbnail(part,row.querySelector('canvas'),true);
    row.onclick=()=>choose(part);
    if(i){

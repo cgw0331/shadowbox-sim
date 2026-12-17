@@ -21,21 +21,11 @@ function resinSheen(g,w,h,kind,phase){
     glint(g,w*u,h*v,(i%4===0?14:7)*(.86+Math.sin(i*18+phase*20)*.3)*clamp(w/570,.45,1.2))
   }
 }
-function backing(art,w,h,b){
- let C=surface(w+2*b,h+2*b),c=C.getContext('2d'),W=C.width,H=C.height;
- roundRect(c,1,1,W-2,H-2,46);let tint=c.createLinearGradient(0,0,W,H);
- tint.addColorStop(0,'#fffef2');tint.addColorStop(.48,'#fff4d7');tint.addColorStop(1,'#fbeac2');
- c.fillStyle=tint;c.fill();c.lineWidth=5;c.strokeStyle='#fffbe9';c.stroke();
- roundRect(c,15,15,W-30,H-30,35);c.strokeStyle='#cb9f54';c.lineWidth=3;c.stroke();
- c.save();roundRect(c,b,b,w,h,23);c.clip();c.drawImage(art,b,b,w,h);c.restore();
- c.strokeStyle='#be8f40';c.lineWidth=4;c.stroke();
- c.fillStyle='#c19344';
- for(let x of [30,W-30])for(let y of [30,H-30]){glint(c,x,y,19)}
- for(let y of [16,H-16]){
-  c.fillStyle='#fff3d8';c.fillRect(W/2-54,y-7,108,14);c.fillStyle='#cca356';
-  glint(c,W/2,y,13);for(let x of [-35,-20,20,35]){c.beginPath();c.arc(W/2+x,y,3.5,0,TAU);c.fill()}
- }
- return C
+// The base has the exact extent and silhouette of the supplied print.
+function backing(art,w,h){
+ const tex=surface(w,h);
+ tex.getContext('2d').drawImage(art,0,0,w,h);
+ return tex
 }
 function colorCopy(tex,color){
  const C=surface(tex.width,tex.height),c=C.getContext('2d');
@@ -63,9 +53,10 @@ class Studio {
   this.turning=null;this.flipping=null;this.rearTogether=false;this.back=false;this.backStyle="default";this.customBack=null;this.flipArt=null;this.rearTarget=null;this.rearSprites=new Map();
   this.solo=null;this.single=null;this.joint=null;this.soloBox=null;this.brush=null;this.glazing=null;this.preview=null;this.art=art;this.def=def;
   this.w=def.w||1024;this.h=def.h||1536;this.b=Math.round(Math.min(this.w,this.h)*.047);
-  this.bleedSource=null;this.sprites.clear();this.masks=def.cuts.map(d=>({...d,path:new Path2D(d.d)}));
-  const base=backing(art,this.w,this.h,this.b);
-  this.base={tex:base,x:-this.b,y:-this.b,w:base.width,h:base.height,edge:colorCopy(base,'#c4aa7c')};
+  this.sprites.clear();this.masks=def.cuts.map(d=>({...d,path:new Path2D(d.d)}));
+  // b is a legacy mat measurement, never an automatic border.
+  const base=backing(art,this.w,this.h);
+  this.base={tex:base,x:0,y:0,w:this.w,h:this.h,edge:colorCopy(base,'#eadfcb')};
   this.layers=[];this.tray=[];this.home();this.hover=null;this.stroke=[];this.anim=null;this.pour=null;this.ready=true;
  }
  home(){this.trimView=null;this.soloBox=null;this.zoom=1;this.pan=[0,0];this.resize()}
@@ -87,7 +78,7 @@ class Studio {
   if((this.solo||byId('desk').classList.contains('finding'))&&!small)btm+=46;
   this.mx=mid;this.my=(this.ch-btm+top)*.5;
   this.viewport=[Math.max(150,2*avail),Math.max(120,this.ch-btm-top)];
-  this.fit=Math.min(this.viewport[1]/(this.h+this.b*2),this.viewport[0]/(this.w+this.b*2));
+  this.fit=Math.min(this.viewport[1]/this.h,this.viewport[0]/this.w);
   this.constrainPan();this.request()
  }
  constrainPan(){
@@ -109,8 +100,9 @@ class Studio {
   }
   if(l.frame){
    const args=[this.w,this.h,this.b,l.frame],tex=MatFrame.make(this.art,...args),path=new Path2D();
-   path.addPath(MatFrame.path(...args),new DOMMatrix().translate(-this.b,-this.b));
-   return {x:-this.b,y:-this.b,w:tex.width,h:tex.height,path,tex}
+   const d=MatFrame.pad(...args),origin=d?-d:0;
+   path.addPath(MatFrame.path(...args),new DOMMatrix().translate(origin,origin));
+   return {x:origin,y:origin,w:tex.width,h:tex.height,path,tex}
   }
   const m=this.masks.find(p=>p.id===l.part)||{...l.custom,path:new Path2D(l.custom.d)};
   const tex=surface(m.w,m.h),c=tex.getContext('2d');
@@ -130,7 +122,7 @@ class Studio {
   const reuse=cached&&source===cached.source&&cached.shapeKey===shapeKey;
   const tex=!inkOps.length?source.tex:reuse&&cached.rasterKey===rasterKey?cached.tex:Pieces.raster(source.tex,ops);
   const m={...source,tex,source,token,stock:l.stock,backOps:l.backOps,spec:l.frame,fragment:l.fragment,shaped,shapeKey,rasterKey};
-  m.edgeTint=l.edgeInk||(l.id==='base'?'#c4aa7c':l.frame||l.fragment?.frame?'#ead5a0':'#ffefc6');
+  m.edgeTint=l.edgeInk||(l.id==='base'?'#eadfcb':(l.frame||l.fragment?.frame)?.kind==='frame'?'#ead5a0':'#ffefc6');
   m.edge=reuse&&cached.edgeTint===m.edgeTint?cached.edge:l.id==='base'&&!l.edgeInk?this.base.edge:colorCopy(tex,m.edgeTint);
   m.edgeBond=l.bond;EdgeInk.bind(m,l,cached);
   if(l.id!=='base')m.shadow=reuse?cached.shadow:softShadow(tex);
@@ -174,20 +166,28 @@ class Studio {
  // A thin frame may expose the old printed margin. Extend just the backing,
  // leaving the artwork, cut coordinates and saved layer operations unchanged.
  thinFrame(spec){
-  return spec?.tight!=null&&MatFrame.inset(this.w,this.h,this.b,spec)<this.b+3
+  return !spec?.kind&&spec?.tight!=null&&MatFrame.inset(this.w,this.h,this.b,spec)<this.b+3
  }
  framedBase(l,m){
   if(m.bleedView)return m.bleedView;
-  if(!this.bleedSource){
-   const tex=surface(m.w,m.h),c=tex.getContext('2d');
-   c.save();roundRect(c,0,0,m.w,m.h,46);c.clip();c.fillStyle='#fff6df';c.fillRect(0,0,m.w,m.h);
-   MatFrame.bleed(c,this.art,this.w,this.h,this.b);c.restore();this.bleedSource=tex
-  }
-  const ops=l.ops||[];
-  const tex=ops.some(op=>!reliefMode(op))?Pieces.raster(this.bleedSource,ops):this.bleedSource;
-  const layer=m.bleedView={...m,tex,front:null,coated:null,shine:null};
+  // Some legacy mats have an opening larger than the unpadded card.
+  // Extend the backing only for those mats. Never resize a relief grid.
+  if(m.field||l.glaze?.length||l.backOps?.length||l.edgeStrokes?.length)return m;
+  const d=this.b,tex=surface(this.w+2*d,this.h+2*d),c=tex.getContext('2d');
+  c.save();roundRect(c,0,0,tex.width,tex.height,46);c.clip();
+  MatFrame.bleed(c,m.tex,this.w,this.h,d);c.restore();
+  const layer=m.bleedView={...m,x:-d,y:-d,w:tex.width,h:tex.height,tex,edge:colorCopy(tex,m.edgeTint),front:null,coated:null,shine:null};
   if(l.edgeMatch)EdgeInk.bind(layer,l);
   return layer
+ }
+ // Keep the camera centred on the original image as trim is added or hidden.
+ cardExtent(layers){
+  let d=0;
+  for(const l of layers){
+   const spec=l.frame||l.fragment?.frame;
+   if(spec)d=Math.max(d,MatFrame.pad(this.w,this.h,this.b,spec))
+  }
+  return d?{x:-d,y:-d,w:this.w+2*d,h:this.h+2*d}:this.base
  }
  // Thumbnails reuse the front of the same mesh rendered on the table.
  shaded(m,layer){
@@ -265,7 +265,7 @@ class Studio {
    if(this.weave&&this.weave.hidden(this.ports.get(l.id).index,...this.pos(x,y,l,true)))continue;
    const m=this.sprite(l),[u,v]=this.pixel(x,y,l);
    if(u<0||v<0||u>=m.w||v>=m.h)continue;
-   if(l.id==='base'||(m.shaped||l.frame?Pieces.pick(m.tex,u,v):this.hit.isPointInPath(m.path,u+m.x,v+m.y)))return l
+   if(l.id==='base'||m.shaped||l.frame?Pieces.pick(m.tex,u,v):this.hit.isPointInPath(m.path,u+m.x,v+m.y))return l
   }
   return null
  }
@@ -316,7 +316,7 @@ class Studio {
   const side=Math.sin(yaw),a=dir*Math.cos(yaw),d=Math.cos(pitch),sn=Math.sin(pitch),skew=dir*side*sn;
   const projX=side*d,projY=-dir*sn;
   // Keep the assembly camera stable while the pointer moves a child.
-  const extent=joined?(this.soloBox??=Assembly.bounds(Assembly.members(one),this)):one?(this.trimView?.id===one.id?this.trimView:this.sprite(one)):this.base;
+  const extent=joined?(this.soloBox??=Assembly.bounds(Assembly.members(one),this)):one?(this.trimView?.id===one.id?this.trimView:this.sprite(one)):this.cardExtent(layers);
   const midX=extent.x+extent.w/2,midY=extent.y+extent.h/2;
   // Black foam rests on the closest overlapping sheet, so two decorations
   // on opposite corners of the same card can both touch its surface.
@@ -377,7 +377,11 @@ class Studio {
    if(back)return;
    if(base){
     plane(z);c.save();c.shadowColor='rgba(5,30,27,'+(.48*Math.abs(a))+')';c.shadowOffsetX=scale*dpr*14;c.shadowOffsetY=scale*dpr*30;c.shadowBlur=Math.max(1,scale*dpr*44);
-    c.fillStyle='#866f54';roundRect(c,m.x,m.y,m.w,m.h,44);c.fill();c.restore()
+    // Cast from actual ink, including transparent PNG corners and cutouts.
+    const off=c.canvas.width*2;
+    c.shadowOffsetX+=off;
+    const transform=c.getTransform();transform.e-=off;
+    c.setTransform(transform);c.drawImage(m.tex,m.x,m.y);c.restore()
    }else{
     plane(zAt(supports[i]),x,y);
     // A compressed lip meets the backing. A flat, offset copy of the print
@@ -499,8 +503,8 @@ class Studio {
      m.coated.x=px;m.coated.y=py;this.coat(c,l,m.coated,now,output)
     }
    }else{
-    const repeats=clamp(Math.ceil(scale*thickness*1.8),1,16);
-    const drop=shift*Math.max(0,1-1.2*Math.hypot(stepX,stepY));
+    const repeats=base&&!yaw&&!pitch?0:clamp(Math.ceil(scale*thickness*1.8),1,16);
+    const drop=base?0:shift*Math.max(0,1-1.2*Math.hypot(stepX,stepY));
     for(let f=repeats;f>0;f--){
      const amount=thickness*f/repeats;
      c.drawImage(m.edge,m.x-stepX*amount,m.y+(drop-stepY)*amount)

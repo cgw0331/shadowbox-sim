@@ -5,7 +5,28 @@ const MatFrame = (() => {
   const PI = Math.PI, TAU = PI * 2, K = 0.552284749831;
   // Inset means total distance from the outer edge, in the unscaled card's
   // pixels. Legacy width measures a percentage of the image *inside* its mat.
+  // Strokes are stored in texture-local pixels, not board coordinates.
+  // Translate only the base of an old document, once, on a working copy.
+  function offsetInk(layer,delta){
+    if(!delta)return;
+    for(const key of ['ops','backOps','glaze','edgeStrokes']){
+      for(const op of layer[key]||[]){
+        for(const point of op.points){point[0]+=delta;point[1]+=delta}
+        if(op.mask){op.mask.x+=delta;op.mask.y+=delta}
+      }
+    }
+  }
+  // Only a separate decorative sheet extends beyond the print. Unmarked
+  // specs belong to the original padded window mats saved in older .SB files.
+  function pad(w,h,b,spec={}) {
+    if(spec.kind==='border')return 0;
+    if(spec.kind!=='frame')return b;
+    const t=Math.max(0,Math.min(100,Number(spec.tight)||0));
+    return Math.max(2,Math.round(Math.min(w,h)*(.008+.072*t/100)));
+  }
   function inset(w,h,b,spec={}) {
+    if(spec.kind==='frame')return pad(w,h,b,spec);
+    if(spec.kind==='border')b=0;
     const s=Math.min(w,h);
     if(spec.tight==null)return b+s*Math.max(5,Math.min(28,Number(spec.width)||10))/100;
     const t=Math.max(0,Math.min(100,Math.round(Number(spec.tight)||0)));
@@ -13,10 +34,11 @@ const MatFrame = (() => {
     return t===100 ? max : min+(max-min)*t/100;
   }
   function geometry(w,h,b,spec={}) {
+    b=pad(w,h,b,spec);
     const W=w+2*b, H=h+2*b, s=Math.min(w,h), u=s/1024;
     const cut=inset(w,h,b,spec);
     const ratio=spec.tight==null ? 1 : Math.min(1,cut/(b+s*5/100));
-    const shape=spec.shape, rad=Math.min(46,W/2,H/2);
+    const shape=spec.shape, rad=spec.kind==='border'?0:spec.kind==='frame'?Math.min(46*u,b*.86):Math.min(46,W/2,H/2);
     const box=(inset,r)=>{
       const p=new Path2D();
       p.roundRect(inset,inset,W-2*inset,H-2*inset,Math.max(0,Math.min(r,W/2-inset,H/2-inset)));
@@ -26,7 +48,10 @@ const MatFrame = (() => {
       // Start at the bottom and go up the right side, reversing the outer winding.
       const d=cut-expand, r=W-d, l=d, t=d, z=H-d, x=W/2, y=H/2;
       const a=x-l, q=y-t;
-      if(shape==='oval'){
+      if(spec.kind&&shape==='round'){
+        // Keep all four corners in register with a square-cornered print.
+        p.moveTo(l,t);p.lineTo(l,z);p.lineTo(r,z);p.lineTo(r,t);
+      }else if(shape==='oval'){
         p.moveTo(x,z);
         p.bezierCurveTo(x+K*a,z,r,y+K*q,r,y);
         p.bezierCurveTo(r,y-K*q,x+K*a,t,x,t);
@@ -66,6 +91,12 @@ const MatFrame = (() => {
     const {W,H,u,cut,ratio,box,rad,inside}=geometry(w,h,b,spec);
     const canvas=document.createElement('canvas'); canvas.width=W;canvas.height=H;
     const c=canvas.getContext('2d'), pine=spec.style==='night', wood=spec.style==='wood', print=spec.style==='print';
+    if(spec.kind==='border'){
+      // Lift the print without resizing, extending, recolouring or filling alpha.
+      c.drawImage(art,0,0,w,h);
+      c.globalCompositeOperation='destination-out';c.fill(inside());
+      return canvas;
+    }
     const g=Math.min(cut/108,u*1.46), m=Math.min(cut/104,u*1.82);
     // Keep all ornamentation wholly inside the available paper. The original
     // layout and texture are retained at 100 and for all saved percentage mats.
@@ -293,5 +324,5 @@ const MatFrame = (() => {
     c.globalCompositeOperation='destination-out';c.fillStyle='#000';c.fill(lip);
     c.restore();return canvas;
   }
-  return {make,path,inset,bleed};
+  return {make,path,inset,bleed,pad,offsetInk};
 })();

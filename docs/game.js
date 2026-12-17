@@ -1,6 +1,6 @@
 'use strict';
 const S=new Studio(), main=byId('desk'),modal=byId('modal'),canvas=S.canvas;
-const tools={cut:'자동 재단',free:'자유 재단',move:'옮기기',trim:'다듬기',press:'엠보싱',bend:'구부리기',paint:'색칠',glue:'붙이기',resin:'레진',frame:'프레임'};
+const tools={cut:'자동 재단',free:'자유 재단',move:'옮기기',trim:'다듬기',press:'엠보싱',bend:'구부리기',paint:'색칠',glue:'붙이기',resin:'레진',border:'테두리',frame:'프레임'};
 const adhesives=['종이풀','양면테이프','검은 양면테이프','폼 보드'],materials=['코팅 제거','투명 레진','오팔 레진'];
 const steps=[0,.5,1,2.5],bonds=['paste','tape','black','foam'];
 const btn=(id,key,desc,disabled=false)=>'<button id="'+id+'" class="round" title="'+desc+'" aria-label="'+desc+'" '+(disabled?'disabled':'')+'>'+icon(key)+'</button>';
@@ -74,7 +74,7 @@ function confirmBox(title,msg,label,act){
  action('no',hide);action('yes',()=>{hide();act()})
 }
 function starter(d){
- let ls=[{id:'base',part:'base',name:'배경 카드',x:0,y:0,gap:0,resin:0,hidden:false}];
+ let ls=[{id:'base',part:'base',name:'배경 카드',fullBleed:true,x:0,y:0,gap:0,resin:0,hidden:false}];
  if(d.id==="foxshow"||d.id==="foxlab")return Lesson.build(d,ls[0]);
  for(let [i,p] of d.start.entries())ls.push({id:p,part:p,name:d.cuts.find(k=>p===k.id).name,x:0,y:0,gap:[.5,1,2,1.5][i],resin:0,hidden:false})
  return {layers:ls,selected:d.hero||'base'}
@@ -123,13 +123,18 @@ function restore(state){
  S.externals=new Map((state.externals||[]).map(r=>[r.id,r]));
  S.paperMm=Depth.validPaper(state.paperMm)?state.paperMm:null;
  Gravity.reset(state.holds);corners=[];S.stroke=[];S.layers=normal(state.layers);S.tray=normal(state.tray||[]);
+ const card=S.layers[0];
+ if(!card.fullBleed&&S.b){
+  MatFrame.offsetInk(card,-S.b);
+  card.fullBleed=true
+ }
  S.backStyle=state.backStyle||'default';S.customBack=state.customBack||null;Reverse.ensure();
  selected=state.selected;trayPick=state.trayPick||S.tray[0]?.id;
  const was=S.solo?.id;S.solo=[...S.layers,...S.tray].find(l=>l.id===state.solo)||null;
  S.joint=state.joint||S.solo?.id;S.soloBox=null;
  if(was!==S.solo?.id)S.home();
  if(S.solo&&Object.hasOwn(tools,state.soloTool))tool=state.soloTool;
- if(S.solo&&tool==='frame')tool='trim';
+ if(S.solo&&['frame','border'].includes(tool))tool='trim';
  if(S.solo&&!Assembly.editing()&&tool==='move')tool='free';
  if(S.solo&&!Assembly.editing())S.explode=S.targetSpread=0;
  S.focusUntil=0;S.brush=null;S.bendHover=null;S.strokeId=null;S.hover=null;S.anim=null;S.pour=null;sliderStart=null;render()}
@@ -218,7 +223,7 @@ function chooseTool(t){
  if(ShelfTrim.picking())ShelfTrim.cancel();
  cancelPoints();stopOrbit();main.classList.remove('panel','rackOpen');
  if(Assembly.editing()&&(['cut','free'].includes(t)||S.single))S.home();
- if(t==='frame'){render();frameDialog();return}
+ if(t==='frame'||t==='border'){render();frameDialog(t);return}
  if(t!=='move')Tweezers.reset();
  if(t==='bend')BendTool.enter();
  tool=t;S.focusUntil=0;sound();render()
@@ -755,50 +760,84 @@ function applyTool(x,y){
  }
  reveal()
 }
-function frameDialog(){
- const target=cur()?.frame?cur():null;
- const spec=target?{style:target.frame.style,shape:target.frame.shape,tight:target.frame.tight??100}:{style:'print',shape:'round',tight:26};
+function frameDialog(kind){
+ const border=kind==='border',currentPiece=cur(),old=currentPiece?.frame;
+ const target=old&&(old.kind|| (old.style==='print'?'border':'frame'))===kind?currentPiece:null;
+ const spec={kind,style:border?'print':target?old.style:'ivory',shape:border&&target?old.shape:'round',
+  tight:target?old.tight??100:border?48:64};
+ const width=border?'테두리 폭':'프레임 폭',only=border?'테두리만 보기':'프레임만 보기';
+ const shapeNames={round:'사각 테두리',arch:'아치 테두리',oval:'타원 테두리'};
+ const frameNames={ivory:'아이보리 프레임',night:'별밤 프레임',wood:'원목 프레임'};
  const opts=(type,options)=>'<div class="frameOptions">'+Object.entries(options).map(([k,v])=>'<button data-'+type+'="'+k+'">'+v+'</button>').join('')+'</div>';
- show('창 프레임','<div class="frameGrid"><div id="framePreview"><button id="frameOnly" aria-pressed="false">틀만 보기</button></div><div class="frameSettings"><h3>종이 무늬</h3>'+opts('style',{print:'도안 복제',ivory:'아이보리',night:'별밤',wood:'원목'})+'<h3>창 모양</h3>'+opts('shape',{round:'사각',arch:'아치',oval:'타원'})+'<h3>테두리 폭 <output id="borderValue"></output></h3><div class="thinControls">'+btn('borderLess','minus','테두리 폭 줄이기')+'<input type="range" aria-label="테두리 폭" id="border" min="0" max="100" step="1" value="'+spec.tight+'">'+btn('borderMore','plus','테두리 폭 늘리기')+'</div><div class="edgeDetail"><canvas id="edgeSample" width="440" height="80"></canvas><span>가장자리 확대</span></div><p class="modalnote">100이 예전 5% 폭이에요. 0은 가장 가는 선이에요.</p></div></div><div class="dialogActions matActions"><button class="secondary" id="makeShelf">'+icon('rack')+'선반에 만들기</button>'+(target?'<button class="secondary" id="reviseFrame">선택한 틀 수정</button>':'')+'<button class="cta" id="makeFrame">'+icon('layers')+(S.solo?'여기에 붙이기':'새로 겹치기')+'</button></div>');
- const C=surface(S.base.w,S.base.h);byId('framePreview').appendChild(C);
- let alone=false,raf=0;
- const control=byId('border');
+ const choices=border?'<h3>창 모양</h3>'+opts('shape',{round:'사각',arch:'아치',oval:'타원'}):
+  '<h3>프레임 재질</h3>'+opts('style',{ivory:'아이보리',night:'별밤',wood:'원목'});
+ const intro=border?'원본 카드의 가장자리만 오려요. 같은 위치에 여러 겹 쌓을 수 있어요.':
+  '원본을 자르지 않고 카드 바깥에 장식을 둘러요. 도안에는 별도 용지로 표시돼요.';
+ const modify=target?'<button class="secondary" id="reviseFrame">'+(border?'테두리 수정':'프레임 수정')+'</button>':'';
+ show(border?'테두리 재단':'장식 프레임',
+  '<div class="frameGrid"><div id="framePreview"><button id="frameOnly" aria-pressed="'+border+'">'+(border?'함께 보기':only)+'</button></div>'+
+  '<div class="frameSettings"><p class="matIntro">'+intro+'</p>'+choices+
+  '<h3>'+width+' <output id="borderValue"></output></h3><div class="thinControls">'+btn('borderLess','minus',width+' 줄이기')+
+  '<input type="range" aria-label="'+width+'" id="border" min="0" max="100" step="1" value="'+spec.tight+'">'+btn('borderMore','plus',width+' 늘리기')+'</div>'+
+  '<div class="edgeDetail"><canvas id="edgeSample" width="440" height="80"></canvas><span>가장자리 확대</span></div>'+
+  '<p class="modalnote" id="matNote"></p></div></div>'+
+  '<div class="dialogActions matActions"><button class="secondary" id="makeShelf">'+icon('rack')+'선반에 만들기</button>'+modify+
+  '<button class="cta" id="makeFrame">'+icon('layers')+(S.solo?'여기에 붙이기':border?'테두리 겹치기':'프레임 추가')+'</button></div>');
+ const stack=S.solo?Assembly.members(S.solo):Assembly.flatten(S.layers.filter(layer=>!layer.hidden));
+ const others=stack.filter(l=>l!==target&&!l.hidden);
+ const margin=Math.max(MatFrame.pad(S.w,S.h,S.b,{...spec,tight:100}),-S.cardExtent(others).x);
+ const C=surface(S.w+margin*2,S.h+margin*2);byId('framePreview').appendChild(C);
+ const under=surface(C.width,C.height),bg=under.getContext('2d');
+ const ox=S.solo?.x||0,oy=S.solo?.y||0;
+ const bleed=others.some(l=>S.thinFrame(l.frame));
+ for(const l of others){
+  const paper=S.sprite(l),m=l.id==='base'&&bleed?S.framedBase(l,paper):paper;
+  bg.drawImage(S.shaded(m,l),m.x+l.x-ox+margin,m.y+l.y-oy+margin)
+ }
+ // Most prints have an opaque outer edge. Only transparent margins
+ // need a fresh pixel check as the user slides the cut in and out.
+ const checkInk=border&&MyArt.own(current)&&!Pieces.pick(S.base.tex,0,0)&&!Pieces.pick(S.base.tex,S.w-1,S.h-1);
+ let alone=border,raf=0,empty=false;
+ const control=byId('border'),hint=border?'100은 카드의 짧은 변의 5%예요.':'폭을 넓혀도 원본 크기는 그대로예요.';
  const draw=()=>{
   raf=0;if(!C.isConnected)return;
   const c=C.getContext('2d');c.clearRect(0,0,C.width,C.height);
-  const stack=S.solo?Assembly.members(S.solo):Assembly.flatten(S.layers.filter(layer=>!layer.hidden));
-  const bleed=S.thinFrame(spec)||stack.some(l=>l!==target&&!l.hidden&&S.thinFrame(l.frame));
-  const ox=S.solo?.x||0,oy=S.solo?.y||0;
-  if(!alone)for(let l of stack){
-   if(l===target||l.hidden)continue;
-   const paper=S.sprite(l),m=l.id==='base'&&bleed?S.framedBase(l,paper):paper;
-   c.drawImage(S.shaded(m,l),m.x+l.x-ox+S.b,m.y+l.y-oy+S.b)
-  }
-  const f=MatFrame.make(S.art,S.w,S.h,S.b,spec);
-  c.save();c.shadowColor='#241604bb';c.shadowBlur=27;c.shadowOffsetY=19;c.drawImage(f,0,0);c.restore();
+  if(!alone)c.drawImage(under,0,0);
+  const f=MatFrame.make(S.art,S.w,S.h,S.b,spec),d=MatFrame.pad(S.w,S.h,S.b,spec);
+  c.save();c.shadowColor='#24160499';c.shadowBlur=17;c.shadowOffsetY=10;c.drawImage(f,margin-d,margin-d);c.restore();
   const sample=byId('edgeSample'),zoom=sample.getContext('2d');
-  const span=Math.max(126,(S.b+Math.min(S.w,S.h)*.05)*1.2);
+  const span=Math.min(f.width*.45,Math.max(36,Math.min(S.w,S.h)*(border ? .1 : .14)));
   zoom.clearRect(0,0,sample.width,sample.height);
   zoom.drawImage(f,0,f.height/2-span/11,span,span*2/11,0,0,sample.width,sample.height);
-  modal.querySelectorAll('.frameOptions button').forEach(b=>b.classList.toggle('active',b.dataset.style===spec.style||b.dataset.shape===spec.shape))
+  empty=checkInk&&!Pieces.mapFor(f).a.some(a=>a>=8);
+  byId('matNote').textContent=empty?'가장자리가 투명해요. 폭을 넓히거나 창 모양을 바꿔 보세요.':hint;
+  modal.querySelectorAll('.matActions button').forEach(el=>el.disabled=empty)
  };
  const update=v=>{
   spec.tight=clamp(Math.round(v),0,100);
   control.value=spec.tight;control.style.setProperty('--val',spec.tight+'%');
   byId('borderValue').textContent=spec.tight+' / 100';
   byId('borderLess').disabled=spec.tight===0;byId('borderMore').disabled=spec.tight===100;
+  modal.querySelectorAll('.frameOptions button').forEach(b=>{
+   const active=b.dataset.style===spec.style||b.dataset.shape===spec.shape;
+   b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))
+  });
   if(!raf)raf=requestAnimationFrame(draw)
  };
- action('frameOnly',()=>{alone=!alone;byId('frameOnly').textContent=alone?'함께 보기':'틀만 보기';byId('frameOnly').setAttribute('aria-pressed',String(alone));update(spec.tight)});
+ action('frameOnly',()=>{alone=!alone;byId('frameOnly').textContent=alone?'함께 보기':only;byId('frameOnly').setAttribute('aria-pressed',String(alone));update(spec.tight)});
  modal.querySelectorAll('.frameOptions button').forEach(b=>b.onclick=()=>{Object.assign(spec,b.dataset);update(spec.tight)});
  action('borderLess',()=>update(spec.tight-1));action('borderMore',()=>update(spec.tight+1));
  control.oninput=e=>update(+e.target.value);update(spec.tight);
  const add=(modify,onRack=false)=>{
+  if(raf){cancelAnimationFrame(raf);draw()}
+  if(empty)return;
   if(!modify&&!capacity()){hide();return}
   hide();edit(()=>{
    const id=makeid();
-   const l=modify?target:{id,part:'frame-'+id,x:0,y:0,resin:0,gap:2,hidden:false};
-   l.frame={...spec};l.rev=makeid();if(!l.named)l.name={round:'사각 프레임',arch:'아치 프레임',oval:'타원 프레임'}[spec.shape];
+   const l=modify?target:{id,part:kind+'-'+id,x:0,y:0,resin:0,gap:0,hidden:false};
+   if(modify)MatFrame.offsetInk(l,MatFrame.pad(S.w,S.h,S.b,spec)-MatFrame.pad(S.w,S.h,S.b,old));
+   l.frame={...spec};l.rev=makeid();
+   if(!l.named)l.name=border?shapeNames[spec.shape]:frameNames[spec.style];
    if(!modify)finishCutEdge(l);
    if(onRack){
     S.tray.unshift(l);trayPick=l.id
@@ -813,7 +852,7 @@ function frameDialog(){
     tool='move';selected=l.id;pop(l)
    }
   });sound('glue');reveal();
-  if(onRack){newInTray();toast('새 프레임을 선반에 뒀어요.')}
+  if(onRack){newInTray();toast(border?'새 테두리를 선반에 뒀어요.':'새 프레임을 선반에 뒀어요.')}
  };
  action('makeShelf',()=>add(false,true));action('reviseFrame',()=>add(true));action('makeFrame',()=>add(false))
 }
@@ -1270,7 +1309,8 @@ action('help',()=>{
   ['press','모양 잡기와 지우개','종이 전체 볼록하게로 기본 곡면을 만든 뒤 가장자리를 눌러 단면을 감추세요. 지우개로 문지르면 그 부분의 높이만 지워져요. 우클릭으로 계속 돌리면 뒷면까지 볼 수 있어요.'],
   ['paint','색칠','옆면 칠하기에서 검은색, 주변 색, 내 색으로 둘레를 채워요. 가장자리를 따라 그리면 그 부분만 칠해요.'],
   ['glue','선반에서 조립하기','큰 조각을 열고 조각 붙이기를 누르세요. 작은 조각을 고른 뒤 드래그하면 위치가 바뀌어요. 조립한 묶음을 통째로 카드에 올리거나, 크게 편집에서 한 겹씩 떼어낼 수 있어요.'],
-  ['frame','창 프레임','폭은 0부터 100까지 조절해요. 100이 예전 5%와 같은 폭이에요. 새 조각은 프레임 아래에 들어가요. 직접 오린 틀은 층 배치에서 프레임으로 고정하세요.'],
+  ['border','테두리 재단','원본 카드의 가장자리를 오려 선반에 두거나 같은 자리에 겹쳐요. 직접 자른 조각은 층 배치에서 맨 앞에 고정하세요.'],
+  ['frame','장식 프레임','그림 바깥에 아이보리, 별밤, 원목 장식을 더해요. 완성하기의 전시용 액자와 별도로 편집할 수 있어요.'],
   ['move','한 장씩 쌓기','중력을 켜고 선반에서 조각을 한 장씩 가져와 보세요. 겹친 곳에 놓으면 위에 얹히고 받침을 빼면 내려앉아요. 레이어 옆의 높이별을 누르면 같은 높이의 조각을 모아 볼 수 있어요.'],
   ['glue','붙이기','먼저 겹쳐 놓고 붙이기에서 재료를 골라 윗장을 누르세요. 붙인 조각은 한 묶음으로 옮겨져요. 바탕에 붙이면 고정돼요. 오른쪽에서 연결을 고른 뒤 테이프를 떼면 그 자리에서 분리돼요.'],
   ['resin','부분 레진과 전체 코팅','부분을 고르고 별이나 눈동자처럼 빛을 줄 곳에 한 방울 찍어 보세요. 지우개로 넘친 곳만 닦을 수 있어요. 전체를 고르면 그 종이의 코팅이 한 번에 바뀌어요.'],

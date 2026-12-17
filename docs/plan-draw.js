@@ -77,7 +77,7 @@ const PlanDraw=(()=>{
   for(const item of items){
    const {p,x,y}=item;
    let u,v;
-   const small=p.frame||item.extent<r*3.5;
+   const small=p.frame||p.border||item.extent<r*3.5;
    // Leave tiny shapes visible. Prefer a leader to a nearby piece of
    // blank paper, falling back to the nearest free label position.
    const blank=(u,v)=>items.every(({p})=>{

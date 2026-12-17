@@ -86,8 +86,8 @@ const Depth=(()=>{
   const el=byId('heightPlane');
   function add(value,text){const opt=document.createElement('option');opt.value=value;opt.textContent=text;el.appendChild(opt)}
   add('stack','자동 받침');add('base','바탕 기준 높이');
-  if(list.some(p=>p!==l&&rim(p)))add('inside','프레임 아래에 넣기');
-  add('top','맨 위로 쌓기');add('rim','프레임으로 고정');
+  if(list.some(p=>p!==l&&rim(p)))add('inside','고정한 조각 아래로');
+  add('top','맨 위로 쌓기');add('rim','맨 앞에 고정');
   const siblings=peers(list,l);
   for(const [i,p] of list.entries())if(l!==p){
    add('match:'+p.id,'같은 층 · '+(i+1)+' '+(S.solo?p.name:PieceNames.display(p)))
@@ -110,10 +110,10 @@ const Depth=(()=>{
    const n=list.findIndex(p=>p.plane===l.plane)+1;
    return '<b class="planeTag" title="같은 높이로 배치된 조각">같은 층 '+n+'</b>'
   }
-  return rim(l)?'<b class="planeTag">틀</b>':l.fromBase?'<b class="planeTag">바탕</b>':''
+  return rim(l)?'<b class="planeTag">맨 앞</b>':l.fromBase?'<b class="planeTag">바탕</b>':''
  }
  function button(){
-  return '<button id="sameNext" aria-pressed="'+repeat+'" class="'+(repeat?'active':'')+'" title="선택한 조각과 같은 높이에 다음 조각을 놓아요. 프레임은 위에 남아요.">다음도 같은 층<i class="switchMark"></i></button>'
+  return '<button id="sameNext" aria-pressed="'+repeat+'" class="'+(repeat?'active':'')+'" title="선택한 조각과 같은 높이에 다음 조각을 놓아요. 고정한 조각은 위에 남아요.">다음도 같은 층<i class="switchMark"></i></button>'
  }
  function toggle(){
   repeat=!repeat;renderContext();sound();
@@ -134,7 +134,7 @@ const Depth=(()=>{
  // One stock per drawing, in the same units as the 15 px/mm tape gaps.
  // Unspecified stock preserves the original base, frame and cutout sizes.
  const validPaper=mm=>Number.isFinite(mm)&&mm>=.01&&mm<=3&&Math.round(mm*100)/100===mm;
- const bulk=(l,studio=S)=>(studio.paperMm!=null?studio.paperMm*15:l.id==='base'?13:l.frame?7:5)+(l.resin?3:0);
+ const bulk=(l,studio=S)=>(studio.paperMm!=null?studio.paperMm*15:l.id==='base'?13:l.frame&&l.frame.kind!=='border'?7:5)+(l.resin?3:0);
  function layout(layers,studio=S){
   return Seating.layout(layers,studio,l=>bulk(l,studio),rim)
  }

@@ -157,7 +157,7 @@ const FrontPanel=(()=>{
     const list=Depth.order(visibleLayers),{levels}=Depth.layout(list,st);
     layers=list.map((_,i)=>i).sort((a,b)=>levels[a]-levels[b]).map(i=>list[i])
    }
-   const extent=all?(st.solo?Assembly.bounds(layers,st):st.base):st.sprite(l);
+   const extent=all?(st.solo?Assembly.bounds(layers,st):st.cardExtent(layers)):st.sprite(l);
    layout={id:l.id,all,layers,extent};
    const k=all?'stack.'+(st.solo?.id||'base'):'sheet.'+l.id;
    if(!views.has(k))views.set(k,{zoom:1,follow:false});

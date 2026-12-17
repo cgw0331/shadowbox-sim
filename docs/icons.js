@@ -43,3 +43,12 @@ const glyphs={
 };
 function icon(k){ return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+glyphs[k]+'</svg>'}
 document.querySelectorAll('[data-i]').forEach(i=>i.outerHTML=icon(i.dataset.i));
+
+toolArt.border=`<svg viewBox="0 0 56 56" width="56" height="56" fill="none" stroke="#473c39" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <g transform="rotate(-10 28 28)">
+ <path fill="#c8864c" fill-rule="evenodd" d="M10 10H46V51H10ZM17 17V44H39V17Z"/>
+ <path fill="#ffda79" fill-rule="evenodd" d="M10 6H46V47H10ZM17 13V40H39V13Z"/>
+ <path stroke="#ac5630" stroke-width="1.5" stroke-dasharray="2.5 3" d="M13.5 10H42.5V43.5H13.5Z"/>
+ <path stroke="#fff3d7" d="M12 8H44"/>
+ </g>
+ <g transform="rotate(12 32 28)"><path d="M22 17H41V41H22Z" fill="#fff4d3"/><path d="M22 35L29 27L33 31L36 29L41 35V41H22Z" fill="#71bda1"/><circle cx="34" cy="23" r="2.6" fill="#ff975c"/></g></svg>`;
