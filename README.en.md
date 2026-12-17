@@ -16,16 +16,15 @@ Build a 3D paper card by cutting out shapes, curving the paper and stacking the 
 2. Choose **Place One** to take the next piece from the shelf. Press `T` to tape it to the paper below. **Full Step** places all the remaining pieces in the current step.
 3. Open **Tutorial → Bend the Face** and drag a point on the fox’s forehead or cheeks up or down to change the height. There are five points on the face and 75 on the entire card. The practice card and finished example save separately.
 
-## Plan a physical card · v1.3.0
+## Plan a physical card · v1.3.1
 
 [Open the Starry Fox cutting plan](https://cgw0331.github.io/shadowbox-sim/?card=foxshow&plan=1)
 
-Choose **Finish → Cutting plan** for a built-in design or your own artwork. Parts can share a card when their cut outlines fit side by side at their original positions on the print. The 25 parts in [Starry Fox](https://cgw0331.github.io/shadowbox-sim/?card=foxshow) need **six identical cards**. Keep one intact for the background and cut the parts from the other five.
+Choose **Finish → Cutting plan** for built-in or imported artwork. Each card shows the parts you can cut from that copy, including pieces that fit inside a frame opening. The frame is fitted to the print edges and shares the same clearance as other parts. One intact copy is reserved for the base.
 
-1. The plan starts with visible pieces on the workbench. Select **Include shelf** to add stored pieces. Set aside separate stock for decorative frames.
-2. Enter the printed image width in millimeters, excluding the virtual border. The height adjusts automatically. The short edge defaults to 63 mm. Choose a gap of 0, 0.3, 0.5 or 1 mm between cuts. The default is 0.5 mm. The plan labels a count as the **minimum** only when verified. Otherwise it suggests a quantity.
-3. Save the current page as a **PNG** or get all the templates and assembly steps in an **A4 PDF**. To use the full-size outlines, print at 100% and check that the reference line measures 50 mm.
-4. Choose **Print originals** for clean copies of the artwork, laid out on A4 sheets with exterior crop marks. The number of copies matches the plan, including the intact backing.
+- **Summary PDF** and **Summary PNG** show only the card map and layer order. Read from the bottom layer up. Matching numbers share a layer. Starry Fox fits on one A4 page. Larger projects use up to nine cards per page.
+- Hidden parts are skipped. Turn on **Include shelf** to count stored pieces marked S. Set print width and clearance (default 0.5 mm) to match your materials.
+- **Print originals** makes clean copies at print size. Print at 100% and measure the 50 mm bar. Use the summary for reference only.
 
 ## Color the cut edges
 
@@ -59,7 +58,7 @@ Choose **Finish** and drag the preview to rotate the card. Scroll to zoom, then 
 | --- | --- |
 | **Save PNG** | A still image from the preview angle, including the display frame you chose. |
 | **Save GIF** | A looping animation that starts at your preview angle and turns the card one full revolution to the right. |
-| **Cutting plan** | Cut outlines for each card and assembly order. Save one page as PNG or the full set as an A4 PDF. |
+| **Cutting plan** | Card map and layer order. Save the current summary as a PNG or all summaries as an A4 PDF. |
 | **Save 3D Model** | One assembled GLB with the visible paper, painted edges and black tape. Import it into Blender as glTF 2.0. |
 | **Save Project** | An editable `.SB` file containing the workbench and the pieces on your shelf. |
 
