@@ -28,6 +28,7 @@ const StudioExtras=(()=>{
    const on=!LocalGPU.enabled();
    if(!LocalGPU.set(on)){failed();return}
    put(key,on);refresh();sound();
+   if(on&&S.ready)Reverse.prewarm();
    toast(on?'로컬 GPU 가속을 켰어요. 카드를 옆으로 돌려 보세요.':'GPU 가속을 끄고 기본 모드로 돌아왔어요.',2250)
   });
   if(LocalGPU.available()&&get(key,false)&&!LocalGPU.set(true))failed();

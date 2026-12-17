@@ -2,12 +2,17 @@
 const Output=(()=>{
  English.add({
   'GIF 저장':'Save GIF',
+  'GIF 프레임 수':'GIF frames',
+  '프레임이 많을수록 회전이 부드러워지고 저장 시간이 길어져요.':'More frames give a smoother turn and take longer to export.',
   '이 시점부터 360° 회전하는 GIF 저장':'Save a 360° GIF starting from this view',
   'GIF 만드는 중':'Creating GIF',
   'GIF 저장을 취소했어요.':'GIF export canceled.',
   'GIF를 만들지 못했어요. 다시 시도해 주세요.':'Could not create the GIF. Please try again.',
   'GLB는 종이와 검은 테이프를 하나로 저장해요. 액자는 PNG와 GIF에만 담겨요.':'GLB combines the paper and black tape in one model. Frames appear in PNG and GIF only.'
- });
+ },[
+  [/^한 바퀴 ([\d.]+)초$/,(_,s)=>s+' s per turn'],
+  [/^(\d+)장 · ([\d.]+) fps$/,(_,n,fps)=>n+' frames · '+fps+' fps']
+ ]);
  function loadButton(){
   const before=byId('importBtn'),file=byId('projectIn');
   before.insertAdjacentHTML('afterend','<button class="importbtn" id="openProject">'+icon('gallery')+'작업 파일 열기 <small>.SB</small></button>');
@@ -21,6 +26,15 @@ const Output=(()=>{
  }
  function bind(title,exhibit){
   const settings=title.parentElement;
+  const fps=n=>(n/Turntable.seconds).toFixed(1);
+  const choices=Turntable.frames.map(n=>'<option value="'+n+'">'+n+'장 · '+fps(n)+' fps</option>').join('');
+  settings.querySelector('.dialogActions').insertAdjacentHTML('beforebegin',
+   '<div class="gifOptions"><div><label class="finishCaption" for="gifFrames">GIF 프레임 수</label>'+
+   '<small id="gifDuration">한 바퀴 '+Turntable.seconds+'초</small></div>'+
+   '<select id="gifFrames" aria-describedby="gifDuration" title="프레임이 많을수록 회전이 부드러워지고 저장 시간이 길어져요.">'+choices+'</select></div>');
+  const frames=byId('gifFrames');
+  frames.value=String(Turntable.frameCount(get('gifFrames',96)));
+  frames.onchange=()=>put('gifFrames',Turntable.frameCount(Number(frames.value)));
   byId('savePic').insertAdjacentHTML('afterend','<button class="secondary" id="saveGif" title="이 시점부터 360° 회전하는 GIF 저장">'+icon('turn')+'GIF 저장</button>');
   settings.querySelector('.exhibitSaveHint').insertAdjacentHTML('afterend',
    '<div id="gifProgress" hidden><progress id="gifMeter" value="0" max="100" aria-label="GIF 만드는 중"></progress><span id="gifPercent">0%</span><button id="cancelGif">취소</button></div>'+
@@ -34,11 +48,11 @@ const Output=(()=>{
   let busy=false;
   function lock(flag){
    busy=flag;
-   for(const id of ['saveSource','saveModel','savePic','saveGif','collect'])byId(id).disabled=flag
+   for(const id of ['saveSource','saveModel','savePic','saveGif','gifFrames','collect'])byId(id).disabled=flag
   }
   action('saveGif',async()=>{
    if(busy)return;
-   const name=filename(),abort=new AbortController();
+   const name=filename(),abort=new AbortController(),count=Turntable.frameCount(Number(frames.value));
    const cancel=()=>abort.abort();
    const onClose=()=>{if(!modal.open||!info.isConnected)cancel()};
    lock(true);viewer.inert=true;title.disabled=true;
@@ -52,11 +66,11 @@ const Output=(()=>{
      onClose();
      if(abort.signal.aborted)return;
      meter.value=Math.round(clamp(f,0,1)*100);pct.textContent=meter.value+'%'
-    },abort.signal);
+    },abort.signal,count);
     if(!info.isConnected||!modal.open)return;
     if(abort.signal.aborted){info.textContent='GIF 저장을 취소했어요.';return}
     downloadFile(blob,name+'.gif');
-    info.textContent='GIF · 360° · '+(blob.size/1048576).toFixed(1)+' MB'
+    info.textContent='GIF · 360° · '+fps(count)+' fps · '+(blob.size/1048576).toFixed(1)+' MB'
    }catch(err){
     if(!info.isConnected||!modal.open)return;
     if(abort.signal.aborted||err.name==='AbortError')info.textContent='GIF 저장을 취소했어요.';

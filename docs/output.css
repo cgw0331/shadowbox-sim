@@ -7,6 +7,19 @@
 #openProject{margin-top:8px;background:#e6eee4;color:#22564d}
 #openProject small{color:#517063;font-size:13px}
 #desk.reversePaint #inspector .panelhead h2:after{content:"뒷면 색칠"}
+.gifOptions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+.gifOptions small{display:block;margin-top:2px;font-size:12px;color:#50665b}
+#gifFrames{min-width:0;width:54%;min-height:38px;padding:6px 8px;border-radius:11px;border:1px solid #c1ceba;background:#f3f5ea;color:#22564d;font:inherit;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;cursor:pointer}
+#gifFrames:hover:not(:disabled){background:#e8f0e3}
+#gifFrames:focus-visible{outline:2px solid #eb9e49;outline-offset:2px}
+#gifFrames:disabled{cursor:default;opacity:.65}
+#content .finishSettings .gifOptions+.dialogActions{margin-top:11px}
+:lang(en) #gifFrames{width:59%}
+@media(max-width:380px),(max-height:670px){
+ .gifOptions{margin-top:9px;gap:4px}
+ #gifFrames{min-height:34px;font-size:12px;padding:4px}
+ #content .finishSettings .gifOptions+.dialogActions{margin-top:8px}
+}
 #gifProgress:not([hidden]){display:flex;align-items:center;gap:8px;margin:9px 0;padding:5px 6px 5px 12px;border-radius:12px;background:#ede9db}
 #gifMeter{height:12px;flex:1;min-width:0;accent-color:#276f5f}
 #gifPercent{font-size:13px;font-variant-numeric:tabular-nums;min-width:36px;text-align:right}

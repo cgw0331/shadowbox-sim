@@ -1,6 +1,6 @@
 /* Use the existing hint strip, keeping the card and every tool interactive. */
 #desk #hint.teaching{display:flex;width:max-content;min-height:33px;max-width:calc(100vw - 12px);text-shadow:none;visibility:visible!important}
-#desk:has(#hint.teaching) #objective,#hint.teaching>span,#hint.teaching>svg{display:none}
+#hint.teaching>span,#hint.teaching>svg{display:none}
 #desk:has(#hint.teaching){--btm:129px}
 #desk:has(#toast.show) #hint.teaching #introNote{visibility:hidden}
 #introNote,#introNote>[role=status],#introNote b{

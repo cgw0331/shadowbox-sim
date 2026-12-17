@@ -12,6 +12,11 @@ const PaperMesh=(()=>{
   uniform bool direct,underside;
   uniform vec4 eye;
   uniform float invDepth;
+  // placement.w is zero for independent editable sheet renders. During
+  // a camera gesture all sheets share a viewport and a single depth buffer.
+  uniform vec4 placement;
+  uniform bool pad;
+  uniform float shade;
   #endif
   uniform vec2 origin,extent,sz,slope;
   uniform float thickness,drop;
@@ -22,11 +27,28 @@ const PaperMesh=(()=>{
   flat out vec3 edge;
   out vec2 uv;
   out float brightness;
-  vec2 node(ivec2 p){return texelFetch(grid,p,0).rg;}
+  vec2 node(ivec2 p){
+    vec2 material=texelFetch(grid,p,0).rg;
+    #ifdef LOCAL_GPU
+    // Mirror a camera turn without uploading another copy of the grid.
+    // Same rear height as Reverse.rear, including a compressed cut edge.
+    if(placement.w<0.)material.x=-material.x-thickness*(instant?.999:.99)*material.y;
+    #endif
+    return material;
+  }
   float spec(float n){n=max(n,0.);n*=n;n*=n;n*=n;return n*n;}
   void main(){
     ivec2 count=textureSize(grid,0),last=count-1;
     vec2 xy;float z;edge=wallInk;
+    #ifdef LOCAL_GPU
+    if(pad){
+      xy=segment.xy;z=placement.w*segment.z-(placement.w<0.?thickness:0.);
+      brightness=1.;
+    }else if(shade>0.){
+      xy=vec2(gl_VertexID%2,gl_VertexID/2)*sz;z=0.;
+      brightness=-1.-shade;
+    }else
+    #endif
     if(walls){
       float endp=corner.x,lower=corner.y;
       xy=segment.xy+endp*vec2(segment.z,1.-segment.z);
@@ -78,8 +100,10 @@ const PaperMesh=(()=>{
     if(direct){
       // At grazing angles the inverse of the sheet plane is singular.
       // Project the entire paper and depth-test along the viewing ray.
+      xy+=placement.xy;z+=placement.z;
       float t=eye.w*xy.y+eye.z*z;
       vec2 screen=vec2(eye.x*xy.x+eye.y*t,eye.z*xy.y-eye.w*z);
+      if(placement.w<0.)screen.x=-screen.x;
       float depth=-eye.y*xy.x+eye.x*t;
       vec2 projected=2.*(screen-origin)/extent-1.;
       gl_Position=vec4(projected.x,-projected.y,-depth*invDepth,1.);
@@ -101,6 +125,9 @@ const PaperMesh=(()=>{
   void main(){
     if(walls){color=vec4(edge*brightness,1.);return;}
     vec4 ink=texture(pigment,uv);
+    #ifdef LOCAL_GPU
+    if(brightness< -1.){color=ink*(-1.-brightness);return;}
+    #endif
     if(ink.a<.003) discard;
     vec3 glint=vec3(1.,.980392,.92941)*max(brightness,0.)*.25*ink.a;
     color=vec4(ink.rgb*(1.+.86*min(brightness,0.)+.36*max(brightness,0.))+glint,ink.a);
@@ -128,7 +155,7 @@ const PaperMesh=(()=>{
     const u={};
     for(const k of ['grid','pigment','walls','instant','origin','extent','sz','slope','thickness','drop','lamp','halfway'])
       u[k]=gl.getUniformLocation(program,k);
-    if(local)for(const k of ['direct','underside','eye','invDepth'])u[k]=gl.getUniformLocation(program,k);
+    if(local)for(const k of ['direct','underside','eye','invDepth','placement','pad','shade'])u[k]=gl.getUniformLocation(program,k);
     gl.uniform1i(u.pigment,0);gl.uniform1i(u.grid,1);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -154,7 +181,7 @@ const PaperMesh=(()=>{
     // A full card can carry many small reliefs. Count their actual grid,
     // index and texture storage to avoid cycling every layer through 8 slots.
     // Gloss changes the print as the camera moves, but the cut stays put.
-    let obj=pool.find(o=>o.tex===tex||o.field===f);
+    let obj=pool.find(o=>o.field===f)||pool.find(o=>o.tex===tex);
     if(!obj){
       obj={ink:texture(gl,gl.LINEAR),grid:texture(gl,gl.NEAREST),
            walls:gl.createBuffer(),faces:gl.createBuffer()};
@@ -188,12 +215,13 @@ const PaperMesh=(()=>{
       obj.inkBuffer??=gl.createBuffer();obj.rgb=rgb;
       gl.bindBuffer(gl.ARRAY_BUFFER,obj.inkBuffer);gl.bufferData(gl.ARRAY_BUFFER,rgb,gl.DYNAMIC_DRAW)
     }
-    obj.bytes=tex.width*tex.height*(obj.back?8:4)+cols*rows*24+obj.segments*8+(obj.rgb?.byteLength||0);
+    obj.bytes=tex.width*tex.height*(obj.back?8:4)+cols*rows*24+obj.segments*8+(obj.rgb?.byteLength||0)+(obj.padData?.byteLength||0)+(obj.shadow?obj.shadow.width*obj.shadow.height*4:0);
     obj.clock=++work.clock;
     let total=pool.reduce((sum,o)=>sum+o.bytes,0);
     while(pool.length>1&&(pool.length>40||total>96*1024*1024)){
       const old=pool.reduce((a,b)=>a.clock<b.clock?a:b);
       gl.deleteTexture(old.ink);gl.deleteTexture(old.grid);if(old.reverse)gl.deleteTexture(old.reverse);
+      if(old.padBuffer)gl.deleteBuffer(old.padBuffer);if(old.shadowInk)gl.deleteTexture(old.shadowInk);
       gl.deleteBuffer(old.walls);gl.deleteBuffer(old.faces);if(old.inkBuffer)gl.deleteBuffer(old.inkBuffer);
       total-=old.bytes;pool.splice(pool.indexOf(old),1);
     }
@@ -260,10 +288,22 @@ const PaperMesh=(()=>{
     gl.uniform2f(u.sz,w,h);gl.uniform2f(u.slope,px,py);
     gl.uniform1i(u.instant,f.instant?1:0);
     gl.uniform1f(u.thickness,thickness);gl.uniform1f(u.drop,drop);
+    lighting(gl,u,cy,sy,cp,sp);
+    paintSheet(work,obj,thickness,edgeColor,opposite,false);
+    if(gl.getError()!==gl.NO_ERROR)throw Error('Paper mesh draw failed');
+    const old=work.cache.get(f)?.result?.canvas;
+    const canvas=old?.width===width&&old.height===height?old:sheet(width,height);
+    const c=canvas.getContext('2d');c.globalCompositeOperation='copy';
+    c.drawImage(surface,0,0,width,height,0,0,width,height);c.globalCompositeOperation='source-over';
+    return {canvas,x,y};
+  }
+  function lighting(gl,u,cy,sy,cp,sp){
     let lx=-.53*cy-.74*sy-.21,ly=-.57*cp+(.74*cy-.53*sy)*sp-.22,lz=(.74*cy-.53*sy)*cp+.57*sp+.22;
     const ln=1/Math.hypot(lx,ly,lz);lx*=ln;ly*=ln;lz*=ln;
     const hx=lx-sy,hy=ly+sp*cy,hz=lz+cp*cy,hn=1/Math.max(.001,Math.hypot(hx,hy,hz));
     gl.uniform3f(u.lamp,lx,ly,lz);gl.uniform3f(u.halfway,hx*hn,hy*hn,hz*hn);
+  }
+  function paintSheet({gl,u},obj,thickness,edgeColor,opposite,mirror){
     if(thickness>0&&obj.segments){
       gl.uniform1i(u.walls,1);gl.enableVertexAttribArray(1);
       gl.bindBuffer(gl.ARRAY_BUFFER,obj.walls);gl.enableVertexAttribArray(0);
@@ -280,21 +320,87 @@ const PaperMesh=(()=>{
       gl.vertexAttribDivisor(0,0);gl.disableVertexAttribArray(0);gl.disableVertexAttribArray(1);
     }
     gl.uniform1i(u.walls,0);
-    if(opposite){gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK)}
+    if(opposite){gl.enable(gl.CULL_FACE);gl.cullFace(mirror?gl.FRONT:gl.BACK)}
     gl.drawElements(gl.TRIANGLE_STRIP,obj.count,gl.UNSIGNED_INT,0);
     if(opposite){
       // A curled edge may expose the opposite printed side of this sheet.
-      gl.cullFace(gl.FRONT);gl.uniform1i(u.underside,1);
-      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,obj.reverse);
+      gl.cullFace(mirror?gl.BACK:gl.FRONT);gl.uniform1i(u.underside,1);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,mirror?obj.ink:obj.reverse);
       gl.drawElements(gl.TRIANGLE_STRIP,obj.count,gl.UNSIGNED_INT,0);
       gl.disable(gl.CULL_FACE);
     }
-    if(gl.getError()!==gl.NO_ERROR)throw Error('Paper mesh draw failed');
-    const old=work.cache.get(f)?.result?.canvas;
-    const canvas=old?.width===width&&old.height===height?old:sheet(width,height);
-    const c=canvas.getContext('2d');c.globalCompositeOperation='copy';
-    c.drawImage(surface,0,0,width,height,0,0,width,height);c.globalCompositeOperation='source-over';
-    return {canvas,x,y};
+  }
+  // Use the same physical surfaces and pigments, but composite once after
+  // the complete turn frame. No per-layer readback, temporary canvases,
+  // error polling or CPU intersection masks in this pass.
+  function scene(work,view,items){
+    const {gl,u,surface,max}=work;
+    const {width,height,cx,cy,scale,dir,yaw,pitch}=view;
+    if(!items.length||width>max||height>max||!width||!height||scale<=0)return null;
+    if(gl.isContextLost())throw Error('WebGL2 context lost');
+    if(surface.width<width)surface.width=width;
+    if(surface.height<height)surface.height=height;
+    const off=surface.height-height,mirror=dir<0;
+    const co=Math.cos(yaw),si=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const side=Math.abs(yaw)>1.18;
+    const drop=.82*Math.max(0,1-1.2*Math.hypot(si/(co*cp),sp/cp));
+    const bounds=items.reduce((b,q)=>Math.max(b,Math.abs(q.x)+q.tex.width+Math.abs(q.y)+q.tex.height+Math.abs(q.z)),512);
+    gl.viewport(0,off,width,height);gl.scissor(0,off,width,height);
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniform1i(u.direct,1);gl.uniform4f(u.eye,co,si,cp,sp);
+    gl.uniform1f(u.invDepth,1/(bounds+1024));
+    gl.uniform2f(u.origin,-cx/scale,-cy/scale);
+    gl.uniform2f(u.extent,width/scale,height/scale);
+    gl.uniform1f(u.drop,drop);
+    lighting(gl,u,co,si,cp,sp);
+    for(const item of items){
+      const {tex,field,edge,cut,thickness,opposite,x,y,z,pad,shadow}=item;
+      const obj=upload(work,tex,paperField(field,cut),cut,edge,opposite);
+      gl.uniform1i(u.underside,0);
+      if(shadow&&shadow.alpha>.001){
+        const t=shadow.tex;
+        gl.activeTexture(gl.TEXTURE0);
+        obj.shadowInk??=texture(gl,gl.LINEAR);
+        gl.bindTexture(gl.TEXTURE_2D,obj.shadowInk);
+        if(obj.shadow!==t){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,t);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);obj.shadow=t
+        }
+        gl.uniform2f(u.sz,t.width*2,t.height*2);
+        gl.uniform4f(u.placement,shadow.x,shadow.y,shadow.z,dir);
+        gl.uniform1f(u.shade,shadow.alpha);gl.uniform1i(u.walls,0);
+        gl.disable(gl.DEPTH_TEST);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.enable(gl.DEPTH_TEST);
+        gl.uniform1f(u.shade,0);
+        gl.bindTexture(gl.TEXTURE_2D,obj.ink)
+      }
+      gl.uniform2f(u.sz,tex.width,tex.height);
+      gl.uniform1i(u.instant,field?.instant?1:0);
+      gl.uniform1f(u.thickness,thickness);
+      gl.uniform4f(u.placement,x,y,z,dir);
+      if(pad){
+        obj.padBuffer??=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,obj.padBuffer);
+        if(obj.padData!==pad.data){
+          gl.bufferData(gl.ARRAY_BUFFER,pad.data,gl.STATIC_DRAW);obj.padData=pad.data
+        }
+        gl.uniform1i(u.pad,1);gl.uniform1i(u.walls,1);
+        gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
+        gl.vertexAttribPointer(2,3,gl.FLOAT,false,24,12);
+        gl.drawArrays(gl.TRIANGLES,0,pad.data.length/6);
+        gl.disableVertexAttribArray(0);gl.disableVertexAttribArray(2);gl.uniform1i(u.pad,0)
+      }
+      if(mirror){
+        gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,obj.reverse)
+      }
+      paintSheet(work,obj,thickness,edge,side&&opposite,mirror)
+    }
+    gl.uniform4f(u.placement,0,0,0,0);
+    if(!work.checkedScene){
+      if(gl.getError()!==gl.NO_ERROR)throw Error('Unable to draw the stack');
+      work.checkedScene=true
+    }
+    return surface
   }
   function paperField(field,cut){
     if(field)return field;
@@ -327,7 +433,9 @@ const PaperMesh=(()=>{
   }
   function accelerator(gl){
     if(!LocalGPU.available())throw Error('Local mode only');
-    return cached.bind(null,engine(gl))
+    const work=engine(gl),draw=cached.bind(null,work);
+    draw.scene=(view,items)=>scene(work,view,items);
+    return draw
   }
   return Object.freeze({render,accelerator,software:()=>disabled&&!(typeof LocalGPU!=='undefined'&&LocalGPU.enabled())});
 })();

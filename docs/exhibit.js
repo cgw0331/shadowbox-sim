@@ -211,6 +211,7 @@ const Exhibit=(()=>{
    const dpr=Math.min(1,Math.ceil(Math.max(width/W,height/H)*zoom*16)/16);
    const raw=surface(w*dpr,h*dpr),result=surface(width,height);
    pose(angle+progress*TAU,true);
+   camera.turning.exporting=true;
    camera.paint(raw.getContext('2d'),w,h,dpr,performance.now(),true);
    composite(result.getContext('2d'),raw);
    raw.width=raw.height=1;

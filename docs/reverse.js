@@ -123,7 +123,9 @@ const Reverse=(()=>{
   const idle=window.requestIdleCallback?.bind(window)||((fn)=>setTimeout(fn,72));
   idle(()=>{
    if(card!==S.base||S.backStyle!==style||S.turning)return;
-   original(S);layers=list().slice(0,12);idle(step)
+   original(S);
+   const accelerated=typeof LocalGPU!=='undefined'&&LocalGPU.enabled();
+   layers=list().slice(0,accelerated?32:12);idle(step)
   })
  }
  function style(key){

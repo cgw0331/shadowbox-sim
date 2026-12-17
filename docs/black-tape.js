@@ -263,7 +263,7 @@ const BlackTape=(()=>{
   }
   c.restore()
  }
- function drawPad(c,m,shape,stepX,stepY,pad,back){
+ function padSolid(m,shape,pad){
   const key=pad.key||pad;
   // A drag can invalidate support heights for an entire stack at once.
   // Carry each stationary pad with its paper until release, then resolve
@@ -277,6 +277,37 @@ const BlackTape=(()=>{
    solid=contactPad(m,shape,pad);padCache.set(key,solid)
   }
   shape.recent=solid;
+  return solid
+ }
+ // The support never changes shape when the camera turns. The shared
+ // depth pass can draw its vertical strips from the unprojected contour.
+ function mesh(m,pad){
+  if(!pad?.profile||!(pad.height>.05))return null;
+  const key=m.edge||m.tex;
+  if(!footprints.has(key))footprints.set(key,footprint(m.tex));
+  const shape=footprints.get(key),solid=shape&&padSolid(m,shape,pad);
+  if(!solid)return null;
+  const ink=m.supportInk||(tones[pad.bond]||tones.spacer)[1]||'#1e1f20';
+  if(solid.mesh?.ink===ink)return solid.mesh;
+  const count=solid.contours.reduce((n,p)=>n+p.length/4-1,0);
+  const data=new Float32Array(count*6*6);
+  let n=0;
+  for(const p of solid.contours){
+   const colors=typeof ink==='string'?null:padColours(ink,p);
+   for(let i=0;i<p.length-4;i+=4){
+    const color=parseInt((colors?colors[i/4]:ink).slice(1),16);
+    // Vertices store a local (x,y,z) and linear byte-normalized RGB.
+    for(const j of [0,1,2,2,1,3]){
+     const k=i+(j>>1)*4;
+     data[n++]=p[k];data[n++]=p[k+1];data[n++]=p[k+2+(j&1)];
+     data[n++]=(color>>16)/255;data[n++]=(color>>8&255)/255;data[n++]=(color&255)/255
+    }
+   }
+  }
+  return solid.mesh={ink,data}
+ }
+ function drawPad(c,m,shape,stepX,stepY,pad,back){
+  const solid=padSolid(m,shape,pad);
   if(!solid)return;
   let pose=solid.pose;
   if(!pose||pose.stepX!==stepX||pose.stepY!==stepY||pose.back!==back){
@@ -362,5 +393,5 @@ const BlackTape=(()=>{
   }
   c.restore()
  }
- return Object.freeze({draw,footprint});
+ return Object.freeze({draw,footprint,mesh});
 })();

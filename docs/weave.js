@@ -137,14 +137,21 @@ const Weave=(()=>{
   const depth=new Float32Array(w*h),bend=new Float32Array(w*h),cuts=new Map();
   for(const s of sheets){
    if(!s.used)continue;
-   depth.fill(-Infinity);bend.fill(0);
+   // Distant curls can make the shared grid almost as large as the card.
+   // Clear and visit only this sheet's projected bounds, with a guard cell.
+   const x0=Math.max(0,Math.floor((s.l-left)/hx)-1),x1=Math.min(w,Math.ceil((s.r-left)/hx)+1);
+   const y0=Math.max(0,Math.floor((s.t-top)/hy)-1),y1=Math.min(h,Math.ceil((s.b-top)/hy)+1);
+   if(x0>=x1||y0>=y1)continue;
+   for(let j=y0;j<y1;j++){
+    depth.fill(-Infinity,j*w+x0,j*w+x1);bend.fill(0,j*w+x0,j*w+x1)
+   }
    raster(s,grid,depth,bend);
    const x=left-s.x,y=top-s.y;
    let path,mask;
-   for(let j=0;j<h;j++){
+   for(let j=y0;j<y1;j++){
     let run=-1;
-    for(let i=0,k=j*w;i<=w;i++,k++){
-     const z=i<w?depth[k]:-Infinity;
+    for(let i=x0,k=j*w+x0;i<=x1;i++,k++){
+     const z=i<x1?depth[k]:-Infinity;
      if(z!==-Infinity){
       const hidden=raised[k]>z+eps||(bend[k]<-eps&&closest[k]>z+eps);
       if(z>closest[k])closest[k]=z;

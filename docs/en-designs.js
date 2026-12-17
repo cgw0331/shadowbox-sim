@@ -91,30 +91,6 @@ English.add({
  '펼치기로 층 사이를 살펴봐요':'Select Explode to see the layers.',
  '첫 조각 완성! 평면으로 돌아가 보세요':'First piece done! Return to Flat view.',
 
- '여우가 찾은 별':'The Fox’s Star',
- '동생이 처음으로 별똥별을 봤어요. 그날 밤을 기억할 수 있게, 별은 무지갯빛으로 빛나고 여우의 스카프는 톡 튀어나오게 만들어 줄래요?':'My younger sibling just saw a shooting star for the first time. To remember that night, could you make the star shimmer in rainbow colors and the fox’s scarf stand out?',
- '별빛을 오려 카드에 올리기':'Cut out the star and place it on the card',
- '별빛에 오팔 레진 입히기':'Coat the star with opal resin',
- '스카프를 오려 2 mm 이상 띄우기':'Cut out the scarf and raise it at least 2 mm',
- '나비를 만난 오후':'An Afternoon with a Butterfly',
- '정원에서 만난 토끼를 봄 소풍 기념으로 간직하고 싶어요. 리본은 도톰하게, 딸기는 이슬이 맺힌 것처럼 반짝이게 해 주세요.':'I’d love a keepsake of the bunny we met in the garden on our spring picnic. Give the bow some height and make the strawberries glisten like morning dew.',
- '리본을 오려 2.5 mm 이상 띄우기':'Cut out the bow and raise it at least 2.5 mm',
- '딸기에 투명 레진 입히기':'Coat the strawberries with clear resin',
- '나비를 1.5 mm 이상 띄우기':'Raise the butterfly at least 1.5 mm',
- '노을을 건너는 배':'Sailing into the Sunset',
- '작은 종이배가 고래와 나란히 여행을 떠나는 장면을 선물하고 싶어요. 배는 파도 위에, 파도는 햇빛을 받아 반짝이게 부탁해요.':'I’d like to give someone a scene of a paper boat sailing alongside a whale. Place the boat above the wave and make the water sparkle in the sun.',
- '가슴지느러미를 오려 올리기':'Cut out the flipper and place it on the card',
- '종이배를 앞 파도보다 위에 놓기':'Place the paper boat above the front wave',
- '앞 파도에 투명 레진 입히기':'Coat the front wave with clear resin',
- '의뢰 완성 · 도장 받기':'Claim your stamp',
- '제작 의뢰':'Commissions',
- '의뢰서':'Brief',
- '자유 제작':'Free Play',
- '도장 받기':'Claim Stamp',
- '계속 만들기':'Continue',
- '의뢰 시작':'Start Commission',
- '의뢰 완료':'Complete!',
-
  // The same labels also appear in CSS-generated panel headings.
  '조각 편집':'Edit Piece',
  '여기에 그림을 놓으세요':'Drop an image here',
@@ -127,8 +103,5 @@ English.add({
  '뒷면 구부리기':'Bend Back'
 },[
  [/^다음 조각 · (.+)$/,(_,name)=>'Next piece · '+English.text(name)],
- [/^다음은 (.+) · 얹은 뒤 T로 테이프 붙이기$/,(_,name)=>'Next · '+English.text(name)+' · Press T to tape it down'],
- [/^([0-3]\/3) · (.+[가-힣])$/,(_,n,goal)=>n+' · '+English.text(goal)],
- [/^도안마다 의뢰가 하나씩 있어요\. 지금까지 받은 도장 (\d+) \/ 3$/,(_,n)=>'Each design has one commission. Stamps earned · '+n+' / 3'],
- [/^✦\s+(.+) · 의뢰 완료!$/,(_,name)=>'✦  '+English.text(name)+' · Commission complete!']
+ [/^다음은 (.+) · 얹은 뒤 T로 테이프 붙이기$/,(_,name)=>'Next · '+English.text(name)+' · Press T to tape it down']
 ]);

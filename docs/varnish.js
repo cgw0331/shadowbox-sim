@@ -100,5 +100,18 @@ const Varnish=(()=>{
   if(!live)Object.assign(entry,{tex,yaw,pitch});
   return tex
  }
- return {texture,has}
+ // Keep a single live swatch per piece, keyed by its gloss phase. Small
+ // pointer deltas reuse the texture. Still images use the exact phase.
+ function preview(l,m,yaw,pitch){
+  const entry=coats(l,m);
+  const a=Math.round(yaw*32)/32,b=Math.round(pitch*32)/32;
+  if(entry.live&&entry.a===a&&entry.b===b)return entry.live;
+  entry.a=a;entry.b=b;
+  if(l.glaze?.length)return entry.live=texture(l,m,null,a,b);
+  const tex=surface(m.w,m.h),g=tex.getContext('2d');
+  g.drawImage(m.tex,0,0);g.globalCompositeOperation='source-atop';
+  resinSheen(g,m.w,m.h,l.resin,a*.72+b*.44);
+  return entry.live=tex
+ }
+ return {texture,has,preview}
 })();

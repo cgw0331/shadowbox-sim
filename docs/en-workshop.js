@@ -15,8 +15,6 @@ English.add({
   "뒷면 보기 (F)": "Show back (F)",
   "뒷면": "Back",
   "조립 연습": "Practice",
-  "제작 의뢰": "Commissions",
-  "의뢰서": "Brief",
   "소리 끄기": "Mute",
   "소리 켜기": "Unmute",
   "만드는 법": "Tutorial",

@@ -352,12 +352,17 @@ class Studio {
    const x=one&&!joined?0:l.x,y=one&&!joined?0:l.y;
    return {l,i,base,m,raw,x,y,z:zAt(i)}
   });
-  const inMotion=!!this.turning&&(!output||!!this.turning.preview);
-  const dense=inMotion&&surfaces.filter(s=>s.m.field&&!s.raw).length>=8;
-  const weave=held?last.weave:Weave.resolve(surfaces,{stepX,stepY,back,spread});
+  // The live camera never rebuilds per-pixel crossing masks. A fresh
+  // settled render restores them on pointerup, flip completion or pause.
+  // An export (including a GIF frame) always uses the exact path.
+  const inMotion=output?!!this.turning?.preview&&!this.turning.exporting:
+   !!this.turning||!!this.auto&&!(typeof gesture!=='undefined'&&gesture);
+  const quick=inMotion||!!this.turning?.exporting;
+  const dense=quick&&surfaces.filter(s=>s.m.field&&!s.raw).length>=8;
+  const weave=inMotion?null:held?last.weave:Weave.resolve(surfaces,{stepX,stepY,back,spread});
   if(!output){
    this.weave=weave;
-   if(!held)this.bendFrame=layers.length>=5?{seating,layers,yaw,pitch,back,spread,weave}:null
+   if(!held)this.bendFrame=!inMotion&&layers.length>=5?{seating,layers,yaw,pitch,back,spread,weave}:null
   }
   // First cast each plane's shadows onto its backing, then draw the sheets.
   function shadow(sheet){
@@ -388,6 +393,42 @@ class Studio {
      c.drawImage(edge,m.x+1.5,m.y+Math.min(6,2.3+l.gap*2.4));c.restore()
     }
     c.restore()
+   }
+  }
+  // In local GPU mode send geometry to the same framebuffer and transfer
+  // just one final image. Keep editable hit rasters on the settled path.
+  if(inMotion&&typeof LocalGPU!=='undefined'&&LocalGPU.enabled()&&!surfaces.some(s=>s.raw)){
+   const width=c.canvas.width,height=c.canvas.height;
+   const view={width,height,cx:cx*dpr,cy:cy*dpr,scale:scale*dpr,dir,yaw:dir*yaw,pitch:dir*pitch};
+   const items=surfaces.map(sheet=>{
+    const {m,l,i,base,z}=sheet,thickness=bulk(l);
+    const x=sheet.x+m.x-midX,y=sheet.y+m.y-midY;
+    const guide=back&&!output&&this.rearLight&&Reverse.target()===l;
+    const rear=back||Math.abs(yaw)>1.18?Reverse.rear(this,m,thickness,!!guide):null;
+    if(back&&!output)this.rearSprites.set(l.id,rear);
+    const tex=!back&&!pure&&(l.resin||l.glaze?.length)?Varnish.preview(l,m,yaw,pitch):m.tex;
+    const pad=i>0&&(l.bond||l.gap>0)?BlackTape.mesh(m,contacts[i]):null;
+    let cast=null;
+    if(!back&&!base){
+     const drift=one&&!i?Math.min(16,12/scale):(m.rolled?.35:1.6)+l.gap*3+offset[i]*.26;
+     const alpha=Math.min(1,Math.abs(a)*4)*(one?.55:l.gap<.04?.27:.47+Math.min(l.gap,2)*.08)*(1-spread*.8)*(m.rolled&&!one?.57:1);
+     cast={tex:m.shadow,x:x-60+drift*.55,y:y-60+drift*1.24,z:zAt(supports[i]),alpha}
+    }
+    return {x,y,z,field:m.field,tex,edge:m.edgePaint||m.edgeTint||'#c4aa7c',cut:m.tex,
+     thickness,opposite:rear?.tex,pad,shadow:cast}
+   });
+   const image=LocalGPU.scene(view,items);
+   if(image){
+    for(const sheet of surfaces){
+     if(sheet.base&&!back)shadow(sheet);
+     if(!output){
+      plane(sheet.z,sheet.x,sheet.y,sheet.l.id);
+      this.ports.get(sheet.l.id).index=sheet.i
+     }
+    }
+    c.resetTransform();c.drawImage(image,0,0,width,height,0,0,width,height);
+    if(!output&&!pure&&!this.flipping)this.overlay(c,now,dpr,scale);
+    c.resetTransform();return
    }
   }
   // A pull only changes one sheet. Composite the other sheets once, on
@@ -425,7 +466,7 @@ class Studio {
    const tex=local?Varnish.texture(l,m,live,yaw,pitch):stock.tex;
    // Varying pigment needs a real contour even on unembossed paper.
    const field=(stock.field||m.edgePaint?.rgb)&&!raw;
-   const preview=inMotion||adjusting===l;
+   const preview=quick||adjusting===l;
    if(field&&(Math.abs(yaw)>1.18||preview&&PaperMesh.software())){
     const opposite=back?m.tex:Reverse.rear(this,m,thickness,false).tex;
     const view=Grazing.render(stock,tex,dir*yaw,dir*pitch,thickness,m.edgePaint,opposite,dense?'stack':preview);

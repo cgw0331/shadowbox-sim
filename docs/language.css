@@ -53,8 +53,6 @@ html:lang(en) #desk.reverse.bending #inspector .panelhead h2:after{content:"Bend
  header .actions .vr{display:none}
  header .actions #finish{padding-inline:15px}
  header #modes button{padding-inline:10px;gap:6px;font-size:14px}
- header #letter{margin:0;padding-inline:5px}
- header #letter span{display:none}
  header #openArt{padding-inline:9px}
  header .actions{gap:4px}
  header #choose{font-size:15px;gap:5px}
@@ -87,10 +85,9 @@ html:lang(en) #desk.reverse.bending #inspector .panelhead h2:after{content:"Bend
  header #modes{grid-area:2/1/3/4;justify-self:start;margin:0}
  header #modes button{width:clamp(32px,8vw,47px);height:30px}
  header #modes button span{display:none}
- header #letter,header #lessonSwitch{grid-area:2/4;justify-self:center}
+ header #lessonSwitch{grid-area:2/4;justify-self:center}
  header .actions #shelf{grid-area:2/5;justify-self:center;display:flex}
  header .actions #sound{display:none}
- header .actions #letter span{display:inline}
  header .actions #finish{height:34px;padding-inline:10px;font-size:13px;margin:0}
  header .actions #finish svg{display:none}
 }
@@ -101,8 +98,7 @@ html:lang(en) #desk.reverse.bending #inspector .panelhead h2:after{content:"Bend
  header .home #choose b{max-width:25vw;font-size:12px}
  header #language button{padding:6px 5px;font-size:11px}
  header #help,header .actions #finish{padding:7px 6px;font-size:12px}
- header .actions #letter,header .actions #lessonSwitch{font-size:11px;padding:6px 4px}
- header .actions #letter span{display:none}
+ header .actions #lessonSwitch{font-size:11px;padding:6px 4px}
  header .home #openArt{display:flex;padding:6px;margin:0}
  header .home #openArt svg{width:16px}
  .lessonCard{padding:11px;display:grid;grid-template-columns:49px 1fr;gap:7px 13px}

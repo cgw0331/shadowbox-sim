@@ -75,14 +75,14 @@
 #borderValue{color:#266750}
 #desk #toast.show{top:auto;bottom:78px;background:#173f38;color:#fffdee;padding:7px 16px;font-size:14px;line-height:18px;max-width:95vw;overflow:hidden;text-overflow:ellipsis}
 #desk.solo #toast.show{bottom:119px}
-#desk:has(#toast.show) #hint,#desk:has(#toast.show) #objective{opacity:0}
+#desk:has(#toast.show) #hint{opacity:0}
 #hint{font-weight:600}
 @media(min-width:1630px){:root{--leftX:11vw;--gutter:9.5vw}}
 @media(max-width:1200px){:root{--leftX:3.7vw;--gutter:3vw;--rail:248px;--center:47%}#inspector{padding:14px}#modes button{padding:0 11px}.choice button{padding:0 12px}.bits em:nth-child(-n+2){display:none}}
 @media(max-width:1050px){:root{--leftX:22px;--gutter:18px;--leftW:174px;--rail:224px}#leftSide #tools{padding:8px;gap:3px}#rack{padding:10px}.layerActions button{font-size:12px}.layerActions{gap:3px}#modes button{padding:0 10px}#modes span{font-size:14px}.home .vr{display:none}.home #choose{margin-left:6px}.home #choose svg:first-child{display:none}.textbtn b{max-width:12vw}.wordmark{font-size:23px}.wordmark img{width:35px}.actions .round{width:30px}.actions .vr{display:none}.actions .cta{margin-left:5px}.actions{gap:3px}.layer{padding:4px 3px;gap:4px}#swatches{gap:6px}#dock{gap:0}#dock .round{width:33px}}
 @media(max-height:800px){:root{--top:55px;--btm:106px}#context{top:8px}#leftSide{gap:14px}#leftSide #tools{padding:8px;gap:3px}#tools .tool{gap:1px;padding:0;height:clamp(54px,9vh,72px)}#tools .tool svg{width:clamp(29px,5.1vh,41px)}#tools .tool[data-tool=frame]{height:42px}#rack{padding:9px 12px}.emptyTray{min-height:48px;gap:2px;padding:4px}.emptyTray svg{height:19px}.piece canvas{max-height:37px}#pieces{margin-top:4px;max-height:65px}#inspector{padding:13px}#settings{padding-top:9px;margin-top:8px}.bar button{height:28px}.controlRow{margin:5px 0 8px}#layers{max-height:39.5vh}.layer{min-height:46px}.layerActions button{padding:6px 3px}#desk #toast.show{bottom:65px}#soloBar{bottom:72px}.solo #hint{bottom:115px}#desk.solo #toast.show{bottom:110px}}
 @media(max-height:650px) and (min-width:651px){#leftSide{gap:10px}#tools .tool{height:50px;gap:0;font-size:12px}#tools .tool svg{width:30px}#rack{padding:6px 9px}.rackhead h2{font-size:14px}.piece canvas{max-height:31px}.piece span{font-size:11px}#pieces{max-height:56px}#placePiece{height:27px;font-size:13px}#inspector{max-height:calc(100% - 38px)}.brushTool #inspector{overflow:auto}.brushTool #layers{min-height:114px}#settings{flex:none}.propTitle{display:none}#swatches{margin:4px 0 8px}#leftSide{max-height:calc(100% - 14px);overflow-y:auto;padding:1px 1px 6px;scrollbar-width:none}}
-@media(max-width:880px),(max-height:570px){:root{--center:60%;--leftW:160px;--leftX:15px;--rail:258px}#leftSide #tools{left:auto;top:auto;display:grid;width:auto;grid-template-columns:repeat(2,1fr);gap:3px}#tools .tool{font-size:13px}#tune{display:inline-flex;min-width:36px;padding:0 8px;background:#44776a}#modes button{padding:0 10px}#modes span{display:none}#context .choice button{font-size:13px;padding:0 10px}#inspector{z-index:5}.emptyTray{font-size:12px}#letter{margin-right:2px}.actions #sound{display:none}.wordmark{font-size:0}.piece span{font-size:11px}.layerActions button{font-size:14px}#placePiece{font-size:13px}#dock .round{width:31px}}
+@media(max-width:880px),(max-height:570px){:root{--center:60%;--leftW:160px;--leftX:15px;--rail:258px}#leftSide #tools{left:auto;top:auto;display:grid;width:auto;grid-template-columns:repeat(2,1fr);gap:3px}#tools .tool{font-size:13px}#tune{display:inline-flex;min-width:36px;padding:0 8px;background:#44776a}#modes button{padding:0 10px}#modes span{display:none}#context .choice button{font-size:13px;padding:0 10px}#inspector{z-index:5}.emptyTray{font-size:12px}.actions #sound{display:none}.wordmark{font-size:0}.piece span{font-size:11px}.layerActions button{font-size:14px}#placePiece{font-size:13px}#dock .round{width:31px}}
 @media(max-width:650px){
  :root{--center:50%;--top:53px}
  #leftSide{display:contents}
@@ -103,7 +103,7 @@
  #dock .round{width:30px}
  #dock .vr{margin:0 3px}#dock #scale{min-width:43px}
  #hint{bottom:calc(182px + env(safe-area-inset-bottom));font-size:13px}
- #objective,#desk #toast.show{bottom:calc(177px + env(safe-area-inset-bottom));font-size:12px;padding:4px 10px}
+ #desk #toast.show{bottom:calc(177px + env(safe-area-inset-bottom));font-size:12px;padding:4px 10px}
  #soloBar{bottom:calc(181px + env(safe-area-inset-bottom))}
  .solo #hint{bottom:calc(225px + env(safe-area-inset-bottom))}
  #desk.solo #toast.show{bottom:calc(218px + env(safe-area-inset-bottom))}
@@ -119,13 +119,13 @@
  .brushTool #layers{min-height:124px}
  .propSlider output{font-size:13px}
 }
-@media(max-width:410px){#letter{margin:0}.actions{gap:0}.home .textbtn b{max-width:15vw}#dock .round{width:27px}#dock .vr{margin:0 2px}#context .choice button{font-size:12px;padding:0 7px}#modes button{width:28px}.wordmark img{width:24px}#tools .tool,#tools .tool[data-tool=frame]{font-size:11px}#dock #scale{min-width:39px}#rackMini{width:36px;right:5px}}
+@media(max-width:410px){.actions{gap:0}.home .textbtn b{max-width:15vw}#dock .round{width:27px}#dock .vr{margin:0 2px}#context .choice button{font-size:12px;padding:0 7px}#modes button{width:28px}.wordmark img{width:24px}#tools .tool,#tools .tool[data-tool=frame]{font-size:11px}#dock #scale{min-width:39px}#rackMini{width:36px;right:5px}}
 @media(max-width:355px){#fit{display:none}.home .textbtn b{max-width:15vw}.actions .round{width:23px}#modes button{width:25px}.wordmark{display:none}#context .choice button{font-size:11.5px;padding:0 6px}}
 .editingNote{font-size:13px;text-align:center;line-height:1.5;padding:8px 0 0;color:#3a675b;word-break:keep-all}
 .piece.target{outline:2px dashed #e79742;outline-offset:1px}
 #rack .piece span{padding:0 1px}
 @media(max-width:650px){.solo.rackOpen #rack{bottom:calc(228px + env(safe-area-inset-bottom))}}
-@media(max-width:650px) and (max-height:670px){.desk #soloBar{bottom:175px}#tools .tool,#tools .tool[data-tool=frame]{height:47px}.desk #dock{bottom:123px}#hint{bottom:164px}.solo #hint{bottom:211px}#desk #objective{bottom:164px}#desk #toast.show{bottom:157px}#desk.solo #toast.show{bottom:204px}}
+@media(max-width:650px) and (max-height:670px){.desk #soloBar{bottom:175px}#tools .tool,#tools .tool[data-tool=frame]{height:47px}.desk #dock{bottom:123px}#hint{bottom:164px}.solo #hint{bottom:211px}#desk #toast.show{bottom:157px}#desk.solo #toast.show{bottom:204px}}
 .rackhead h2{white-space:nowrap}
 @media(max-width:1050px){.rackhead{gap:5px}.rackhead h2{font-size:15px}.rackhead>svg{width:17px}.rackhead .round{width:20px}#nr{padding:1px 6px}}
 @media(max-width:880px){.rackhead h2{font-size:14px}.rackhead{gap:4px}.emptyTray{padding-inline:1px}.rackhead>svg{width:16px}}

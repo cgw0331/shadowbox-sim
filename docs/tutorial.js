@@ -32,7 +32,7 @@ const Tutorial=(()=>{
  function start(){
   if(!current)return;
   stop();
-  state={card:current,request:quest,existing:new Set([...S.layers,...S.tray].map(l=>l.id)),piece:S.solo?.id};
+  state={card:current,existing:new Set([...S.layers,...S.tray].map(l=>l.id)),piece:S.solo?.id};
   put(key,true);
   const hint=byId('hint');
   hint.appendChild(note);hint.classList.add('teaching');main.appendChild(ring);
@@ -63,8 +63,7 @@ const Tutorial=(()=>{
   if(!number)doneTimer=setTimeout(stop,4800)
  }
  function update(){
-  // Let design changes, requests and detailed retouching take precedence.
-  if(state.card!==current||quest!==state.request)return stop();
+  if(state.card!==current)return stop();
   if(note.classList.contains('lessonDone')){if(!S.targetSpread)stop();return}
   ring.hidden=true;
   const onShelf=small()&&main.classList.contains('rackOpen');
@@ -146,7 +145,6 @@ const Tutorial=(()=>{
    hide();stop();
    if(current!==basic)await openCard(basic);
    if(current!==basic)return;
-   quest=null;updateLetter();
    exitSolo(false);cancelPoints();stopOrbit();flatPose();tool='cut';S.home();render();start()
   });
   LessonGuide.lesson(list,stop)

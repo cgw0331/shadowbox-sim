@@ -5,7 +5,7 @@ const adhesives=['종이풀','양면테이프','검은 양면테이프','폼 보
 const steps=[0,.5,1,2.5],bonds=['paste','tape','black','foam'];
 const btn=(id,key,desc,disabled=false)=>'<button id="'+id+'" class="round" title="'+desc+'" aria-label="'+desc+'" '+(disabled?'disabled':'')+'>'+icon(key)+'</button>';
 let current,tool='cut',selected='base',glue=2,resin=1,undo=[],redo=[],sliderStart=null,gesture=null,space=false,toastID,loading=false;
-let muted=false,audio,db,localCache={},savedWorks=[],corners=[],quest=null;
+let muted=false,audio,db,localCache={},savedWorks=[],corners=[];
 const normal=v=>JSON.parse(JSON.stringify(v));
 const makeid=()=>Math.random().toString(36).slice(2,11)+Date.now().toString(36);
 const cur=()=>Assembly.pick()||S.layers.find(l=>l.id===selected)||S.layers[0],base=()=>cur()?.id==='base';
@@ -105,7 +105,7 @@ async function readDraft(id){
  return draft
 }
 async function save(){
- if(!current)return false;updateLetter();
+ if(!current)return false;
  const id=current.id,s=snapState(),canFallback=!!db||!MyArt.own(current);
  rememberDesign(id);
  // Only storage copies carry the timestamp. Project files stay portable.
@@ -155,7 +155,7 @@ async function openCard(d,state=null,fresh=false,remember=true){
    unreadableDrafts.add(d.id)
   }
   if(draft)localCache[d.id]=draft;
-  Tweezers.reset();ShelfTrim.reset();Finder.stop();current=d;corners=[];quest=null;lastMode='cut';S.load(art,d);undo=[];redo=[];flatPose();
+  Tweezers.reset();ShelfTrim.reset();Finder.stop();current=d;corners=[];lastMode='cut';S.load(art,d);undo=[];redo=[];flatPose();
   const chosen=state||draft||starter(d);
   tool='cut';restore({...chosen,solo:null});
   byId('cardName').toggleAttribute?.('data-no-i18n',MyArt.own(d));byId('cardName').textContent=d.title;LessonGuide.opened();Reverse.prewarm();
@@ -277,7 +277,6 @@ function renderContext(){
   paint:EdgePaint.active()?'잘린 가장자리를 따라 그려요 · 우클릭으로 회전':S.back?'뒷면에 색칠해요 · F로 앞면으로 돌아가기':'보이는 표면을 따라 칠해요 · 우클릭으로 회전'
  };
  byId('hint').querySelector('span').textContent=S.compare?'원본을 보고 있어요. 원본 비교를 다시 누르세요':S.orbit?'드래그로 회전 · 도구를 고르면 편집 재개':hints[tool];
- updateLetter();
  let html='';
  if(tool==='free'&&corners.length){
   html='<button id="cancelCut">취소</button><button id="unpoint">'+icon('undo')+'한 점 뒤로</button><button class="active" id="finishCut" '+(corners.length<(openCut()?2:3)?'disabled':'')+'>'+icon('scissors')+(isTray()?'자르기':S.solo?'나누기':'조각 떼기')+'</button>'

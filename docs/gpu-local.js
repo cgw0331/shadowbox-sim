@@ -52,11 +52,17 @@ const LocalGPU=(()=>{
    active={gl,draw};reason='';return true
   }catch{release(gl);return false}
  }
+ function scene(view,items){
+  if(!active?.draw.scene)return null;
+  const {gl,draw}=active;
+  try{return draw.scene(view,items)}
+  catch{fail(gl,gl.isContextLost()?'lost':'failed');return null}
+ }
  function project(...args){
   if(!active)return null;
   const {gl,draw}=active;
   try{return draw(...args)}
   catch{fail(gl,gl.isContextLost()?'lost':'failed');return null}
  }
- return Object.freeze({available,enabled:()=>!!active,reason:()=>reason,set,project})
+ return Object.freeze({available,enabled:()=>!!active,reason:()=>reason,set,project,scene})
 })();

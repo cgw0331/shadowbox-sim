@@ -171,36 +171,13 @@ dialog .cta,dialog .secondary{height:41px;font-size:15px;padding:0 19px}
 @media(max-height:570px) and (min-width:651px){:root{--top:47px;--btm:61px;--head:52px;--center:50%}#tools{left:12px;flex-direction:row;display:grid;grid-template-columns:repeat(2,1fr);width:140px;gap:2px;padding:5px}.tool{height:62px;font-size:12px;gap:0}.tool svg{width:36px}#hint{display:none}.dock{bottom:9px}.prop{display:none}#context{top:4px}#inspector{overflow:auto}}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
-#letter{font-size:14px;gap:6px;margin-right:11px;padding:7px 10px;border-radius:12px}
-#letter svg{width:23px;height:22px}
-#letter:hover,#letter.accepted{background:#eee9d9}
-#letter.gold{color:#955322;background:#ffe6a8}
-#objective{position:absolute;left:var(--center);bottom:79px;transform:translateX(-50%);gap:7px;background:#173f36d9;color:#fff4ce;box-shadow:inset 0 0 0 1px #fff2;border-radius:30px;padding:6px 16px;font-size:14px}
-#objective svg{width:17px;height:17px}
-#objective.stamp{background:#ffdf88;color:#774522}
-#objective:active{transform:translate(-50%,1px)}
-.mail{padding:20px;background:#f7f2df;border-radius:16px;border:1px solid #e6e0c9}
-.mail>span{color:#658576;font-weight:700;font-size:14px}
-.mail h3{font-size:21px;margin:4px 0 10px}
-.mail section{border-top:1.5px dashed #d7d1ba;margin-top:16px;padding-top:12px;display:grid;gap:11px}
-.mail section div{display:flex;gap:9px;align-items:center;font-weight:600}
-.mail .met{color:#21715e}
-.mail i{display:grid;place-items:center;flex:none;width:19px;height:19px;border:1.5px solid #a6a88a;border-radius:6px;background:white}
-.mail .met i{background:#43917b;border-color:transparent;color:white}
-.mail i svg{width:14px;height:14px}
-.seal{position:absolute;top:48%;left:var(--center);background:#fff4dce6;width:140px;height:140px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;transform:translate(-50%,-50%) rotate(-15deg);border:7px double #e87642;box-shadow:0 0 0 5px #ffeed3c7,0 3px 18px #0003;border-radius:50%;color:#bf582b;font-size:21px;animation:popIn 1.8s both;pointer-events:none;z-index:6}
-.seal svg{width:37px;height:37px}
-@keyframes popIn{0%{transform:translate(-50%,-50%) scale(1.8) rotate(-20deg);opacity:0}15%,75%{transform:translate(-50%,-50%) scale(1) rotate(-15deg);opacity:1}100%{opacity:0}}
-@media(max-width:1200px){#letter{padding:5px;margin-right:4px}#letter span{display:none}}
-@media(max-width:1000px){#letter{margin:0;padding:4px}#letter svg{width:20px}}
-@media(max-width:800px){.actions #shelf{display:flex}.actions .round{width:28px}.actions #letter{padding:2px}}
+@media(max-width:800px){.actions #shelf{display:flex}.actions .round{width:28px}}
 @media(max-width:720px) and (min-width:651px){.actions .cta{padding:0 9px}.home .textbtn b{max-width:15vw}nav button{padding:0 10px}}
-@media(max-height:780px){#objective{bottom:65px}}
-@media(max-width:650px){#objective{font-size:13px;bottom:calc(139px + env(safe-area-inset-bottom));padding:4px 10px}.textbtn{margin:0}.home{min-width:0}.home .textbtn b{max-width:19vw}.actions{gap:0}#hint{font-size:12px}.actions .round{width:26px}}
+@media(max-width:650px){.textbtn{margin:0}.home{min-width:0}.home .textbtn b{max-width:19vw}.actions{gap:0}#hint{font-size:12px}.actions .round{width:26px}}
 @media(max-width:410px){header{padding:0 6px}.actions .cta{padding:0 6px}.actions .round{width:25px}nav{margin:0 3px}nav button{width:33px}.wordmark img{width:25px}.home .textbtn b{max-width:17vw}.textbtn{padding:4px 2px;font-size:13px}.textbtn svg:last-child{width:13px}}
 @media(max-width:355px){.wordmark{display:none}}
-.desk:has(#context:not(:empty)):has(#toast.show) #hint,.desk:has(#context:not(:empty)):has(#toast.show) #objective{opacity:0}
+.desk:has(#context:not(:empty)):has(#toast.show) #hint{opacity:0}
 #context:not(:empty)~#toast.show{top:auto;bottom:79px;padding:6px 14px;line-height:17px;font-size:14px}
 @media(max-height:780px){#context:not(:empty)~#toast.show{bottom:65px}}
 @media(max-width:650px){#context:not(:empty)~#toast.show{bottom:calc(139px + env(safe-area-inset-bottom));font-size:13px;padding:4px 10px}}
-@media(max-height:570px) and (min-width:651px){#context:not(:empty)~#toast.show,#objective{bottom:56px}}
+@media(max-height:570px) and (min-width:651px){#context:not(:empty)~#toast.show{bottom:56px}}
