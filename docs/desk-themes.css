@@ -1,0 +1,67 @@
+/* The picker and the work surface use the same artwork. */
+[data-desk-theme="wood"]{--desk-art:url(desk-wood.webp);--desk-color:#885738}
+[data-desk-theme="space"]{--desk-art:url(desk-space.webp);--desk-color:#162243}
+[data-desk-theme="sea"]{--desk-art:url(desk-sea.webp);--desk-color:#276a79}
+#desk:is([data-desk-theme="wood"],[data-desk-theme="space"],[data-desk-theme="sea"]){
+ background:linear-gradient(#0815210a,#0815211c),var(--desk-art) center/cover no-repeat var(--desk-color)
+}
+#desk[data-desk-theme]:not([data-desk-theme="mat"])::before,
+#desk:is([data-desk-theme="space"],[data-desk-theme="sea"]) :is(.grain,#props){display:none}
+#desk[data-desk-theme]:not([data-desk-theme="mat"]) #hint:not(.teaching){
+ background:#10272dcc;padding:4px 12px;border-radius:16px;
+ max-width:calc(100vw - 12px);white-space:normal;text-align:center;word-break:keep-all
+}
+.deskSample{
+ display:block;background:var(--desk-art) center/cover no-repeat var(--desk-color);
+ box-shadow:inset 0 0 0 1px #fff7ea59
+}
+[data-desk-theme="mat"]>.deskSample{
+ background:
+  linear-gradient(90deg,#efffdd40 1px,transparent 1px) center/var(--cell) var(--cell),
+  linear-gradient(#efffdd40 1px,transparent 1px) center/var(--cell) var(--cell),
+  radial-gradient(ellipse at 38% 34%,#579887,#286157)
+}
+#deskBackground{
+ position:fixed;left:var(--leftX);bottom:8px;pointer-events:auto;
+ gap:7px;padding:5px 10px 5px 6px;border-radius:10px;
+ background:#163b35e6;color:#fffbed;font-size:13px;
+ box-shadow:inset 0 0 0 1px #fffbed40,0 2px 5px #102a2d20
+}
+#deskBackground:hover,#deskBackground:focus-visible{background:#123d35;box-shadow:inset 0 0 0 1px #fffbed99}
+#deskBackground .deskSample{width:28px;height:20px;--cell:6px;border-radius:5px}
+#deskBackground svg{width:14px;height:14px}
+#modal:has(#deskOptions){width:min(458px,calc(100vw - 24px));padding:clamp(16px,4vw,24px)}
+#deskOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#deskOptions button{
+ display:flex;flex-direction:column;gap:7px;position:relative;
+ padding:5px 5px 9px;border-radius:14px;font-size:14px;background:#fffdf8;
+ box-shadow:inset 0 0 0 1px #dcd8c9
+}
+#deskOptions button:hover{box-shadow:inset 0 0 0 2px #8fb7a6}
+#deskOptions button[aria-pressed="true"]{background:#e4f2e9;color:#155648;box-shadow:inset 0 0 0 2px var(--teal)}
+#deskOptions .deskSample{width:100%;height:clamp(54px,14dvh,102px);--cell:14px;border-radius:10px}
+#deskOptions svg{display:none}
+#deskOptions button[aria-pressed="true"] svg{
+ display:block;position:absolute;right:11px;top:11px;width:24px;height:24px;
+ background:var(--teal);color:white;stroke-width:3;border:2px solid #fffdf4;border-radius:50%;padding:2px
+}
+#content #deskOptions+p{font-size:13px;line-height:1.5;margin:14px 0 0;text-align:center;text-wrap:balance}
+@media(min-width:1051px) and (min-height:781px){
+ #desk[data-desk-theme]:not([data-desk-theme="mat"]) + #credits a:not(#offlineZip){background:#163b35ce}
+ /* Keep the selector clear of the expanded shelf and rear-view tools. */
+ #desk.largeRack #rack #pieces{max-height:max(var(--row),calc(100dvh - var(--head) - 298px))}
+ #desk.reverse + #credits #deskBackground{bottom:3px;padding-block:2px}
+}
+@media(max-width:1050px),(max-height:780px){
+ #deskBackground{position:static;padding:3px 7px;gap:5px;font-size:12px;min-height:25px;border-radius:8px}
+ #deskBackground .deskSample{width:23px;height:16px}
+}
+@media(max-width:490px){
+ #credits a:not(#offlineZip) span,#deskBackground svg{display:none}
+ #credits a,#credits #offlineZip,#deskBackground{font-size:11px;gap:4px;padding-inline:5px}
+ #deskOptions button{font-size:12px}
+}
+@media(max-width:340px){
+ #credits #offlineZip svg,#deskBackground .deskSample{display:none}
+ #deskOptions button{font-size:11px}
+}

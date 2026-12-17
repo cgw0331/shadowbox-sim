@@ -123,7 +123,7 @@ class Studio {
   const tex=!inkOps.length?source.tex:reuse&&cached.rasterKey===rasterKey?cached.tex:Pieces.raster(source.tex,ops);
   const m={...source,tex,source,token,stock:l.stock,backOps:l.backOps,spec:l.frame,fragment:l.fragment,shaped,shapeKey,rasterKey};
   m.edgeTint=l.edgeInk||(l.id==='base'?'#eadfcb':(l.frame||l.fragment?.frame)?.kind==='frame'?'#ead5a0':'#ffefc6');
-  m.edge=reuse&&cached.edgeTint===m.edgeTint?cached.edge:l.id==='base'&&!l.edgeInk?this.base.edge:colorCopy(tex,m.edgeTint);
+  m.edge=reuse&&cached.edgeTint===m.edgeTint?cached.edge:l.id==='base'&&!shaped&&!l.edgeInk?this.base.edge:colorCopy(tex,m.edgeTint);
   m.edgeBond=l.bond;EdgeInk.bind(m,l,cached);
   if(l.id!=='base')m.shadow=reuse?cached.shadow:softShadow(tex);
   const reliefOps=ops.filter(reliefMode);
@@ -172,7 +172,7 @@ class Studio {
   if(m.bleedView)return m.bleedView;
   // Some legacy mats have an opening larger than the unpadded card.
   // Extend the backing only for those mats. Never resize a relief grid.
-  if(m.field||l.glaze?.length||l.backOps?.length||l.edgeStrokes?.length)return m;
+  if(m.shaped||m.field||l.glaze?.length||l.backOps?.length||l.edgeStrokes?.length)return m;
   const d=this.b,tex=surface(this.w+2*d,this.h+2*d),c=tex.getContext('2d');
   c.save();roundRect(c,0,0,tex.width,tex.height,46);c.clip();
   MatFrame.bleed(c,m.tex,this.w,this.h,d);c.restore();
@@ -559,7 +559,7 @@ class Studio {
   if(this.stroke.length&&apply(this.strokeId||'base')){
    const p=new Path2D(),m=this.sprites.get(this.strokeId);
    this.stroke.forEach(([x,y],i)=>{const q=this.project(m,x,y);if(i)p.lineTo(...q);else p.moveTo(...q)});
-   outline(p,1,this.solo&&tool==='free'&&splitMode==='line');c.beginPath();c.arc(...this.project(m,...this.stroke[0]),4.5/scale,0,TAU);c.fillStyle='#ff9f57';c.fill();c.strokeStyle='#fff';c.lineWidth=1.4/scale;c.stroke()
+   outline(p,1,openCut());c.beginPath();c.arc(...this.project(m,...this.stroke[0]),4.5/scale,0,TAU);c.fillStyle='#ff9f57';c.fill();c.strokeStyle='#fff';c.lineWidth=1.4/scale;c.stroke()
   }else if(this.hover&&apply(this.hover.id||'base')){
    if(tool==='cut'||!lightFace(this.hover.id,this.hover.bondTarget ? .26 : .14)){
     if(this.hover.bondTarget&&!this.hover.path){

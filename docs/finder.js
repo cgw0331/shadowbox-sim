@@ -371,7 +371,7 @@ const Finder=(()=>{
    const batch=browsing&&d.batch;
    const valid=batch?!!d.chosen.length:!!d.preview&&(!S.solo||d.total-d.preview.n>=(isTray()?1:8));
    bar.innerHTML='<button id="traceCancel">취소</button><button id="traceBack" title="선택 한 단계 뒤로">'+icon('undo')+(d.anchors.length?'한 점 뒤로':'되돌리기')+'</button>'+
-     (d.anchors.length?'<button id="traceSeal" '+(d.anchors.length<3?'disabled':'')+'>'+(S.solo?'둘레 닫기':'선 연결')+'</button>':'<button id="traceGo" '+(!valid||d.busy?'disabled':'')+'>'+icon('scissors')+(batch?d.chosen.length+'개 선반에':isTray()?'자르기':S.solo?'조각 나누기':sendToTray?'오려서 선반에':'오려서 겹치기')+'</button>');
+     (d.anchors.length?'<button id="traceSeal" '+(d.anchors.length<3?'disabled':'')+'>'+(S.solo?'둘레 닫기':'선 연결')+'</button>':'<button id="traceGo" '+(!valid||d.busy?'disabled':'')+'>'+icon('scissors')+(batch?d.chosen.length+'개 선반에':(isTray()||shelfWire())?'자르기':S.solo?'조각 나누기':sendToTray?'오려서 선반에':'오려서 겹치기')+'</button>');
    if(S.solo&&d.anchors.length){
     bar.insertAdjacentHTML('beforeend','<button id="traceSlice" '+(d.anchors.length<2?'disabled':'')+'>'+icon('scissors')+'선을 따라 자르기</button>');
     action('traceSlice',sever)

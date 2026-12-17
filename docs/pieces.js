@@ -197,7 +197,7 @@ const Pieces = (() => {
 
   function apply(state,op,fork) {
     const {mode,points}=op;
-    if (!points?.length) return;
+    if (!points?.length && !(mode==='trim'&&op.mask)) return;
     const pigment=mode==='paint'||mode==='unpaint';
     const key=pigment?'ink':'removed';
     if (!state[key]) {
@@ -209,7 +209,11 @@ const Pieces = (() => {
     c.save();
     c.fillStyle=c.strokeStyle=pigment && /^#[0-9a-f]{6}$/i.test(op.color) ? op.color : '#000000';
     c.globalCompositeOperation=mode==='restore'||mode==='unpaint'?'destination-out':'source-over';
-    if (mode==='inside'||mode==='outside') {
+    if(mode==='trim'&&op.mask){
+      // A split can remove a region with holes. Record the exact removed
+      // pixels in the same reversible plane as hand-trimmed strokes.
+      SurfaceBrush.pigment(c,op.mask);
+    } else if (mode==='inside'||mode==='outside') {
       lasso(c,points,mode==='outside');
     } else {
       const radius=Number.isFinite(op.radius)?Math.max(.25,op.radius):8;

@@ -151,7 +151,8 @@ const PlanDraw=(()=>{
   text(c,externalCount?t('원본별 재단','Cut by source'):t('카드별 재단','Card map'),11,15,6.6,ink,800);
   text(c,countText(plan),199,15,externalCount?4.7:6,green,800,'right',122);
   text(c,plan.title,11,24,3.7,soft,600,'left',externalCount?94:116);
-  const baseText=t('바탕 1장  +  재단 '+(count-1)+'장','1 base  +  '+(count-1)+' to cut');
+  const baseText=plan.trimmed?t('배경 포함 재단 '+count+'장',count+' to cut including backing'):
+   t('바탕 1장  +  재단 '+(count-1)+'장','1 base  +  '+(count-1)+' to cut');
   const extras=externalCount?t('  +  외부 '+externalCount+'장','  +  '+externalCount+' extra'):'';
   text(c,baseText+extras,199,24,3.65,soft,600,'right');
   rule(c,11,29,199,29,green,.46);

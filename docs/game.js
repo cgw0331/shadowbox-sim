@@ -205,8 +205,38 @@ function finishCutEdge(l){
  l.rev=makeid()
 }
 const cutPlane=()=>Assembly.pick()||S.layers[0],cutCoords=(x,y)=>S.pos(x,y,cutPlane());
-const openCut=()=>S.solo&&tool==='free'&&splitMode==='line';
-const cutPoint=p=>S.solo?p.map(Math.round):[clamp(Math.round(p[0]),0,S.w),clamp(Math.round(p[1]),0,S.h)];
+// The backing keeps its identity and origin: only its silhouette is editable.
+// Cutting a copy from the original artwork stays available when locked.
+const editingBase=()=>!S.solo&&base()&&!!S.layers[0]?.cutUnlocked;
+const cuttingPaper=()=>tool==='free'&&(!!S.solo||editingBase());
+const openCut=()=>cuttingPaper()&&splitMode==='line';
+const cutPoint=p=>cuttingPaper()?p.map(Math.round):[clamp(Math.round(p[0]),0,S.w),clamp(Math.round(p[1]),0,S.h)];
+const shapeEdit=op=>['inside','outside','erasePart','trim','restore'].includes(op.mode);
+function toggleBaseCut(){
+ if(S.solo||gesture||ShelfTrim.pending())return;
+ const card=S.layers[0],unlock=!card.cutUnlocked;
+ cancelPoints();ShelfTrim.reset();stopOrbit();if(S.back)Reverse.leave();main.classList.remove('panel','rackOpen');
+ edit(()=>{
+  selected='base';S.focusUntil=0;
+  if(unlock){
+   card.cutUnlocked=true;
+   if(tool!=='free'){tool='trim';modes.trim='trim'}
+   if(splitMode==='wire')splitMode='loop'
+  }else delete card.cutUnlocked
+ });
+ reveal();sound();
+ toast(unlock?'배경 재단을 열었어요. 다듬기나 자유 재단으로 오려 보세요.':'배경 카드의 모양을 잠갔어요.')
+}
+function restoreBaseCut(){
+ if(!editingBase()||gesture||ShelfTrim.pending())return;
+ cancelPoints();ShelfTrim.reset();
+ edit(()=>{
+  const card=S.layers[0];
+  card.ops=(card.ops||[]).filter(op=>!shapeEdit(op));
+  card.rev=makeid();S.focusUntil=0
+ });
+ sound();toast('배경 카드의 원래 윤곽을 복원했어요.')
+}
 const edgeTool=()=>tool==='press'&&modes.press==='edge';
 let modes={trim:'trim',press:'raise',paint:'paint'};
 let spot=true;
@@ -224,6 +254,7 @@ function chooseTool(t){
  cancelPoints();stopOrbit();main.classList.remove('panel','rackOpen');
  if(Assembly.editing()&&(['cut','free'].includes(t)||S.single))S.home();
  if(t==='frame'||t==='border'){render();frameDialog(t);return}
+ if(t==='free'&&editingBase()&&splitMode==='wire')splitMode='loop';
  if(t!=='move')Tweezers.reset();
  if(t==='bend')BendTool.enter();
  tool=t;S.focusUntil=0;sound();render()
@@ -277,24 +308,31 @@ function renderContext(){
  const ctx=byId('context');ctx.innerHTML='';
  const hints={
   cut:S.solo?'겹치는 도안이나 떨어진 파편을 눌러 나누세요':'눌러서 오리기 · 우클릭 드래그로 회전',
-  free:S.solo?(corners.length?'점을 더 찍거나 나누기를 누르세요':openCut()?'조각 한쪽 끝에서 반대쪽 끝까지 그으세요':'오려낼 부분을 둘러 그리세요'):corners.length?'시작점을 누르거나 조각 떼기를 눌러 주세요':'둘러 그리거나 꼭짓점을 하나씩 찍어 보세요',
+  free:cuttingPaper()?(corners.length?corners.length<(openCut()?2:3)?'점을 더 찍어 주세요':'자르기 또는 Enter로 결과 미리보기':openCut()?'조각을 가로질러 그리거나 양쪽에 점을 찍으세요':'오려낼 부분을 둘러 그리세요'):corners.length?'시작점을 누르거나 조각 떼기를 눌러 주세요':'둘러 그리거나 꼭짓점을 하나씩 찍어 보세요',
   move:Tape.locked(cur())?'고정된 조각 · 접착을 풀면 옮길 수 있어요':!S.solo&&Assembly.grouped(cur())?'묶음 이동 · 연결을 골라 테이프를 뗄 수 있어요':Tweezers.active()?'핀셋 고정 · 아무 곳이나 끌어 미세 이동 · 방향키 1px':S.solo&&!Assembly.editing()?'선반의 다른 조각을 가져와 붙이세요':'조각 드래그 · 방향키 1px · Shift + 방향키 10px',
   glue:S.solo&&!Assembly.editing()?'위에서 재료를 고르고 선반의 조각을 누르세요':'조각을 누르면 바로 아래 받침에 고정 · '+adhesives[glue]+' '+steps[glue].toFixed(1)+' mm',
   resin:spot?(resin?'빛을 줄 곳만 칠하세요 · 우클릭으로 기울여 광택 확인':'문지른 곳의 레진만 지워요'):(resin?'한 번 누르면 그 종이 전체를 코팅해요':'한 번 누르면 그 종이의 레진이 모두 지워져요'),
-  trim:lasso()?'둘러 그려 잘라내기 · Shift + 클릭으로 파편 삭제':'가장자리를 문지르세요 · Shift + 클릭으로 파편 삭제',
+  trim:editingBase()?'배경 카드 다듬는 중 · 안쪽 제거로 구멍을 낼 수 있어요':lasso()?'둘러 그려 잘라내기 · Shift + 클릭으로 파편 삭제':'가장자리를 문지르세요 · Shift + 클릭으로 파편 삭제',
   bend:tool==='bend'?BendTool.hint():'',
   press:modes.press==='unpress'?'문지른 곳의 엠보싱만 지워요':S.back?'앞면 미리보기에서 위치를 확인하며 뒷면을 눌러 보세요':edgeTool()?'조각 끝을 누르거나 쓸어 주세요 · 우클릭으로 회전':'둥근 펜으로 문지르세요 · 우클릭으로 회전',
   paint:EdgePaint.active()?'잘린 가장자리를 따라 그려요 · 우클릭으로 회전':S.back?'뒷면에 색칠해요 · F로 앞면으로 돌아가기':'보이는 표면을 따라 칠해요 · 우클릭으로 회전'
  };
  byId('hint').querySelector('span').textContent=S.compare?'원본을 보고 있어요. 원본 비교를 다시 누르세요':S.orbit?'드래그로 회전 · 도구를 고르면 편집 재개':hints[tool];
  let html='';
+ const cutButton=()=>'<button class="active" id="finishCut" '+(corners.length<(openCut()?2:3)?'disabled':'')+'>'+icon('scissors')+(cuttingPaper()?'자르기':'조각 떼기')+'</button>';
  if(tool==='free'&&corners.length){
-  html='<button id="cancelCut">취소</button><button id="unpoint">'+icon('undo')+'한 점 뒤로</button><button class="active" id="finishCut" '+(corners.length<(openCut()?2:3)?'disabled':'')+'>'+icon('scissors')+(isTray()?'자르기':S.solo?'나누기':'조각 떼기')+'</button>'
- }else if(S.solo&&(tool==='free'||tool==='cut')){
-  if(tool==='free')html=Object.entries({line:'선으로 자르기',loop:'둘러 오리기',wire:'자석 올가미'}).map(([k,v])=>'<button data-split="'+k+'" class="'+(splitMode===k?'active':'')+'">'+v+'</button>').join('');
+  html='<button id="cancelCut">취소</button><button id="unpoint">'+icon('undo')+'한 점 뒤로</button>'+cutButton()
+ }else if(cuttingPaper()||S.solo&&tool==='cut'){
+  if(tool==='free'){
+   const modes={line:'선으로 자르기',loop:'둘러 오리기'};
+   if(S.solo)modes.wire='자석 올가미';
+   html=Object.entries(modes).map(([k,v])=>'<button data-split="'+k+'" aria-pressed="'+(splitMode===k)+'" class="'+(splitMode===k?'active':'')+'">'+v+'</button>').join('');
+   if(splitMode!=='wire')html+=cutButton()
+  }
   else html='<button class="active">도안 재단</button><button id="switchFree">자유 재단</button><button data-split="wire">자석 올가미</button>'
  }else if(tool==='free'||tool==='cut'){
   html='<button data-dest="tray" class="'+(sendToTray?'active':'')+'">'+icon('rack')+'선반에 두기</button><button data-dest="card" class="'+(!sendToTray?'active':'')+'">'+icon('layers')+'바로 겹치기</button>'
+  if(tool==='free'&&!base()&&!cur().hidden)html+='<button id="cutLayer">선으로 자르기</button>'
  }else if(tool==='glue'){
   html=bondChoices(glue,'data-option')+'<button id="tune" aria-label="붙이기 설정">'+icon('tune')+'</button>'
  }else if(tool==='resin'){
@@ -319,6 +357,11 @@ function renderContext(){
  action('cancelCut',()=>{cancelPoints();renderContext()});
  action('unpoint',()=>{corners.pop();refreshPoints()});action('finishCut',finishPolygon);
  action('switchFree',()=>chooseTool('free'));
+ action('cutLayer',()=>{
+  if(gesture||base()||S.solo)return;
+  splitMode='line';openSolo(cur());
+  if(tool!=='free')chooseTool('free')
+ });
  ctx.querySelectorAll('[data-split]').forEach(el=>el.onclick=()=>{
   if(splitMode===el.dataset.split&&tool==='free')return;
   splitMode=el.dataset.split;tool='free';cancelPoints();sound();render()
@@ -354,6 +397,10 @@ function renderContext(){
   Assembly.bar();
   action('backToCard',()=>exitSolo());action('soloAction',()=>isTray()?place(S.solo):park(S.solo))
  }
+ if(tool==='free'&&!Finder.active()){
+  byId('undo').disabled=!corners.length&&!undo.length;
+  byId('redo').disabled=!!corners.length||!redo.length
+ }
  if(!ShelfTrim.pending())Finder.context();
  ShelfTrim.context();LessonGuide.sync()
 }
@@ -367,13 +414,14 @@ function renderProperties(){
  }
  if(tool==='glue'){bondPanel(box);return}
  if(tool==='move'){Tweezers.panel(box);LessonGuide.controls(box);return}
- if(S.solo&&(tool==='free'||tool==='cut')){
-  if(isTray()){
-   box.innerHTML='<div class="propTitle">선반에서 다듬기</div><p>'+(tool==='cut'?'분리할 도안이나 떨어진 부분을 누르세요.':openCut()?'바깥에서 바깥까지 선을 긋거나 두 점을 찍고 자르세요.':'다듬을 부분을 둘러 그리거나 점을 찍어 닫으세요.')+'</p><p>자른 뒤 남길 쪽을 골라요. 여러 번 다듬을 땐 먼저 <b>기준점 찍기</b>로 남길 곳을 표시하세요.</p>';
-   edgeSwitch(box);return
-  }
-  const note=tool==='cut'?'조각 안에 다른 도안이 있으면 그 부분을 눌러 떼어낼 수 있어요. 떨어진 파편도 따로 꺼낼 수 있어요.':openCut()?'조각 바깥에서 시작해 반대쪽 바깥까지 드래그하세요. 두 점을 찍고 나누기를 누르면 직선으로 잘려요.':'오려낼 부분을 둘러 그리거나 꼭짓점을 찍은 뒤 나누기를 누르세요.';
-  box.innerHTML='<div class="propTitle">'+'조각 나누기'+'</div><p>'+note+'</p><p>'+(Assembly.editing()?'선택한 한 겹만 오려요. 원래 묶음과 떼어낸 조각은 따로 남아요.':'한 조각은 카드에 남고 나머지는 선반으로 가요.')+'</p>'+(tool==='free'?'<p>'+(openCut()?'가장 큰 두 조각만 남겨요.':'안쪽과 바깥쪽에서 가장 큰 조각을 하나씩 남겨요.')+' 떨어진 파편은 자동으로 정리해요.</p>':'');
+ if(cuttingPaper()||S.solo&&tool==='cut'){
+  const note=tool==='cut'?'분리할 도안이나 떨어진 부분을 누르세요.':openCut()?'조각 바깥에서 반대쪽 바깥까지 선을 긋거나 두 점을 찍고 자르기를 누르세요.':'오려낼 부분을 둘러 그리거나 점을 찍고 자르기를 누르세요.';
+  const title=editingBase()?'배경 카드 재단':isTray()?'선반에서 다듬기':'조각 재단';
+  box.innerHTML='<div class="propTitle">'+title+'</div><p>'+note+'</p>';
+  if(cuttingPaper()||isTray()){
+   box.innerHTML+='<p>재단 미리보기에서 한쪽만 남기거나 두 조각을 모두 보관할 수 있어요.</p>';
+   if(isTray())box.innerHTML+='<p>기준점을 찍으면 그쪽을 먼저 선택해요.</p>'
+  }else box.innerHTML+='<p>한 조각은 카드에 남고 나머지는 선반으로 가요.</p>';
   edgeSwitch(box);return
  }
  if(tool==='free'||tool==='cut'){edgeSwitch(box);return}
@@ -385,6 +433,7 @@ function renderProperties(){
  if(EdgePaint.active())html+=EdgePaint.tools()+'<div class="propTitle edgeDetail">직접 칠하기</div>';
  else if(!S.back)html+='<div class="propTitle">'+title+'</div>';
  if(tool==='paint')html+='<div id="swatches">'+palette.map(col=>'<button title="'+col+'" class="swatch '+(col===ink?'chosen':'')+'" data-ink="'+col+'" style="background:'+col+'"></button>').join('')+'<label id="customInk" title="직접 색 고르기">'+icon('plus')+'<input type="color" value="'+ink+'" aria-label="직접 색 고르기" id="color"></label></div>';
+ if(tool==='trim'&&!S.solo&&base())html+='<p class="baseNote">'+(editingBase()?'배경만 다듬어요. 안쪽 제거로 구멍을 내거나 바깥 제거로 원하는 윤곽을 남기세요.':'배경 카드를 다듬으려면 레이어의 자물쇠를 풀어 주세요.')+'</p>';
  if(!lasso())html+=slider('size','반경',1,tool==='press'?240:120,sizes[tool],'px');
  else html+='<p>선을 그리면 양 끝이 연결돼요. 떨어진 파편은 Shift를 누르고 클릭해 지워요.</p>';
  if(tool==='resin')html+='<p>'+(resin?'점을 찍거나 선을 그려요. 처음 누른 종이 안에서만 반짝여요.':'전체 코팅 위에서도 원하는 부분만 지울 수 있어요.')+'</p>';
@@ -540,6 +589,10 @@ canvas.ondrop=e=>{
 function select(l,flash=false){
  if(!l)return;
  if(S.solo&&S.solo!==l)exitSolo(false);
+ if(!S.solo&&selected!==l.id&&tool==='free'){
+  cancelPoints();
+  if(l.cutUnlocked&&splitMode==='wire')splitMode='loop'
+ }
  selected=l.id;if(tool==='bend')BendTool.selectLayer();if(flash)highlight(l);
  render()
 }
@@ -553,9 +606,14 @@ function renderLayers(){
   el.className='layer'+(l.id===selected?' picked':'')+(l.hidden?' buried':'');
   el.draggable=i!==0;
   let label=l.hidden?'표시':'숨기기';
-  el.innerHTML=icon(i?'grip':'lock')+'<canvas width="100" height="100" class="thumb"></canvas><button class="layername"><b></b><small>'+(i?bondLabel(l):'고정')+'</small></button>'+(i?'<button class="round" title="'+label+'" aria-label="'+label+'">'+icon(l.hidden?'hidden':'eye')+'</button>':'');
+  const lock=btn('baseLock',l.cutUnlocked?'unlocked':'lock',l.cutUnlocked?'배경 카드 잠그기':'배경 카드 잠금 해제');
+  el.innerHTML=(i?icon('grip'):lock)+'<canvas width="100" height="100" class="thumb"></canvas><button class="layername"><b></b><small>'+(i?bondLabel(l):l.cutUnlocked?'재단 가능':'잠김')+'</small></button>'+(i?'<button class="round" title="'+label+'" aria-label="'+label+'">'+icon(l.hidden?'hidden':'eye')+'</button>':'');
   PieceNames.stackLabel(el.querySelector('b'),l);S.thumbnail(l,el.querySelector('canvas'));holder.appendChild(el);
   el.onclick=()=>{select(l,true);sound()};
+  if(!i){
+   el.classList.toggle('baseOpen',!!l.cutUnlocked);
+   el.querySelector('#baseLock').onclick=e=>{e.stopPropagation();toggleBaseCut()}
+  }
   if(i)el.onpointerdown=e=>{if(e.button===0&&e.shiftKey){e.preventDefault();removeWhole(l)}};
   if(i){
    el.querySelector('.round').setAttribute('aria-label',PieceNames.display(l)+' '+label);
@@ -571,7 +629,12 @@ function renderLayers(){
  holder.scrollTop=old;
  byId('settings').innerHTML='<div class="keyline">'+icon('height')+'층간 간격<strong id="gap"></strong></div><div class="controlRow">'+btn('lower','minus','간격 줄이기')+'<input id="height" aria-label="층간 간격 mm" type="range" min="0" max="5" step="0.1" value="'+cur().gap+'" '+(base()?'disabled':'')+'>'+btn('higher','plus','간격 늘리기')+'</div><div class="bar">'+btn('raise','up','한 층 위로',base()||S.layers.at(-1)===cur())+btn('sink','down','한 층 아래로',base()||S.layers[1]===cur())+'<i class="vr"></i>'+btn('copy','copy','조각 복제',base())+btn('del','trash','조각 삭제',base())+'</div>';
  byId('settings').insertAdjacentHTML('beforeend','<div class="layerActions"><button id="solo" '+(base()?'disabled':'')+'>'+icon('solo')+'크게 편집</button><button id="putAway" '+(base()?'disabled':'')+'>'+icon('rack')+'선반으로</button></div>');
- action('solo',()=>openSolo(cur()));action('putAway',()=>park(cur()));
+ if(base()){
+  const open=editingBase(),row=byId('settings').querySelector('.layerActions');
+  row.innerHTML='<button id="baseEdit">'+icon(open?'lock':'unlocked')+(open?'다시 잠그기':'잠금 해제')+'</button>'+
+   '<button id="baseReset" '+(!open||!cur().ops?.some(shapeEdit)?'disabled':'')+'>'+icon('refresh')+'윤곽 복원</button>';
+  action('baseEdit',toggleBaseCut);action('baseReset',restoreBaseCut)
+ }else{action('solo',()=>openSolo(cur()));action('putAway',()=>park(cur()))}
  Depth.controls(cur());syncHeight();Tape.controls(cur());
  if(!Finder.active())MyArt.paperControl(byId('settings'),base());
  const h=byId('height');
@@ -635,13 +698,14 @@ function removeWhole(l){
 function removeSelected(){removeWhole(cur())}
 function removeAt(x,y){
  const l=S.atLayer(x,y);
- if(!l||l.id==='base'){toast('배경은 고정돼 있어요.',1100);return}
+ if(!l)return;
+ if(l.id==='base'&&!editingBase()){toast('배경 카드를 다듬으려면 레이어의 자물쇠를 풀어 주세요.',1800);return}
  if(!S.solo&&Assembly.owner(l)!==l){removeWhole(Assembly.owner(l));return}
  const [u,v]=S.pixel(x,y,l);
  if(Pieces.disconnect(S.sprite(l).tex,u,v)){
   edit(()=>{(l.ops||=[]).push({mode:'erasePart',points:[[Math.floor(u),Math.floor(v)]]});l.rev=makeid();clearHover()});
   sound('cut');toast('파편만 지웠어요. · Ctrl/⌘ Z로 복구',1400)
- }else removeWhole(l)
+ }else if(l.id==='base')toast('마지막 배경 조각은 지울 수 없어요.');else removeWhole(l)
 }
 function duplicate(l){
  if(ShelfTrim.picking()||gesture||!l||l.id==='base'||!capacity(Assembly.members(l).length))return;
@@ -695,11 +759,11 @@ function cut(m,free=false){
  sound('cut')
 }
 function drawCut(points,polygon=false,forceLine=false){
- if(S.solo){
+ if(S.solo||cuttingPaper()){
   if(points.length<2)return;
   const [x,y]=points[0],[u,v]=points.at(-1);
   const closed=!forceLine&&(!openCut()||(points.length>3&&Math.hypot(u-x,v-y)*S.unit<10));
-  const m=S.sprite(Assembly.pick());
+  const m=S.sprite(cutPlane());
   let parts=Recut.byStroke(m,points,closed);
   // If the pointer just missed the rim, continue the two end segments a little.
   if(!closed&&!parts){
@@ -879,7 +943,11 @@ action('turn',()=>{S.auto=false;S.compare=false;S.orbit=!S.orbit;if(S.orbit&&!S.
 action('orbit',()=>{S.auto=!S.auto;S.orbit=false;S.orbitTime=Math.asin(clamp(S.yaw/.88,-1,1))/.73;render()});
 action('spread',()=>{stopOrbit();S.targetSpread=1-S.targetSpread;if(S.targetSpread&&Math.abs(S.yaw)<.56){S.yaw=-.8;S.pitch=-.18}render();sound()});
 action('compare',()=>{S.compare=!S.compare;clearHover();render()});
-action('undo',()=>{if(!ShelfTrim.cancel()&&!Finder.shortcut('z',true))travel(undo,redo)});action('redo',()=>travel(redo,undo));
+action('undo',()=>{
+ if(gesture||ShelfTrim.cancel()||Finder.shortcut('z',true))return;
+ if(tool==='free'&&corners.length){corners.pop();refreshPoints();return}
+ travel(undo,redo)
+});action('redo',()=>travel(redo,undo));
 function zoomLabel(){
  byId('scale').title=S.zoom>1?'휠 누르고 드래그로 화면 이동 · 클릭하면 100%':'휠로 확대 · 휠 누르고 드래그로 화면 이동';
  byId('scale').textContent=Math.round(S.zoom*100)+'%';byId('minus').disabled=S.zoom<=1;byId('plus').disabled=S.zoom>=5}
@@ -917,7 +985,11 @@ function cancelAction(){
 function refreshPoints(){S.strokeId=cutPlane().id;S.stroke=corners.slice();S.request();renderContext()}
 function finishPolygon(){
  if(corners.length<(openCut()?2:3))return;
- const path=corners.slice();corners=[];refreshPoints();drawCut(path,true)
+ if(gesture||ShelfTrim.picking()||S.orbit||S.compare)return;
+ const path=corners.slice();
+ // A missed edge should leave the line editable for a retry.
+ if(cuttingPaper()){drawCut(path,true,openCut());return}
+ corners=[];refreshPoints();drawCut(path,true)
 }
 function addPoint(p){
  const point=cutPoint(p);
@@ -1064,7 +1136,12 @@ function beginGesture(e){
    let m=S.sprite(cur()),[u,v]=S.pixel(x,y,cur()),pad=lasso()?100:sizes.trim+6;
    if(u>-pad&&v>-pad&&u<m.w+pad&&v<m.h+pad)target=cur()
   }
-  if(!target||target.id==='base'&&tool==='trim'){
+  if(tool==='trim'&&editingBase()){
+   const card=S.layers[0],[u,v]=S.pixel(x,y,card),pad=lasso()?Infinity:sizes.trim+6;
+   target=u>=-pad&&v>=-pad&&u<S.w+pad&&v<S.h+pad?card:null
+  }
+  if(!target||target.id==='base'&&tool==='trim'&&!editingBase()){
+   if(target?.id==='base'){gesture=null;toast('배경 카드를 다듬으려면 레이어의 자물쇠를 풀어 주세요.');return}
    if(!l){Object.assign(gesture,{type:'pan',initial:[...S.pan]});return}
    gesture=null;toast(edgeTool()?'누를 조각을 선택하거나 선반에서 열어 주세요.':'다듬을 조각을 선택하거나 선반에서 열어 주세요.');return
   }
@@ -1088,7 +1165,8 @@ function beginGesture(e){
   else if(tool!=='resin')(target.ops||=[]).push(op);
   extendBrush(gesture,x,y);return
  }
- if(tool==='free'&&(S.solo||S.atBase(p))){
+ if(tool==='free'&&(cuttingPaper()||S.atBase(p))){
+  canvas.focus({preventScroll:true});
   gesture.type='cut';S.strokeId=cutPlane().id;S.stroke=corners.slice();addPoint(p);return
  }
  if(Tweezers.active()&&S.ports.has(cur().id)){
@@ -1157,15 +1235,15 @@ function movePointer(e){
  else if(brushTool()){
   let l=S.back?Reverse.hit(x,y):edgeTool()?edgeTarget(x,y,hit):['paint','press','resin'].includes(tool)?hit:Assembly.pick()||hit;
   if(tool==='trim'&&(!l||l.id==='base'))l=cur();
-  brushIndicator(l,x,y);canvas.style.cursor='crosshair';S.request()
+  brushIndicator(tool==='trim'&&editingBase()?S.layers[0]:l,x,y);canvas.style.cursor='crosshair';S.request()
  }else if(tool==='cut'){
   const m=S.findMask(S.pos(x,y,hit||S.layers[0]));
   if(S.solo){if(hit)label=(m?.name||'파편')+' 나누기'}
   else if(m){hover={path:m.path,id:hit?.id||'base'};label=m.name+' 오리기'}
   canvas.style.cursor=(S.solo?hit:m)?'pointer':S.zoom>1?'grab':'default'
  }else if(tool==='free'){
-  canvas.style.cursor=S.solo||S.atBase(p)?'crosshair':'default';
-  if(corners.length){S.stroke=corners.slice();if(S.solo||S.atBase(p))addPoint(p);S.request()}
+  canvas.style.cursor=cuttingPaper()||S.atBase(p)?'crosshair':'default';
+  if(corners.length){S.stroke=corners.slice();if(openCut()?corners.length===1:S.solo||S.atBase(p))addPoint(p);S.request()}
  }else{
   const l=hit;
   if(l&&(l.id!=='base'||tool==='resin')){
@@ -1202,10 +1280,15 @@ function finishGesture(e){
   if(e.pointerType==='touch')S.brush=null
  }else if(g.type==='cut'){
   if(corners.length||(Math.hypot(x-g.x,y-g.y)<4&&S.stroke.length<6)){
-   if(corners.length>=3&&Math.hypot(p[0]-corners[0][0],p[1]-corners[0][1])*S.unit<13){if(openCut())corners.push(corners[0]);finishPolygon()}
+   if(!openCut()&&corners.length>=3&&Math.hypot(p[0]-corners[0][0],p[1]-corners[0][1])*S.unit<13)finishPolygon()
    else {corners.push(cutPoint(p));sound();refreshPoints()}
   }else{
-   addPoint(p);let points=S.stroke;S.stroke=[];drawCut(points)
+   addPoint(p);
+   if(cuttingPaper()){
+    corners=S.stroke.slice();refreshPoints()
+   }else{
+    const points=S.stroke;S.stroke=[];drawCut(points)
+   }
   }
  }else if(g.type==='drag'){
   if(g.fine)Tweezers.hide();
@@ -1232,7 +1315,7 @@ for(const [type,handler] of [['pointermove',movePointer],['pointerup',finishGest
   if(e.target!==canvas&&gesture?.type==='rotate'&&gesture.id===e.pointerId)handler(e)
  },true)
 }
-canvas.addEventListener('pointerleave',()=>{if(!gesture){Finder.leave();clearHover()}});
+canvas.addEventListener('pointerleave',()=>{if(!gesture){if(corners.length)S.stroke=corners.slice();Finder.leave();clearHover()}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('contextmenu',e=>{if(gesture?.type==='rotate')e.preventDefault()},true);
 main.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
@@ -1244,6 +1327,9 @@ canvas.addEventListener('wheel',e=>{
 document.addEventListener('keydown',e=>{
  if(modal.open||!S.ready||e.target.tagName==='SELECT')return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+ if(!gesture&&k==='enter'&&!mod&&!S.orbit&&!S.compare&&!e.target.closest?.('button,input,textarea,[contenteditable]')&&(ShelfTrim.pending()||tool==='free'&&corners.length)){
+  e.preventDefault();if(!e.repeat){if(ShelfTrim.pending())ShelfTrim.confirm();else finishPolygon()}return
+ }
  if(!gesture&&ShelfTrim.shortcut(k,mod)){e.preventDefault();return}
  if(!gesture&&!S.orbit&&!S.compare&&!main.matches('.panel,.rackOpen')&&!(e.shiftKey&&mod)&&Finder.shortcut(k,mod)){e.preventDefault();return}
  if(k==='escape'){
@@ -1258,6 +1344,9 @@ document.addEventListener('keydown',e=>{
  if(gesture)return;
  if(k==='f2'&&!mod&&!e.altKey&&!e.repeat&&!['INPUT','TEXTAREA'].includes(e.target.tagName)){
   e.preventDefault();PieceNames.shortcut(e.target);return
+ }
+ if(corners.length&&tool==='free'&&(k==='backspace'||k==='delete'||mod&&k==='z'&&!e.shiftKey)){
+  e.preventDefault();corners.pop();refreshPoints();return
  }
  if(Tweezers.key(e,k)){e.preventDefault();return}
  if(k==='t'&&!mod&&!e.repeat&&!e.altKey&&!['INPUT','TEXTAREA'].includes(e.target.tagName)){Tape.quick();return}
@@ -1293,10 +1382,11 @@ MyArt.listen();ExternalArt.listen();
 action('choose',deckSelect);
 action('help',()=>{
  const info=[
-  ['cut','선반에서 다듬기','선반 조각을 열고 선, 둘레, 자석 올가미로 재단하세요. 남길 쪽을 골라 선택만 남기기를 누르면 빗금 친 부분은 사라져요. 기준점을 먼저 찍으면 매번 그쪽을 남겨요. 선반 왼쪽 위 복제 버튼으로 여분도 만들 수 있어요.'],
+  ['cut','선반에서 다듬기','조각을 열고 선이나 둘레를 그린 뒤 자르기를 누르세요. 기준점을 찍어 두면 그쪽을 먼저 선택해요. 자석 올가미도 쓸 수 있어요.'],
+  ['trim','배경 카드 재단','레이어 맨 아래 배경 카드의 자물쇠를 푸세요. 다듬기의 안쪽 제거로 구멍을 뚫거나 바깥 제거로 윤곽을 남길 수 있어요. 작업을 마치면 다시 잠그세요.'],
   ['cut','내 그림 재단','상단에서 내 그림을 불러오거나 파일을 끌어 놓으세요. 파츠 추천은 색 경계로 조각을 찾아요. 여러 개 오리기로 필요한 파츠만 골라 선반에 담으세요. 하나씩 다듬을 때는 추가와 제외를 눌러 클릭하거나 붓으로 다듬어요. 자석 올가미는 경계를 따라 점을 찍고 시작점을 누르면 닫혀요.'],
   ['cut','자동 재단','눌러서 오린 조각은 선반에 모여요. 바로 겹치기를 고르면 곧바로 카드에 올라가요.'],
-  ['free','자유 재단','카드에서는 원하는 부분을 둘러 오려요. 조각을 열고 선으로 나누면 가장 큰 두 조각을 남겨요. 둘러 오리면 안팎에서 가장 큰 조각을 하나씩 남겨요. 떨어진 파편은 자동으로 정리해요.'],
+  ['free','자유 재단','선을 긋거나 점을 찍은 뒤 자르기를 누르세요. 미리보기에서 남길 쪽을 고르고 선택만 남기기 또는 둘 다 보관을 선택한 뒤 재단 확정을 누르세요.'],
   ['move','카드 중력','아래쪽 중력을 켜면 놓은 종이가 카드 면으로만 내려앉아요. 테이프 두께는 유지돼요. 끄면 조각을 움직여도 현재 높이가 고정돼요. 정밀하게 옮길 땐 핀셋을 쓰세요.'],
   ['move','밀착과 자동 받침','다른 곳에 있는 높은 조각은 무시하고 겹친 종이 위에 올려요. 밀착은 선택한 층을, 전체 밀착은 모든 층을 종이풀 0 mm로 바꿔요. 휘어 있는 부분과 엠보싱은 유지해요.'],
   ['bend','구부리기 (B)','조각을 고르고 볼록하게 만들 곳을 눌러요. 점을 위로 끌면 솟고 아래로 끌면 들어가요. 원 가장자리의 손잡이로 넓이를 바꾸세요. 다른 곳을 눌러 점을 더하거나 점 이동으로 위치를 바꿀 수 있어요. Delete로 선택한 점만 지워요.'],

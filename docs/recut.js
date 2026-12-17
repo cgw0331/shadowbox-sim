@@ -151,7 +151,7 @@ const Recut=(()=>{
 })();
 
 function splitPiece(parts,keepFirst=tool==='free'&&splitMode==='line',onCut=null,saveBoth=false){
- const l=Assembly.pick();if(!l)return;
+ const l=Assembly.pick()||(cuttingPaper()&&editingBase()?S.layers[0]:null);if(!l)return;
  const grouped=Assembly.editing(),whole=!grouped&&isTray(l);
  if(parts&&tool!=='free'&&!saveBoth)parts=SplitLine.regions(S.sprite(l).tex,parts,!isTray());
  const useful=parts||[];
@@ -159,7 +159,8 @@ function splitPiece(parts,keepFirst=tool==='free'&&splitMode==='line',onCut=null
  if(useful.length!==2||useful.some(p=>(p.core??p.area)<minimum)){
   toast(tool==='cut'?'이곳은 자유 재단으로 나눠 보세요.':splitMode==='line'?'한쪽 끝에서 반대쪽 끝까지 그어 주세요.':'조각의 일부만 둘러 그려 주세요.',2200);return
  }
- if(isTray()&&!saveBoth){ShelfTrim.offer(l,useful,onCut,keepFirst);return}
+ if(!saveBoth&&(isTray()||cuttingPaper())){ShelfTrim.offer(l,useful,onCut,keepFirst);return}
+ if(l.id==='base')return;
  if(Assembly.all().length-1+useful.length>(current?.pieceLimit||32)+1){toast('선반에 자리가 부족해요. 조각은 그대로 뒀어요.');return}
  const start=1+Math.max(0,...Assembly.all().map(p=>p.index||0));
  const kids=Recut.children(l,S.sprite(l),useful,start);

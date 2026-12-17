@@ -49,7 +49,7 @@ const Tape=(()=>{
   const result=Depth.layout(order),at=result.supports[index];
   if(at==null||at>=index)return null;
   const parent=order[at];
-  if(parent.id!=='base'&&!overlap(l,parent))return null;
+  if((parent.id!=='base'||S.sprite(parent).shaped)&&!overlap(l,parent))return null;
   return {parent,lift:result.levels[index]-result.levels[at]-Depth.bulk(l)-l.gap*15}
  }
  function overlap(a,b){

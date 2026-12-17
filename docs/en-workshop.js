@@ -378,3 +378,40 @@ English.add({
  '원본 카드의 가장자리를 오려 선반에 두거나 같은 자리에 겹쳐요. 직접 자른 조각은 층 배치에서 맨 앞에 고정하세요.':'Cut a border from the original art. Keep it on the shelf or stack it in place. To keep a hand-cut border on top, choose Pin to front in Layer placement.',
  '그림 바깥에 아이보리, 별밤, 원목 장식을 더해요. 완성하기의 전시용 액자와 별도로 편집할 수 있어요.':'Add ivory, starry or wooden trim outside the picture. Edit this layer independently of the display case in Finish.'
 });
+
+English.add({
+ '배경 카드 잠그기':'Lock base card',
+ '배경 카드 잠금 해제':'Unlock base card',
+ '잠금 해제':'Unlock','다시 잠그기':'Lock again','윤곽 복원':'Reset shape',
+ '잠김':'Locked','재단 가능':'Ready to cut',
+ '배경 카드 재단':'Cut the base card',
+ '배경 재단을 열었어요. 다듬기나 자유 재단으로 오려 보세요.':'Base unlocked. Shape it with Trim or Free Cut.',
+ '배경 카드의 모양을 잠갔어요.':'Base shape locked.',
+ '배경 카드의 원래 윤곽을 복원했어요.':'Original base shape restored.',
+ '배경 카드 다듬는 중 · 안쪽 제거로 구멍을 낼 수 있어요':'Trimming the base · Remove inside to cut a hole',
+ '배경만 다듬어요. 안쪽 제거로 구멍을 내거나 바깥 제거로 원하는 윤곽을 남기세요.':'Editing the base only. Remove inside to cut a hole or remove outside to keep a silhouette.',
+ '배경 카드를 다듬으려면 레이어의 자물쇠를 풀어 주세요.':'Unlock the base card in Layers to trim it.',
+ '마지막 배경 조각은 지울 수 없어요.':'Keep at least one part of the base.',
+ '점을 더 찍어 주세요':'Add another point',
+ '자르기 또는 Enter로 결과 미리보기':'Click Cut or press Enter to preview',
+ '조각을 가로질러 그리거나 양쪽에 점을 찍으세요':'Draw across the piece or click on either side',
+ '오려낼 부분을 둘러 그리세요':'Outline the area to cut',
+ '조각 바깥에서 반대쪽 바깥까지 선을 긋거나 두 점을 찍고 자르기를 누르세요.':'Draw a line across the piece or click two points beyond opposite edges. Then click Cut.',
+ '오려낼 부분을 둘러 그리거나 점을 찍고 자르기를 누르세요.':'Draw around the area or click to place points, then click Cut.',
+ '재단 미리보기에서 한쪽만 남기거나 두 조각을 모두 보관할 수 있어요.':'In the preview, keep one or both pieces.',
+ '기준점을 찍으면 그쪽을 먼저 선택해요.':'Set an anchor to preselect that side.',
+ '기준점이 있는 쪽을 먼저 선택하기':'Preselect the anchored side',
+ '기준점이 있는 쪽을 먼저 선택해요':'The anchored side will be selected first',
+ '선택한 쪽은 배경에 남고 다른 쪽은 선반으로 가요.':'The selection stays as the base. The other piece goes to the shelf.',
+ '선택한 쪽은 제자리에 남고 다른 쪽은 선반으로 가요.':'The selection stays in place. The other piece goes to the shelf.',
+ '두 조각 모두 선반에 남겨요. 편집할 쪽을 고르세요.':'Both pieces stay on the shelf. Choose one to edit.',
+ '기준 조각 고르기':'Choose the main piece','기준 조각':'Main piece','선반':'Shelf',
+ '배경에 남길 쪽을 누르세요 · 나머지는 선반으로':'Click to keep this side as the base · The other goes to the shelf',
+ '기준 조각을 누르세요 · 두 조각 모두 보관해요':'Choose the main piece · Both pieces will be saved',
+ '기준 조각 바꾸기':'Switch main piece','재단 확정':'Apply cut','배경 조각':'Base cutout',
+ '조각을 열고 선이나 둘레를 그린 뒤 자르기를 누르세요. 기준점을 찍어 두면 그쪽을 먼저 선택해요. 자석 올가미도 쓸 수 있어요.':'Open a piece, draw a line or outline and click Cut. Set an anchor to preselect a side. You can also use the magnetic lasso.',
+ '레이어 맨 아래 배경 카드의 자물쇠를 푸세요. 다듬기의 안쪽 제거로 구멍을 뚫거나 바깥 제거로 윤곽을 남길 수 있어요. 작업을 마치면 다시 잠그세요.':'Unlock the base card at the bottom of Layers. In Trim, remove the inside to make a hole or the outside to keep a silhouette. Lock the base again when done.',
+ '선을 긋거나 점을 찍은 뒤 자르기를 누르세요. 미리보기에서 남길 쪽을 고르고 선택만 남기기 또는 둘 다 보관을 선택한 뒤 재단 확정을 누르세요.':'Draw a line or click points, then click Cut. In the preview choose a side and select Keep selected or Keep both. Click Apply cut to finish.'
+},[
+ [/^배경 조각 (\d+)$/,(_,n)=>'Base cutout '+n]
+]);

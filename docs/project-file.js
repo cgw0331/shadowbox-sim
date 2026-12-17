@@ -142,7 +142,7 @@ const ProjectFile=(()=>{
    }
   }
   function paper(l,base=false,attached=false,anchors=null){
-   record(l,'id part name fullBleed named groupName rev x y gap resin hidden ops glaze backOps bond tapedTo tapeLift plane fromBase forceTop rim frame edgeInk edgeMatch edgeSupports edgeStrokes attached fragment custom index rootName back external');
+   record(l,'id part name fullBleed cutUnlocked named groupName rev x y gap resin hidden ops glaze backOps bond tapedTo tapeLift plane fromBase forceTop rim frame edgeInk edgeMatch edgeSupports edgeStrokes attached fragment custom index rootName back external');
    id(l.id);id(l.part);label(l.name);
    check(!ids.has(l.id)&&ids.size<1+(design.pieceLimit||32));ids.add(l.id);
    check((l.id==='base')===base);
@@ -160,6 +160,7 @@ const ProjectFile=(()=>{
    if('edgeInk' in l)color(l.edgeInk);
    number(l.x,-16384,16384);number(l.y,-16384,16384);
    number(l.gap,0,5);check([0,1,2].includes(l.resin));
+   if('cutUnlocked' in l)check(base&&typeof l.cutUnlocked==='boolean');
    if('fullBleed' in l)check(base&&l.fullBleed===true);
    if(base)check(l.part==='base'&&!l.hidden&&!l.attached&&!l.frame&&!l.custom&&!l.fragment);
    if('frame' in l)frame(l.frame);

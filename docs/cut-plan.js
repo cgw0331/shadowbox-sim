@@ -113,12 +113,33 @@ const CutPlan=(()=>{
     dx:l.x||0,dy:l.y||0,shelf:parked,level,tag:parked?'S'+(++stored):number(level)};
    pieces.push(piece);source.pieces.push(piece)
   }
-  // Keep one backing intact. Borders can share a print with its centre pieces.
-  const cards=[{num:1,kind:'base',pieces:[],art,w,h}];
-  let exact=true,lower=1,externalCount=0;
+  // Only an actual trim opens up space on the backing. Include its mask in
+  // the same clearance calculation as the other cuts, keeping the original
+  // stock image for the clean print PDF. Existing layer numbers stay intact.
+  const base=studio.layers[0],back=base?.ops?.length?studio.sprite(base):null;
+  let trimmed=false,baseMask;
+  if(back?.shaped){
+   const tex=back.tex,raw=Pieces.mapFor(tex).a,alpha=normalized(main,back,raw);
+   const original=Pieces.mapFor(studio.base.tex).a;
+   if(alpha.some((a,i)=>a<96&&original[i]>=8)&&alpha.some(a=>a>=96)){
+    const backing={id:'base',num:pieces.length+1,tag:'00',level:0,name:t('배경 카드','Backing'),
+     x:0,y:0,w,h,tex,alpha,dx:0,dy:0,shelf:false,external:null};
+    // At zero clearance the two sides of a shared diagonal cut can each
+    // occupy half a pixel. The cutter accepts coverage >= 96/255 on parts,
+    // so reserve the complement for the backing. Keep the drawn mask exact.
+    if(!gap&&main.pieces.length){
+     const occupied=raw.map((a,i)=>a>=8&&a*255>(255-96)*original[i]?255:0);
+     if(occupied.includes(255))baseMask={...backing,alpha:occupied}
+    }
+    main.pieces.unshift(backing);pieces.unshift(backing);trimmed=true;layers++
+   }
+  }
+  const cards=trimmed?[]:[{num:1,kind:'base',pieces:[],art,w,h}];
+  let exact=true,lower=cards.length,externalCount=0;
   for(const source of sources.values()){
    const {external,title,art,w,h,pieces}=source;
-   const result=CutSolver.solve(pieces,gap/scale);
+   const masks=source===main&&baseMask?[baseMask,...pieces.slice(1)]:pieces;
+   const result=CutSolver.solve(masks,gap/scale);
    lower+=result.lower;
    if(!result.exact)exact=false;
    for(const group of result.groups){
@@ -133,7 +154,7 @@ const CutPlan=(()=>{
   const borderCount=cards.filter(c=>c.pieces.some(p=>p.border)).length;
   const order=pieces.slice().sort((a,b)=>a.shelf-b.shelf||a.level-b.level||a.num-b.num);
   return {w,h,art,b,en,t,title:opts.title||studio.def.title,scale,width,height:h*scale,max,
-   shelf,shelfCount:shelved.length,pieces,cards,count:cards.length,frameCount,borderCount,order,layers,
+   shelf,shelfCount:shelved.length,trimmed,pieces,cards,count:cards.length,frameCount,borderCount,order,layers,
    mainCount:cards.length-externalCount,externalCount,exact,lower,gap}
  }
  function label(plan,card){

@@ -46,7 +46,8 @@ const PlanUI=(()=>{
    $('Original').textContent=plan.externalCount?t('전체 인쇄 PDF','Print all'):t('원본 인쇄 PDF','Print originals');
    $('Map').textContent=plan.externalCount?t('원본별 재단','Cut by source'):t('카드별 재단','Card map');
    $('Basis').textContent=(plan.exact?t('최소','Minimum'):t('추천','Suggested'))+
-    t(' · 바탕 1 + 재단 '+(plan.mainCount-1),' · 1 base + '+(plan.mainCount-1)+' to cut')+
+    (plan.trimmed?t(' · 배경 포함 재단 '+plan.mainCount+'장',' · '+plan.mainCount+' to cut including backing'):
+     t(' · 바탕 1 + 재단 '+(plan.mainCount-1),' · 1 base + '+(plan.mainCount-1)+' to cut'))+
     (plan.externalCount?t(' + 외부 '+plan.externalCount,' + '+plan.externalCount+' extra'):'')+' · '+totalParts(plan.pieces.length);
    $('Order').disabled=!plan.pieces.length;
    show(0);
