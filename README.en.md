@@ -53,9 +53,13 @@ Choose **Finish** and drag the preview to rotate the card. Scroll to zoom, then 
 
 The web and offline editions have separate storage. To move between them or to a different browser or device, use **Save Project** first. In the other workshop, click the design name at the top and choose **Open Project**. Imported artwork travels with the file, so check what it contains before sharing.
 
+Use **GIF frames** to choose 24, 48, 72, 96, 120, 144 or 180 frames per turn. The default is 96 and the app remembers the last choice. Each turn lasts 5.76 seconds. Try 48 frames for a quick test or 144 frames (25 fps) for smoother motion.
+
 ## Play offline and try GPU acceleration
 
 [Download the offline ZIP](https://cgw0331.github.io/shadowbox-sim/ShadowBoxSim.zip), extract it and double-click **ShadowBoxSim.html**. The file includes the artwork and the code that finds outlines. No installation or internet connection is required.
+
+The workshop and Finish preview skip detailed overlap checks while the camera moves. Fine edges can shift briefly. Release the mouse or pause automatic rotation to restore the precise overlap of bent pieces. PNG and GIF exports always use the detailed calculation.
 
 If the card slows down when you turn it nearly edge-on, try **GPU** in the upper right. This option is available when opening the local file or running a server on your own computer. The public web version shows an explanation when you press the button. WebGL 2 support and performance depend on your graphics hardware and browser settings.
 
