@@ -10,9 +10,9 @@ const LessonGuide=(()=>{
  }
  function lesson(list,stop){
   const saved=localCache[lab.id]||get('desk.'+lab.id,null);
-  const resume=saved?.layers?.length>1;
+  const resume=saved?.layers?.length>1,canReset=resume||saved?.tray?.length===7;
   const el=document.createElement('article');el.className='lessonFeature';
-  el.innerHTML='<button class="lessonCard" id="tryFox"><img alt="" draggable="false"><span><small>입체 조립</small><b>별밤의 여우 조립하기</b><span>25개 조각 · 7단계 조립</span></span><strong>'+(resume?'연습 이어하기':'시작하기')+'</strong></button><div><button id="bendFox">얼굴 구부리기</button><button id="seeFox">'+icon('layers')+'완성 예시</button>'+(resume?'<button id="redoFox">연습 다시 시작</button>':'')+'</div>';
+  el.innerHTML='<button class="lessonCard" id="tryFox"><img alt="" draggable="false"><span><small>입체 조립</small><b>별밤의 여우 조립하기</b><span>25개 조각 · 7단계 조립</span></span><strong>'+(resume?'연습 이어하기':'시작하기')+'</strong></button><div><button id="bendFox">얼굴 구부리기</button><button id="seeFox">'+icon('layers')+'완성 예시</button>'+(canReset?'<button id="redoFox">연습 다시 시작</button>':'')+'</div>';
   el.querySelector('img').src=card.src;
   list.prepend(el);
   action('bendFox',async()=>{
@@ -41,6 +41,21 @@ const LessonGuide=(()=>{
   sound();return openCard(design)
  }
  function active(){return current===card||current===lab}
+ // Upgrade the untouched starter shelf from the seven-piece preview.
+ // If even one part has been edited, leave the work exactly as saved.
+ function untouchedShelf(){
+  if(current!==lab||S.layers.length!==1||S.tray.length!==7||S.layers[0].ops?.length||S.layers[0].attached?.length)return false;
+  const baseParts=designs.fox.cuts;
+  const original=baseParts.map(({id,name},i)=>{
+   const l={id,part:id,name,x:0,y:0,hidden:false,gap:[.5,.3,.7,1,.4,.8,.7][i],bond:'black',resin:id==='star'?1:0};
+   if(['tail','fox','scarf'].includes(id))l.ops=[
+    {mode:'raise',all:true,instant:true,sculpt:true,force:id==='fox' ? .17 : .11,radius:70,points:[]},
+    {mode:'edge',all:true,instant:true,sculpt:true,force:.22,radius:9,points:[]}
+   ];
+   return l
+  });
+  return JSON.stringify(S.tray)===JSON.stringify(original)
+ }
  function opened(){
   if(typeof window!=='undefined'&&window.location?.search){
    const url=new URL(window.location.href);
@@ -50,6 +65,7 @@ const LessonGuide=(()=>{
    }
   }
   if(!active())return;
+  if(untouchedShelf()){S.tray=starter(lab).tray;trayPick=S.tray[0].id}
   folded=false;
   tool='move';S.yaw=current===card ? .34 : .18;S.pitch=-.115;
   render();reveal()
