@@ -41,10 +41,11 @@ const LessonGuide=(()=>{
   sound();return openCard(design)
  }
  function active(){return current===card||current===lab}
- // Upgrade the untouched starter shelf from the seven-piece preview.
+ // Upgrade the untouched starter shelf from the seven-piece preview, including its assembled example.
  // If even one part has been edited, leave the work exactly as saved.
- function untouchedShelf(){
-  if(current!==lab||S.layers.length!==1||S.tray.length!==7||S.layers[0].ops?.length||S.layers[0].attached?.length)return false;
+ function untouchedPreview(){
+  const practice=current===lab;
+  if(S.holds||S.layers.length!==(practice?1:8)||S.tray.length!==(practice?7:0))return false;
   const baseParts=designs.fox.cuts;
   const original=baseParts.map(({id,name},i)=>{
    const l={id,part:id,name,x:0,y:0,hidden:false,gap:[.5,.3,.7,1,.4,.8,.7][i],bond:'black',resin:id==='star'?1:0};
@@ -54,7 +55,8 @@ const LessonGuide=(()=>{
    ];
    return l
   });
-  return JSON.stringify(S.tray)===JSON.stringify(original)
+  const parts=practice?S.tray:S.layers.slice(1);
+  return JSON.stringify(parts)===JSON.stringify(original)
  }
  function opened(){
   if(typeof window!=='undefined'&&window.location?.search){
@@ -65,7 +67,10 @@ const LessonGuide=(()=>{
    }
   }
   if(!active())return;
-  if(untouchedShelf()){S.tray=starter(lab).tray;trayPick=S.tray[0].id}
+  if(untouchedPreview()){
+   const next=Lesson.build(current,S.layers[0]);
+   S.tray=next.tray;S.layers=next.layers;trayPick=next.trayPick;selected=next.selected;S.joint=null
+  }
   folded=false;
   tool='move';S.yaw=current===card ? .34 : .18;S.pitch=-.115;
   render();reveal()
@@ -156,15 +161,7 @@ const LessonGuide=(()=>{
   const list=byId('content').querySelector('.lessonSteps');
   stages.forEach(({title,ids,help},i)=>{
    const el=document.createElement('section');
-   el.innerHTML='<b>'+(i+1)+'　'+title+'</b><p>'+help+'</p><div></div>';list.prepend(el);
-  action('bendFox',async()=>{
-   if(gesture||loading)return;
-   stop();await enter(card);
-   if(current!==card)return;
-   const face=Assembly.all().find(p=>p.part==='face');
-   if(!face)return outline();
-   flatPose();openSolo(Assembly.owner(face));S.joint=face.id;chooseTool('bend')
-  });
+   el.innerHTML='<b>'+(i+1)+'　'+title+'</b><p>'+help+'</p><div></div>';list.appendChild(el);
    for(const id of ids){
     const l=all.find(l=>l.part===id),btn=document.createElement('button');
     btn.disabled=!l;btn.textContent=specs.get(id).name;
