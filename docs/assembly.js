@@ -65,15 +65,17 @@ const Assembly=(()=>{
  }
  function thumbnail(l,canvas,studio){
   const list=Depth.order(members(l).filter((item,i)=>!i||!item.hidden));
-  const {levels}=Depth.layout(list,studio),sorted=list.map((_,i)=>i).sort((a,b)=>levels[a]-levels[b]);
+  const {levels,sprites}=Depth.layout(list,studio),sorted=list.map((_,i)=>i).sort((a,b)=>levels[a]-levels[b]);
   const b=bounds(list,studio),c=canvas.getContext('2d');
   c.clearRect(0,0,canvas.width,canvas.height);
   const scale=Math.min((canvas.width-10)/b.w,(canvas.height-10)/b.h);
   c.save();c.translate((canvas.width-b.w*scale)/2,(canvas.height-b.h*scale)/2);c.scale(scale,scale);
+  const clip=Tuck.preview(list,sprites,levels);
   for(const i of sorted){
-   const part=list[i],m=studio.sprite(part);
+   const part=list[i],m=sprites?.[i]||studio.sprite(part);
+   c.save();clip?.(c,i,part.x-b.x,part.y-b.y);
    if(i){c.shadowColor='#311d12a0';c.shadowBlur=3;c.shadowOffsetY=2}
-   c.drawImage(studio.shaded(m,part),m.x+part.x-b.x,m.y+part.y-b.y)
+   c.drawImage(studio.shaded(m,part),m.x+part.x-b.x,m.y+part.y-b.y);c.restore()
   }
   c.restore()
  }

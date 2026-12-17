@@ -31,7 +31,7 @@ const Tape=(()=>{
   else{select(l,true);reveal();sound()}
  }
  function clear(l){
-  delete l.tapedTo;delete l.tapeLift;delete l.bond;l.gap=0
+  delete l.tapedTo;delete l.tapeLift;delete l.conform;delete l.bond;l.gap=0
  }
  function canMove(l){
   if(!locked(l))return true;
@@ -67,9 +67,27 @@ const Tape=(()=>{
   }
   return false
  }
+ // A fitted joint has no residual tape offset. When released, probe the
+ // current free shape against its parent once so a curved support cannot
+ // poke through the restored sheet. Keep the actual attachment intact.
+ function restoreLift(l){
+  // Include hidden partners when releasing all layers, so showing them
+  // again cannot leave a zero-offset stiff sheet buried in its support.
+  const all=S.solo?Assembly.members(S.solo):Assembly.flatten(S.layers);
+  const parts=Depth.order(all.filter(p=>!p.hidden||p===l||p.id===l.tapedTo));
+  const i=parts.indexOf(l),j=parts.findIndex(p=>p.id===l.tapedTo);
+  if(j<0||i<=j)return;
+  const free={...l,hidden:false};
+  delete free.tapedTo;delete free.tapeLift;
+  Gravity.release([l]);
+  const {levels}=Depth.layout([...parts.slice(0,i),free]);
+  l.tapeLift=Math.max(0,levels[i]-levels[j]-Depth.bulk(l)-l.gap*15)
+ }
  function setLink(l,parent,lift){
-  Depth.leave(l);l.tapedTo=parent.id;l.tapeLift=lift;
-  if(!l.bond)l.bond=l.gap>0?'black':'paste'
+  Depth.leave(l);l.tapedTo=parent.id;
+  if(!l.bond)l.bond=l.gap>0?'black':'paste';
+  if(l.gap||l.bond!=='paste')delete l.conform;
+  l.tapeLift=l.conform?0:lift
  }
  // A former shelf assembly may already contain manually positioned members.
  // Keep those with their original base when joining it to another assembly.
@@ -205,5 +223,5 @@ const Tape=(()=>{
   unstick.onclick=()=>peel(focus);
   panel.append(select,unstick);byId('settings').prepend(panel);sync()
  }
- return {anchored,locked,quick,canMove,selectPart,validOrder,descendants,clear,measure,seal,connect,apply,peel,controls,drop}
+ return {anchored,locked,quick,canMove,selectPart,validOrder,descendants,clear,restoreLift,measure,seal,connect,apply,peel,controls,drop}
 })();

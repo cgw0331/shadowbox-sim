@@ -46,7 +46,7 @@ const Tutorial=(()=>{
  }
  function focusSample(){
   const sample=samples[current.id];
-  if(!sample||S.yaw||S.pitch||S.zoom!==1||S.auto||S.explode||main.classList.contains('panel'))return;
+  if(!sample||S.roll||S.yaw||S.pitch||S.zoom!==1||S.auto||S.explode||main.classList.contains('panel'))return;
   // At the flat home angle all printed layers share the base projection.
   ring.style.left=(S.mx+(sample[1]-S.w/2)*S.fit)+'px';
   ring.style.top=(S.my+(sample[2]-S.h/2)*S.fit)+'px';

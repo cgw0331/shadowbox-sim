@@ -340,7 +340,7 @@ const GLB=(()=>{
  }
  async function build(st,progress=()=>{}){
   const layers=Depth.order(Assembly.flatten(st.layers.filter(l=>!l.hidden)).filter(l=>!l.hidden));
-  const {levels,distance,contacts}=Depth.layout(layers,st);
+  const {levels,distance,contacts,sprites}=Depth.layout(layers,st);
   const extend=layers.some(l=>st.thinFrame(l.frame));
   const file=writer(),edges=new Map(),primitives=[];
   const adhesives=new Map();
@@ -351,7 +351,7 @@ const GLB=(()=>{
    return edges.get(key)
   }
   const parts=layers.map((l,i)=>{
-   let m=st.sprite(l);
+   let m=sprites?.[i]||st.sprite(l);
    if(extend&&l.id==='base')m=st.framedBase(l,m);
    const t=Depth.bulk(l,st);
    const pos=[m.x+l.x-st.w/2,st.h/2-m.y-l.y,levels[i]-distance*.5];

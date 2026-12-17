@@ -144,16 +144,18 @@ const Rack=(()=>{
    const clone=l=>({...l}),roots=S.layers.map(clone),pieces=picked.map(clone);
    assemble(roots,pieces);
    const visible=Depth.order(Assembly.flatten(roots.filter(l=>!l.hidden)).filter(l=>!l.hidden));
-   const {levels}=Depth.layout(visible),moved=new Set(Assembly.flatten(pieces));
+   const {levels,sprites}=Depth.layout(visible),moved=new Set(Assembly.flatten(pieces));
    const bleed=visible.some(l=>S.thinFrame(l.frame));
    ctx.clearRect(0,0,board.width,board.height);
    ctx.save();ctx.translate(26-b.x*s,26-b.y*s);ctx.scale(s,s);
+   const clip=Tuck.preview(visible,sprites,levels,l=>art.checked||moved.has(l));
    for(const i of visible.map((_,i)=>i).sort((a,b)=>levels[a]-levels[b])){
     const l=visible[i];if(!art.checked&&!moved.has(l))continue;
-    let m=S.sprite(l);if(bleed&&l.id==='base')m=S.framedBase(l,m);
+    let m=sprites?.[i]||S.sprite(l);if(bleed&&l.id==='base')m=S.framedBase(l,m);
+    ctx.save();clip?.(ctx,i);
     ctx.shadowColor=moved.has(l)?'#57361e80':'#57361e50';
     ctx.shadowBlur=5;ctx.shadowOffsetX=1.5;ctx.shadowOffsetY=moved.has(l)?5:2;
-    ctx.drawImage(S.shaded(m,l),l.x+m.x,l.y+m.y,m.w,m.h)
+    ctx.drawImage(S.shaded(m,l),l.x+m.x,l.y+m.y,m.w,m.h);ctx.restore()
    }
    ctx.restore()
   }

@@ -36,24 +36,24 @@ function softShadow(tex){
  c.shadowBlur=8;c.shadowOffsetX=s.width;c.shadowColor='#0d0b09ee';c.drawImage(tex,p-s.width,p,tex.width/2,tex.height/2);
  return s
 }
-const reliefMode=op=>['raise','smooth','dent','edge','unpress','curl','bend'].includes(op.mode);
+const reliefMode=op=>['raise','smooth','dent','edge','compress','unpress','curl','bend','tuck'].includes(op.mode);
 class Studio {
  constructor(){
   this.canvas=byId('scene'); this.ctx=this.canvas.getContext('2d');
   this.hit=surface(1,1).getContext('2d');
   this.w=1024;this.h=1536;this.b=48;this.zoom=1;this.pan=[0,0];this.solo=null;this.tray=[];this.ports=new Map();this.orbit=false;
-  this.pitch=0;this.yaw=0;this.explode=0;this.targetSpread=0;this.auto=false;this.compare=false;
+  this.pitch=0;this.yaw=0;this.roll=0;this.explode=0;this.targetSpread=0;this.auto=false;this.compare=false;
   this.hover=null;this.pointer=[0,0];this.stroke=[];this.sprites=new Map();this.focusUntil=0;
   this.dirty=false;this.layers=[];this.ready=false;this.anim=null;this.pour=null;
   this.raf=null;this.last=performance.now();this.frame=this.frame.bind(this);this.orbitTime=0;
   new ResizeObserver(()=>this.resize()).observe(this.canvas);
  }
  load(art,def){
-  this.paperMm=null;this.externals=new Map();
+  this.paperMm=null;this.roll=0;this.externals=new Map();
   this.turning=null;this.flipping=null;this.rearTogether=false;this.back=false;this.backStyle="default";this.customBack=null;this.flipArt=null;this.rearTarget=null;this.rearSprites=new Map();
   this.solo=null;this.single=null;this.joint=null;this.soloBox=null;this.brush=null;this.glazing=null;this.preview=null;this.art=art;this.def=def;
   this.w=def.w||1024;this.h=def.h||1536;this.b=Math.round(Math.min(this.w,this.h)*.047);
-  this.sprites.clear();this.masks=def.cuts.map(d=>({...d,path:new Path2D(d.d)}));
+  this.viewSprites=new Map();this.sprites.clear();this.masks=def.cuts.map(d=>({...d,path:new Path2D(d.d)}));
   // b is a legacy mat measurement, never an automatic border.
   const base=backing(art,this.w,this.h);
   this.base={tex:base,x:0,y:0,w:this.w,h:this.h,edge:colorCopy(base,'#eadfcb')};
@@ -112,7 +112,8 @@ class Studio {
  sprite(l){
   const cached=this.sprites.get(l.id),ops=l.ops||[],token=l.rev||'';
   const sameSource=cached&&cached.stock===l.stock&&cached.fragment===l.fragment&&cached.spec===l.frame;
-  if(sameSource&&cached.token===token&&(!l.edgeStrokes?.length||cached.edgeBond===l.bond))return cached;
+  const sameGauge=sameSource&&cached.paperMm===this.paperMm&&cached.hasCoat===!!l.resin;
+  if(sameGauge&&cached.token===token&&(!l.edgeStrokes?.length||cached.edgeBond===l.bond))return cached;
   const source=sameSource&&cached.source?cached.source:this.original(l);
   const inkOps=ops.filter(op=>!reliefMode(op));
   const shaped=!!l.fragment||ops.some(op=>['erasePart','inside','outside','restore','trim'].includes(op.mode));
@@ -121,12 +122,12 @@ class Studio {
   const rasterKey=JSON.stringify(inkOps);
   const reuse=cached&&source===cached.source&&cached.shapeKey===shapeKey;
   const tex=!inkOps.length?source.tex:reuse&&cached.rasterKey===rasterKey?cached.tex:Pieces.raster(source.tex,ops);
-  const m={...source,tex,source,token,stock:l.stock,backOps:l.backOps,spec:l.frame,fragment:l.fragment,shaped,shapeKey,rasterKey};
+  const m={...source,tex,source,token,paperMm:this.paperMm,hasCoat:!!l.resin,stock:l.stock,backOps:l.backOps,spec:l.frame,fragment:l.fragment,shaped,shapeKey,rasterKey};
   m.edgeTint=l.edgeInk||(l.id==='base'?'#eadfcb':(l.frame||l.fragment?.frame)?.kind==='frame'?'#ead5a0':'#ffefc6');
   m.edge=reuse&&cached.edgeTint===m.edgeTint?cached.edge:l.id==='base'&&!shaped&&!l.edgeInk?this.base.edge:colorCopy(tex,m.edgeTint);
   m.edgeBond=l.bond;EdgeInk.bind(m,l,cached);
   if(l.id!=='base')m.shadow=reuse?cached.shadow:softShadow(tex);
-  const reliefOps=ops.filter(reliefMode);
+  const reliefOps=ops.filter(op=>reliefMode(op)&&op.mode!=='tuck');
   if(reliefOps.length||m.seed){
    const isCurve=op=>op.mode==='curl'||op.mode==='bend';
    const emboss=reliefOps.filter(op=>!isCurve(op)),curves=reliefOps.filter(isCurve);
@@ -136,7 +137,7 @@ class Studio {
    const sameEmboss=reuse&&cached.embossField&&cached.reliefKey===m.reliefKey;
    m.embossField=sameEmboss?cached.embossField:EdgeField.build(tex,emboss,m.seed);
    m.rolled=emboss.some(op=>op.mode==='edge'&&op.all);
-   if(sameEmboss&&cached.curveKey===m.curveKey){
+   if(sameGauge&&sameEmboss&&cached.curveKey===m.curveKey){
     m.field=cached.field;m.range=cached.range
    }else{
     m.field=m.embossField;
@@ -148,6 +149,7 @@ class Studio {
      if(f.instant===undefined||curves.some(op=>op.mode==='curl'))f.instant=true;
      if(curves.some(op=>op.mode==='bend'&&op.radius<=Math.max(f.dx,f.dy)*10))f.fine=true
     }
+    if(m.field.frontLoss)m.field=EdgeField.resolve(m.field,Depth.bulk(l,this),l.resin?3:0);
     let zmin=0,zmax=0;
     for(const z of m.field.top){if(z<zmin)zmin=z;if(z>zmax)zmax=z}
     m.range=[zmin,zmax]
@@ -249,10 +251,27 @@ class Studio {
  }
  atBase([x,y]){return x>=0&&y>=0&&x<=this.w&&y<=this.h}
  findMask([x,y]){return this.masks.slice().reverse().find(m=>this.hit.isPointInPath(m.path,x,y))}
+ // Ports, paper coordinates, ray casting and the depth buffer stay in
+ // camera space. Only the final projection rotates around the workspace.
+ spinDelta(x,y,inverse=false){
+  if(!this.roll)return [x,y];
+  const c=Math.cos(this.roll),s=Math.sin(this.roll)*(inverse?-1:1);
+  return [c*x-s*y,s*x+c*y]
+ }
+ spin(x,y,inverse=false){
+  if(!this.roll)return [x,y];
+  const [u,v]=this.spinDelta(x-this.mx,y-this.my,inverse);
+  return [this.mx+u,this.my+v]
+ }
+ poseCtx(c,dpr,angle=this.roll,mx=this.mx,my=this.my){
+  if(!angle){c.setTransform(dpr,0,0,dpr,0,0);return}
+  const a=Math.cos(angle),b=Math.sin(angle);
+  c.setTransform(dpr*a,dpr*b,-dpr*b,dpr*a,dpr*(mx-a*mx+b*my),dpr*(my-b*mx-a*my))
+ }
  // Inverse of each individual paper plane. Input stays aligned after rotation or separation.
  pos(x,y,l=this.layers[0],planeOnly=false){
   const p=this.ports.get(l?.id);if(!p)return [-1e4,-1e4];
-  const v=(y-p.f)/p.d,u=(x-p.e-p.c*v)/p.a;return planeOnly||this.compare?[u,v]:this.onPaper((this.back?this.rearSprites:this.sprites).get(l.id),u,v)
+  const v=(y-p.f)/p.d,u=(x-p.e-p.c*v)/p.a;return planeOnly||this.compare?[u,v]:this.onPaper((this.back?this.rearSprites:this.viewSprites||this.sprites).get(l.id),u,v)
  }
  pixel(x,y,l){
   const p=this.pos(x,y,l),m=this.sprite(l);return [p[0]-m.x,p[1]-m.y]
@@ -299,7 +318,7 @@ class Studio {
   if(m.path&&!m.shaped&&!m.field){c.clip(m.path);c.lineWidth=10;c.strokeStyle='#eee4ff9c';c.stroke(m.path);c.translate(2,3);c.strokeStyle='#fff9';c.lineWidth=3;c.stroke(m.path)}
   c.restore()
  }
- paint(c,vw,vh,dpr,now,output,finish=false){
+ paint(c,vw,vh,dpr,now,output,finish=false,roll=output?0:this.roll||0){
   // Both faces share one camera and one stack. Project the same physical
   // sheet in reverse order when the eye passes its edge.
   const back=!finish&&this.back,dir=back?-1:1;
@@ -326,7 +345,7 @@ class Studio {
   // Release, camera changes and exports always solve the actual contacts.
   const adjusting=!output&&typeof BendTool!=='undefined'&&BendTool.adjusting();
   const last=this.bendFrame;
-  const held=adjusting&&last&&layers.length>=5&&last.yaw===yaw&&last.pitch===pitch&&last.back===back&&
+  const held=adjusting&&last&&layers.length>=5&&!layers.some(l=>l.conform||l.ops?.some(op=>op.mode==='tuck'))&&last.yaw===yaw&&last.pitch===pitch&&last.back===back&&
    last.spread===spread&&layers.length===last.layers.length&&layers.every((l,i)=>l===last.layers[i]);
   const seating=held?last.seating:Depth.layout(layers,this);
   const {supports,levels,steps,contacts,distance:top,n}=seating;
@@ -334,7 +353,10 @@ class Studio {
   const distance=top+spread*(groupSpread?Math.max(...groupSpread):144*n);
   const wide=Math.abs(a)*extent.w+Math.abs(skew)*extent.h+Math.abs(projX)*distance,high=extent.h*d+Math.abs(projY)*distance;
   const [avW,avH]=this.viewport;
-  let scale=output?Math.min(vw/(wide+110),vh/(high+118)):Math.min(avW/Math.max(extent.w,wide),avH/Math.max(extent.h,high))*this.zoom;
+  const co=Math.abs(Math.cos(roll)),si=Math.abs(Math.sin(roll));
+  const fw=Math.max(extent.w,wide),fh=Math.max(extent.h,high);
+  let scale=output?Math.min(vw/(co*wide+si*high+110),vh/(si*wide+co*high+118)):
+   Math.min(avW/(co*fw+si*fh),avH/(si*fw+co*fh))*this.zoom;
   // Keep the entire turn in frame at a constant camera distance.
   if(output&&this.stableTurn)scale=Math.min(scale,vw/(Math.hypot(extent.w,Math.abs(sn)*extent.h+d*distance)+110));
   if(one&&!output)scale=Math.min(scale*.89,5*this.zoom);
@@ -342,10 +364,13 @@ class Studio {
   const lens=output&&this.displayLens;
   if(lens)scale=lens.scale;
   const cx=output?(lens?.cx??vw/2):this.mx+this.pan[0],cy=output?(lens?.cy??vh/2):this.my+this.pan[1];
-  if(!output){this.ports.clear();this.rearSprites.clear();this.unit=scale}
+  if(!output){this.ports.clear();this.rearSprites.clear();(this.viewSprites??=new Map()).clear();this.unit=scale}
   const plane=(depth,x=0,y=0,id=null)=>{
    const p={a:scale*a,c:scale*skew,d:scale*d,e:cx+scale*(projX*depth+a*(x-midX)+skew*(y-midY)),f:cy+scale*(projY*depth+d*(y-midY))};
-   c.setTransform(p.a*dpr,0,p.c*dpr,p.d*dpr,p.e*dpr,p.f*dpr);
+   if(roll){
+    this.poseCtx(c,dpr,roll,output?cx:this.mx,output?cy:this.my);
+    c.transform(p.a,0,p.c,p.d,p.e,p.f)
+   }else c.setTransform(p.a*dpr,0,p.c*dpr,p.d*dpr,p.e*dpr,p.f*dpr);
    if(!output&&id)this.ports.set(id,p)
   };
   const offset=output?layers.map(()=>0):Gravity.offsets(this,layers,levels,now,!back&&!pure&&!spread&&(!one||joined));
@@ -353,20 +378,21 @@ class Studio {
   const stepX=(projX-skew*projY/d)/a,stepY=projY/d;
   const drawOrder=layers.map((_,i)=>i).sort((a,b)=>zAt(a)-zAt(b)||dir*(a-b));
   const surfaces=drawOrder.map(i=>{
-   const l=layers[i],base=l.id==='base',paper=pure?this.base:this.sprite(l);
+   const l=layers[i],base=l.id==='base',paper=pure?this.base:held&&adjusting===l?this.sprite(l):seating.sprites?.[i]||this.sprite(l);
    const m=base&&bleed&&!back?this.framedBase(l,paper):paper;
+   if(!output)this.viewSprites.set(l.id,m);
    const raw=!output&&this.rawPaper===l.id;
    const x=one&&!joined?0:l.x,y=one&&!joined?0:l.y;
    return {l,i,base,m,raw,x,y,z:zAt(i)}
   });
-  // The live camera never rebuilds per-pixel crossing masks. A fresh
-  // settled render restores them on pointerup, flip completion or pause.
+  // Only explicit tucks need crossing masks while orbiting. Other curls
+  // recover their full detail on pointerup, flip completion or pause.
   // An export (including a GIF frame) always uses the exact path.
   const inMotion=output?!!this.turning?.preview&&!this.turning.exporting:
    !!this.turning||!!this.auto&&!(typeof gesture!=='undefined'&&gesture);
   const quick=inMotion||!!this.turning?.exporting;
   const dense=quick&&surfaces.filter(s=>s.m.field&&!s.raw).length>=8;
-  const weave=inMotion?null:held?last.weave:Weave.resolve(surfaces,{stepX,stepY,back,spread});
+  const weave=inMotion&&!surfaces.some(s=>s.m.tuckTarget)?null:held?last.weave:Weave.resolve(surfaces,{stepX,stepY,back,spread});
   if(!output){
    this.weave=weave;
    if(!held)this.bendFrame=!inMotion&&layers.length>=5?{seating,layers,yaw,pitch,back,spread,weave}:null
@@ -410,7 +436,8 @@ class Studio {
   // just one final image. Keep editable hit rasters on the settled path.
   if(inMotion&&typeof LocalGPU!=='undefined'&&LocalGPU.enabled()&&!surfaces.some(s=>s.raw)){
    const width=c.canvas.width,height=c.canvas.height;
-   const view={width,height,cx:cx*dpr,cy:cy*dpr,scale:scale*dpr,dir,yaw:dir*yaw,pitch:dir*pitch};
+   const [screenX,screenY]=roll&&!output?this.spin(cx,cy):[cx,cy];
+   const view={width,height,cx:screenX*dpr,cy:screenY*dpr,roll,scale:scale*dpr,dir,yaw:dir*yaw,pitch:dir*pitch};
    const items=surfaces.map(sheet=>{
     const {m,l,i,base,z}=sheet,thickness=bulk(l);
     const x=sheet.x+m.x-midX,y=sheet.y+m.y-midY;
@@ -448,14 +475,14 @@ class Studio {
   const dest=c,w=dest.canvas?.width||0,h=dest.canvas?.height||0;
   const isolate=held&&!back&&!this.fall&&!spread&&layers.includes(adjusting)&&w*h>0&&w*h<=4200000;
   const cache=isolate&&last.buffers;
-  const reuse=cache&&cache.l===adjusting&&cache.w===w&&cache.h===h&&cache.cx===cx&&cache.cy===cy&&cache.scale===scale;
+  const reuse=cache&&cache.l===adjusting&&cache.w===w&&cache.h===h&&cache.cx===cx&&cache.cy===cy&&cache.scale===scale&&cache.roll===roll;
   const blit=img=>{dest.resetTransform();dest.drawImage(img,0,0)};
   if(isolate){
    if(reuse){
     this.ports=new Map(cache.ports);
     blit(cache.below)
    }else{
-    last.buffers={l:adjusting,w,h,cx,cy,scale,below:surface(w,h),above:surface(w,h)};
+    last.buffers={l:adjusting,w,h,cx,cy,scale,roll,below:surface(w,h),above:surface(w,h)};
     c=last.buffers.below.getContext('2d')
    }
   }
@@ -533,7 +560,7 @@ class Studio {
   const apply=id=>{
    const p=this.ports.get(id);
    if(!p)return false;
-   c.setTransform(p.a*dpr,0,p.c*dpr,p.d*dpr,p.e*dpr,p.f*dpr);return true
+   this.poseCtx(c,dpr);c.transform(p.a,0,p.c,p.d,p.e,p.f);return true
   };
   const outline=(path,alpha=1,open=false)=>{
    if(!path)return;
@@ -545,7 +572,7 @@ class Studio {
   // rendered face itself as the highlight so a rolled rim stays thin.
   const lightFace=(id,amount)=>{
    const raster=this.ports.get(id)?.raster;
-   const m=this.sprites.get(id);
+   const m=(this.back?this.rearSprites:this.viewSprites||this.sprites).get(id);
    if(!raster||!m)return false;
    const {view,direct}=raster;
    c.save();c.translate(m.x,m.y);
@@ -557,7 +584,7 @@ class Studio {
    c.drawImage(view.canvas,view.x,view.y);c.restore();return true
   };
   if(this.stroke.length&&apply(this.strokeId||'base')){
-   const p=new Path2D(),m=this.sprites.get(this.strokeId);
+   const p=new Path2D(),m=(this.back?this.rearSprites:this.viewSprites||this.sprites).get(this.strokeId);
    this.stroke.forEach(([x,y],i)=>{const q=this.project(m,x,y);if(i)p.lineTo(...q);else p.moveTo(...q)});
    outline(p,1,openCut());c.beginPath();c.arc(...this.project(m,...this.stroke[0]),4.5/scale,0,TAU);c.fillStyle='#ff9f57';c.fill();c.strokeStyle='#fff';c.lineWidth=1.4/scale;c.stroke()
   }else if(this.hover&&apply(this.hover.id||'base')){
@@ -585,7 +612,7 @@ class Studio {
    c.save();
    let bx=marker.x,by=marker.y;
    if(marker.screen){
-    c.setTransform(scale*dpr,0,0,scale*dpr,0,0);
+    this.poseCtx(c,dpr);c.scale(scale,scale);
     bx=marker.screen[0]/scale;by=marker.screen[1]/scale
    }
    c.beginPath();c.arc(bx,by,marker.r,0,TAU);c.lineWidth=3/scale;c.strokeStyle='#112b2aab';c.stroke();
@@ -596,7 +623,7 @@ class Studio {
  snap(finish=false){
   const large=this.w>this.h;
   const C=surface(large?2048:1536,large?1536:2048);
-  this.paint(C.getContext('2d'),C.width,C.height,1,performance.now(),true,finish);
+  this.paint(C.getContext('2d'),C.width,C.height,1,performance.now(),true,finish,finish?0:this.roll||0);
   return C
  }
 }

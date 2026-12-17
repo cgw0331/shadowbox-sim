@@ -179,13 +179,16 @@ const FrontPanel=(()=>{
   const x=w/2-focus.u*scale,y=h/2-focus.v*scale;
   // Keep the front stationary during a 3D orbit. A new sprite or marker
   // still updates on each stroke, even before the user releases the pen.
-  const sprites=layers.map(layer=>st.sprite(layer));
+  const stack=all&&layers.some(l=>l.ops?.some(o=>o.mode==='tuck'))?Depth.order(visibleLayers):null;
+  const plan=stack&&Depth.layout(stack,st);
+  const sprites=layers.map(layer=>plan?.sprites?.[stack.indexOf(layer)]||st.viewSprites?.get(layer.id)||st.sprite(layer));
   const stamp=[w,h,x,y,scale,u,v,mark?.r,all,st.rawPaper,...sprites];
   if(all)for(const layer of layers)stamp.push(layer.x,layer.y,layer.gap);
   if(previous&&stamp.length===previous.length&&stamp.every((v,i)=>v===previous[i]))return;
   previous=stamp;
   const c=view.getContext('2d');c.resetTransform();c.clearRect(0,0,w,h);
   c.setTransform(scale,0,0,scale,x,y);
+  const clip=stack&&Tuck.preview(stack,plan.sprites,plan.levels);
   layers.forEach((layer,i)=>{
    const m=sprites[i],ox=m.x+(all?layer.x:0),oy=m.y+(all?layer.y:0);
    // Limit shadows and resampling to the visible crop, even at 1200%.
@@ -193,7 +196,7 @@ const FrontPanel=(()=>{
    const sw=Math.min(m.w,Math.ceil((w-x+32)/scale-ox))-sx,sh=Math.min(m.h,Math.ceil((h-y+32)/scale-oy))-sy;
    if(sw<=0||sh<=0)return;
    const tex=st.rawPaper===layer.id?m.tex:st.shaded(m,layer);
-   c.save();c.shadowBlur=all?6:10;c.shadowOffsetY=all?Math.min(8,1+layer.gap*2):6;c.shadowColor='#351d0d80';
+   c.save();clip?.(c,stack.indexOf(layer));c.shadowBlur=all?6:10;c.shadowOffsetY=all?Math.min(8,1+layer.gap*2):6;c.shadowColor='#351d0d80';
    c.drawImage(tex,sx,sy,sw,sh,ox+sx,oy+sy,sw,sh);c.restore()
   });
   if(pt){

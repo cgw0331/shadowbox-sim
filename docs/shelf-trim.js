@@ -99,7 +99,7 @@ const ShelfTrim=(()=>{
   // Bake manual sculpting once, then apply automatic pressure to the new contour.
   let input=m;
   if(onCut&&autoEdgeEnabled&&l.ops?.some(o=>o.auto)){
-   const manual=l.ops.filter(o=>!o.auto&&['raise','dent','smooth','edge','unpress'].includes(o.mode));
+   const manual=l.ops.filter(o=>!o.auto&&['raise','dent','smooth','edge','compress','unpress'].includes(o.mode));
    input={...m,field:(m.seed||manual.length)?EdgeField.build(m.tex,manual,m.seed):null}
   }
   const [piece]=Recut.children(l,input,[parts[index]],1);
@@ -166,7 +166,7 @@ const ShelfTrim=(()=>{
     c.drawImage(keep.border,0,0)
    }
   }else if(pin){
-   const [x,y]=S.project(S.sprite(Assembly.pick()),pin.x,pin.y);
+   const [x,y]=S.project(S.viewSprites?.get(pin.id)||S.sprite(Assembly.pick()),pin.x,pin.y);
    c.translate(x,y);c.scale(1/scale,1/scale);
    c.beginPath();c.arc(0,0,8,0,TAU);c.fillStyle='#166451';c.fill();c.lineWidth=2;c.strokeStyle='#fcffe6';c.stroke();
    c.beginPath();c.moveTo(-3,0);c.lineTo(-1,2.4);c.lineTo(3.5,-2.3);c.stroke()

@@ -58,8 +58,8 @@ const Tweezers=(()=>{
   if(!lens){
    lens=surface(300,300);lens.id='pinLens';lens.setAttribute('aria-hidden','true');main.appendChild(lens)
   }
-  const [u,v]=S.project(S.sprite(l),...point);
-  const x=p.a*u+p.c*v+p.e,y=p.d*v+p.f;
+  const [u,v]=S.project(S.viewSprites?.get(l.id)||S.sprite(l),...point);
+  const [x,y]=S.spin(p.a*u+p.c*v+p.e,p.d*v+p.f);
   const size=S.cw<650?92:136,r=size/2;
   lens.hidden=false;
   lens.style.left=clamp(x+(x>S.mx?-1:1)*(r+32),r+4,S.cw-r-4)+'px';
@@ -77,7 +77,7 @@ const Tweezers=(()=>{
  }
  function nudge(key,fast=false,repeat=false){
   if(!paths[key]||tool!=='move'||S.auto||S.orbit||S.compare||gesture||!canMove(cur()))return false;
-  const l=cur(),[x,y]=paths[key],step=fast?10:1,old=[l.x,l.y];
+  const l=cur(),[x,y]=S.spinDelta(paths[key][0],paths[key][1],true),step=fast?10:1,old=[l.x,l.y];
   const before=snapState();S.anim=null;S.focusUntil=0;clearHover();
   moveLayer(l,l.x+x*step,l.y+y*step,false,true);
   if(old[0]!==l.x||old[1]!==l.y){

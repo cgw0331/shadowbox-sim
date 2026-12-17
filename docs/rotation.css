@@ -1,0 +1,37 @@
+#dock #viewAngle{padding:0 7px;height:32px;gap:3px;font-size:13px;min-width:57px;border-radius:11px;color:#276351;background:#e7eee2;font-variant-numeric:tabular-nums}
+#dock #viewAngle svg{width:18px;height:18px}
+#dock #viewAngle:hover,#dock #viewAngle.active{background:#236650;color:#fffbed}
+#rollPanel[hidden]{display:none}
+#rollPanel{position:absolute;z-index:4;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);width:min(312px,90vw);padding:14px 16px 12px;display:grid;gap:10px;border-radius:18px;font-size:14px;box-shadow:0 4px 0 #d7d0ba,0 10px 26px #0b242958}
+#rollPanel div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#rollPanel button{background:#e5eddf;color:#245a4a;font-size:13px;padding:6px 9px;border-radius:9px;gap:4px}
+#rollPanel button:hover{background:#d3e6d5}
+#rollPanel #rollReset{background:#216651;color:white}
+#rollPanel svg{width:15px;height:15px}
+#rollPanel input{min-width:0;flex:1;touch-action:none}
+#rollPanel small{font-size:12px;text-align:center;color:#526860}
+.stockGauge{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center;padding:8px 9px;color:#2a5245;background:#e9efdf;border-radius:10px;margin-top:5px;font-size:12px}
+.stockGauge b{text-align:right;font-variant-numeric:tabular-nums}
+.stockGauge i{grid-column:1/-1;height:4px;border-radius:3px;background:linear-gradient(to right,#26856b var(--stock,100%),#bec7b7 var(--stock,100%))}
+#desk #context .choice:has([data-mode=compress]) button{padding:0 12px;min-width:0}
+@media(max-width:1430px){#dock #gravityToggle .switchMark,#dock #snapToggle .switchMark{display:none}}
+@media(max-width:1220px){
+ #dock #gravityToggle span,#dock #snapToggle span{display:none}
+ #dock #gravityToggle,#dock #snapToggle{width:31px;justify-content:center;padding:0}
+ #desk #context .choice:has([data-mode=compress]) button{padding:0 8px;font-size:13px}
+}
+@media(max-width:970px){
+ #dock #viewAngle{padding:0 4px;font-size:12px;min-width:45px}
+ #desk #context .choice:has([data-mode=compress]) button{padding:0 6px;font-size:12px}
+}
+@media(max-width:700px){
+ #dock #viewAngle{padding:0;width:29px;min-width:0;height:28px}
+ #dock #viewAngle span{display:none}
+ #desk #context .choice:has([data-mode=compress]) button{padding:0 5px;font-size:11px;letter-spacing:-.04em}
+ #desk #context .choice:has([data-mode=compress]) #tune{padding:0 2px;width:22px}
+}
+@media(max-width:480px){#dock #fit{display:none}#dock .vr{display:none}}
+@media(max-width:380px){
+ #desk #context .choice:has([data-mode=compress]) button{font-size:10px;padding:0 3px}
+ #dock #gravityToggle,#dock #snapToggle,#dock #viewAngle{width:23px}
+}

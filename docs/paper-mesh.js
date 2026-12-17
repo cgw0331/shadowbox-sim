@@ -11,6 +11,7 @@ const PaperMesh=(()=>{
   #ifdef LOCAL_GPU
   uniform bool direct,underside;
   uniform vec4 eye;
+  uniform vec2 spin;
   uniform float invDepth;
   // placement.w is zero for independent editable sheet renders. During
   // a camera gesture all sheets share a viewport and a single depth buffer.
@@ -104,6 +105,7 @@ const PaperMesh=(()=>{
       float t=eye.w*xy.y+eye.z*z;
       vec2 screen=vec2(eye.x*xy.x+eye.y*t,eye.z*xy.y-eye.w*z);
       if(placement.w<0.)screen.x=-screen.x;
+      if(placement.w!=0.)screen=mat2(spin.x,spin.y,-spin.y,spin.x)*screen;
       float depth=-eye.y*xy.x+eye.x*t;
       vec2 projected=2.*(screen-origin)/extent-1.;
       gl_Position=vec4(projected.x,-projected.y,-depth*invDepth,1.);
@@ -155,7 +157,7 @@ const PaperMesh=(()=>{
     const u={};
     for(const k of ['grid','pigment','walls','instant','origin','extent','sz','slope','thickness','drop','lamp','halfway'])
       u[k]=gl.getUniformLocation(program,k);
-    if(local)for(const k of ['direct','underside','eye','invDepth','placement','pad','shade'])u[k]=gl.getUniformLocation(program,k);
+    if(local)for(const k of ['direct','underside','eye','spin','invDepth','placement','pad','shade'])u[k]=gl.getUniformLocation(program,k);
     gl.uniform1i(u.pigment,0);gl.uniform1i(u.grid,1);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -349,6 +351,7 @@ const PaperMesh=(()=>{
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1i(u.direct,1);gl.uniform4f(u.eye,co,si,cp,sp);
     gl.uniform1f(u.invDepth,1/(bounds+1024));
+    gl.uniform2f(u.spin,Math.cos(view.roll||0),Math.sin(view.roll||0));
     gl.uniform2f(u.origin,-cx/scale,-cy/scale);
     gl.uniform2f(u.extent,width/scale,height/scale);
     gl.uniform1f(u.drop,drop);

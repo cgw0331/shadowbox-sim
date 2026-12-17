@@ -84,10 +84,10 @@ const Exhibit=(()=>{
  // including moved pieces, attached groups, adhesive gaps and sculpted relief.
  function bounds(studio){
   const b=studio.base,layers=Depth.order(Assembly.flatten(studio.layers.filter(l=>!l.hidden)).filter(l=>!l.hidden));
-  const {levels,distance}=Depth.layout(layers,studio);
+  const {levels,distance,sprites}=Depth.layout(layers,studio);
   let left=b.x,right=b.x+b.w,top=b.y,bottom=b.y+b.h,low=-Depth.bulk(layers[0],studio),high=distance;
   for(const [i,l] of layers.entries()){
-   const m=studio.sprite(l),x=m.x+l.x,y=m.y+l.y,t=Depth.bulk(l,studio);
+   const m=sprites?.[i]||studio.sprite(l),x=m.x+l.x,y=m.y+l.y,t=Depth.bulk(l,studio);
    left=Math.min(left,x);right=Math.max(right,x+m.w);
    top=Math.min(top,y);bottom=Math.max(bottom,y+m.h);
    if(m.field)for(const relief of m.field.top){

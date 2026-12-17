@@ -36,3 +36,38 @@
  #desk.bending #hint{font-size:12px}
 }
 @media(max-width:380px){#desk.bending #context #bendSide svg{display:none}}
+
+/* Keep both handles editable on either side of a folded piece. */
+#bendProfile.tuckGuide{display:flex;align-items:center;min-width:0;padding:7px 9px}
+#tuckStatus{font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#804b24}
+#tuckStatus.contact{color:#236551}
+#tuckStatus:before{display:inline-block;content:'';width:8px;height:8px;margin-right:6px;background:#d97530;border-radius:50%}
+#tuckStatus.contact:before{background:#237897}
+#desk.bending #context .choice button{padding-inline:9px}
+#desk.bending #context .choice #bendTuck{white-space:nowrap}
+html:lang(en) #desk.bending .bendActions:has(#bendDelete) button{font-size:12px}
+@media(max-width:1210px){
+ #desk.bending #context .choice button{padding-inline:7px;gap:4px}
+ #desk.bending #context .choice #bendTuck svg{display:none}
+ html:lang(en) #desk.bending .bendActions button svg{display:none}
+}
+@media(max-width:1080px){
+ #desk.bending #context .choice :is(#bendLift,#bendMove,#bendSide) svg{display:none}
+ #desk.bending #context .choice button{font-size:12px;padding-inline:6px;min-width:0}
+}
+@media(max-width:650px){
+ #desk.bending #context .choice button{padding-inline:5px;font-size:11.5px}
+ #desk.bending #hint{width:95%;text-align:center;word-break:keep-all;white-space:normal}
+ #desk.bending #context #bendSide{margin-left:0}
+ #desk.bending #context .choice :is(#bendShow,#tune){min-width:25px;padding-inline:4px}
+}
+@media(max-width:400px){
+ #desk.bending #context .choice button{padding-inline:4px;font-size:11px;letter-spacing:-.035em}
+ html:lang(en) #desk.bending #context #bendSide span{display:none}
+ html:lang(en) #desk.bending #context .choice #bendSide svg{display:block}
+}
+@media(max-width:355px){
+ #desk.bending #context .choice button{padding-inline:3px;font-size:10.5px}
+ #desk.bending #context #bendSide span{display:none}
+ #desk.bending #context .choice #bendSide svg{display:block}
+}

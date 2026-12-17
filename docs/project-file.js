@@ -101,7 +101,8 @@ const ProjectFile=(()=>{
     if(m.frame)frame(m.frame);
     if(m.relief){
      const r=m.relief;
-     record(r,'x y width height dx dy low high');
+     record(r,'x y width height dx dy low high faces');
+     if('faces' in r)verifyRuns(r.faces,r.width*r.height);
      number(r.width,2,512,true);number(r.height,2,512,true);
      number(r.dx,.1,10);number(r.dy,.1,10);number(r.x,-1e-5,r.dx+.01);number(r.y,-1e-5,r.dy+.01);
      verifyRuns(r.low,r.width*r.height);verifyRuns(r.high,r.width*r.height)
@@ -114,14 +115,17 @@ const ProjectFile=(()=>{
    check(Array.isArray(ops));operations+=ops.length;check(operations<=30000);
    for(const op of ops){
     record(op,type==='edgeStrokes'?'points radius color opacity':type==='glaze'?'points radius kind':op.mode==='curl'?'mode points radius rise tip':
-     op.mode==='bend'?'mode points radius height':'mode points radius force color opacity instant sculpt auto all mask');
+     op.mode==='bend'||op.mode==='tuck'?'mode points radius height':'mode points radius force color opacity instant sculpt auto all mask face');
     if(type==='edgeStrokes'){
      color(op.color);if('opacity' in op)number(op.opacity,0,1)
     }else if(type==='glaze')check([0,1,2].includes(op.kind));
     else{
      const paint=['paint','unpaint'].includes(op.mode);
-     check(paint||type==='ops'&&['trim','restore','erasePart','inside','outside','raise','dent','edge','smooth','unpress','curl','bend'].includes(op.mode));
-     if(op.mode==='bend'){
+     check(paint||type==='ops'&&['trim','restore','erasePart','inside','outside','raise','dent','edge','smooth','compress','unpress','curl','bend','tuck'].includes(op.mode));
+     if('face' in op)check(type==='ops'&&['compress','raise','dent','edge'].includes(op.mode)&&['front','back'].includes(op.face));
+     if(op.mode==='tuck'){
+      check(op.points?.length===2);number(op.radius,4,512);number(op.height,0,75)
+     }else if(op.mode==='bend'){
       check(op.points?.length===1);number(op.radius,4,512);number(op.height,-75,75)
      }else if(op.mode==='curl'){
       check(op.points?.length===2);number(op.rise,0,45);number(op.tip,-75,75)
@@ -142,7 +146,7 @@ const ProjectFile=(()=>{
    }
   }
   function paper(l,base=false,attached=false,anchors=null){
-   record(l,'id part name fullBleed cutUnlocked named groupName rev x y gap resin hidden ops glaze backOps bond tapedTo tapeLift plane fromBase forceTop rim frame edgeInk edgeMatch edgeSupports edgeStrokes attached fragment custom index rootName back external');
+   record(l,'id part name fullBleed cutUnlocked conform named groupName rev x y gap resin hidden ops glaze backOps bond tapedTo tapeLift plane fromBase forceTop rim frame edgeInk edgeMatch edgeSupports edgeStrokes attached fragment custom index rootName back external');
    id(l.id);id(l.part);label(l.name);
    check(!ids.has(l.id)&&ids.size<1+(design.pieceLimit||32));ids.add(l.id);
    check((l.id==='base')===base);
@@ -160,6 +164,7 @@ const ProjectFile=(()=>{
    if('edgeInk' in l)color(l.edgeInk);
    number(l.x,-16384,16384);number(l.y,-16384,16384);
    number(l.gap,0,5);check([0,1,2].includes(l.resin));
+   if('conform' in l)check(!base&&typeof l.conform==='boolean');
    if('cutUnlocked' in l)check(base&&typeof l.cutUnlocked==='boolean');
    if('fullBleed' in l)check(base&&l.fullBleed===true);
    if(base)check(l.part==='base'&&!l.hidden&&!l.attached&&!l.frame&&!l.custom&&!l.fragment);

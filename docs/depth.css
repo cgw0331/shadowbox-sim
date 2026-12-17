@@ -12,10 +12,13 @@
 #layers .layername small:has(.planeTag) .bondDot{display:none}
 .seatLine{display:flex;align-items:center;gap:5px;margin:0 0 8px;font-size:13px}
 .seatLine span{flex:1;color:#386557;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.seatLine button{background:#e4eddc;color:#2a6453;padding:6px 8px;border-radius:8px;font-size:13px}
+.seatLine button{flex-shrink:0;white-space:nowrap;background:#e4eddc;color:#2a6453;padding:6px 8px;border-radius:8px;font-size:13px}
 .seatLine button:hover{background:#2b6d5d;color:white}
 .seatLine #flattenAll{background:#f6e9cc;color:#685227}
 .seatLine #flattenAll:hover{background:#ead8af}
+.seatLine button[aria-pressed=true],.seatLine #flattenAll[aria-pressed=true]{background:#226753;color:white}
+.seatLine button[aria-pressed=true]:hover,.seatLine #flattenAll[aria-pressed=true]:hover{background:#164e40}
+@media(max-width:1050px){.seatLine button{padding-inline:6px;font-size:12px}}
 #gravityToggle{display:flex;align-items:center;border-radius:16px;background:#eeeadd;color:#514f44;gap:5px;font-size:14px;padding:0 9px;height:34px}
 #gravityToggle svg{width:17px;height:17px;flex:none}
 #gravityToggle[aria-pressed=true]{color:#1e6758;background:#dfefe2}

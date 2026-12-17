@@ -58,7 +58,7 @@ const Seating=(()=>{
  function layout(layers,studio,bulk,rim){
   const sprites=layers.map(l=>studio.sprite(l)),first=sprites[0];
   const pins=studio.holds&&new Map(studio.holds.filter(v=>v[1]===layers[0].id).map(v=>[v[0],v[2]]));
-  const sig=(studio.paperMm??'legacy')+':'+JSON.stringify(studio.holds||null)+JSON.stringify(layers.map(l=>[l.id,l.x,l.y,l.gap,l.plane,l.fromBase,l.forceTop,rim(l),l.resin,l.bond,l.tapedTo,l.tapeLift,l.attached?.map(p=>p.id)]));
+  const sig=(studio.paperMm??'legacy')+':'+JSON.stringify(studio.holds||null)+JSON.stringify(layers.map(l=>[l.id,l.x,l.y,l.gap,l.plane,l.fromBase,l.forceTop,rim(l),l.resin,l.bond,l.conform,l.tapedTo,l.tapeLift,l.attached?.map(p=>p.id)]));
   const cached=saved.get(first);
   if(cached&&cached.sig===sig&&sprites.every((m,i)=>m===cached.sprites[i]))return cached.result;
   const sheets=layers.map((l,i)=>sheet(l,sprites[i],i,bulk));
@@ -86,6 +86,7 @@ const Seating=(()=>{
    }
    s.group=group;group.parts.push(s);steps[s.i]=group.step
   }
+  const fitted=sprites.slice();
   const placed=[],root=sheets[0],front=layers.at(-1);
   const insert=rim(front)&&front.attached?.includes(layers[0]);
   let highest=0;
@@ -186,7 +187,33 @@ const Seating=(()=>{
    }
    // Sharing a plane constrains only the flat root, not the local curl.
    for(const p of group.parts){
-    levels[p.i]=level+p.lift;placed.push(p);
+    levels[p.i]=level+p.lift;
+    const fit=p.l.conform&&p.l.bond==='paste'&&p.l.gap===0;
+    const tucks=p.l.ops?.filter(op=>op.mode==='tuck');
+    if(fit||tucks?.length){
+     const candidates=placed.filter(b=>overlap(p,b)&&
+      (p.parent===b||p.group!==b.group||b.lift<p.lift)&&((fit&&p.parent)||levels[b.i]<levels[p.i]-.001));
+     const update=(s,m)=>{
+      if(s.m===m)return;
+      fitted[s.i]=m;
+      Object.assign(s,sheet(s.l,m,s.i,bulk))
+     };
+     if(fit){
+      const support=Conform.pick(p,candidates,levels,supports[p.i]);
+      if(support){
+       supports[p.i]=support.i;
+       // The first sculpted layer on a plain board is the former for the
+       // upper papers. Don't erase its dome when flushing a whole stack.
+       if(support.l.id!=='base'||support.m.field||!p.m.field||candidates.length>1)
+        update(p,Conform.fit(p,support,levels[p.i],levels,candidates))
+      }
+     }
+     if(tucks?.length){
+      const under=candidates.filter(b=>levels[b.i]<levels[p.i]-.001);
+      for(const op of tucks)Tuck.apply(p,op,levels,under,update)
+     }
+    }
+    placed.push(p);
     if(levels[p.i]>=(levels[highest]||0))highest=p.i
    }
   }
@@ -229,7 +256,7 @@ const Seating=(()=>{
    contacts[i]={id:l.id,height,level,bulk:t,bond:l.bond,key:padKey(a,below,bent,levels,supports[i]),profile,omit,top:(u,v)=>level+a.rise(u,v),
     under:(u,v)=>level-a.drop(u,v),bent:a.bent||bent.length>0,gap:l.gap}
   }
-  const result={levels,supports,steps,contacts,n,distance:levels[highest]};
+  const result={levels,supports,steps,contacts,n,sprites:fitted,distance:levels[highest]};
   saved.set(first,{sig,sprites,result});return result
  }
  return {layout}

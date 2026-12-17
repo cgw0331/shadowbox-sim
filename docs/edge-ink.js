@@ -144,7 +144,7 @@ const EdgeInk=(()=>{
   for(const [id,p] of st.ports){
    if(id===l.id){above=true;continue}
    if(!above)continue;
-   const m=(st.back?st.rearSprites:st.sprites).get(id);
+   const m=(st.back?st.rearSprites:st.viewSprites||st.sprites).get(id);
    if(!m)continue;
    const view=p.raster?.view;
    const v=(y-p.f)/p.d,u=(x-p.e-p.c*v)/p.a;
@@ -159,7 +159,7 @@ const EdgeInk=(()=>{
  // A single brush stroke spans the thickness of the wall it touches.
  function hit(st,l,x,y,maxDistance=12){
   const p=l&&st.ports.get(l.id);if(!p||st.compare)return null;
-  const paper=st.sprite(l),m=st.back?st.rearSprites.get(l.id):paper;
+  const paper=st.viewSprites?.get(l.id)||st.sprite(l),m=st.back?st.rearSprites.get(l.id):paper;
   if(!m)return null;
   const map=chart(paper.tex),{X,Y,n,contour:c}=map;
   if(!n)return null;

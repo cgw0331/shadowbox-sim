@@ -37,7 +37,7 @@ const SurfaceBrush=(()=>{
    if(key===id){above=true;continue}
    if(!above)continue;
    const l=parts.get(key);if(!l)continue;
-   const m=S.back?S.rearSprites.get(key):S.sprite(l);if(!m)continue;
+   const m=S.back?S.rearSprites.get(key):S.viewSprites?.get(key)||S.sprite(l);if(!m)continue;
    const sign=S.back?-1:1;
    // Reuse the visible raster, including the direct side-on view. Rebuilding
    // this in an unprojected plane near 90 degrees can allocate a huge canvas.
@@ -65,7 +65,7 @@ const SurfaceBrush=(()=>{
   const id=g.l.id,p=S.ports.get(id);
   if(!p)return;
   const s=S.unit,a=p.a/s,c=p.c/s,d=p.d/s;
-  const m=S.back?S.rearSprites.get(id):S.sprite(g.l);
+  const m=S.back?S.rearSprites.get(id):S.viewSprites?.get(id)||S.sprite(g.l);
   if(!m)return;
   const ox=p.e+p.a*m.x+p.c*m.y,oy=p.f+p.d*m.y;
   const blockers=covers(id,ox,oy,s);

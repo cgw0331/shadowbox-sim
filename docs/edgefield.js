@@ -2,7 +2,7 @@
 // One pressure sweep represents one stylus pass, regardless of event frequency.
 // Grid nodes include both ends of each axis. Heights use source-image pixels.
 const EdgeField=(()=>{
-  const masks=new WeakMap(),modes=new Set(['raise','dent','smooth','edge','unpress']);
+  const masks=new WeakMap(),modes=new Set(['raise','dent','smooth','edge','compress','unpress']);
   const clamp=(v,a,b)=>v<a?a:v>b?b:v;
   let previous=null;
   // Each cell records whether its native pixels include air, paper, or both.
@@ -145,7 +145,8 @@ const EdgeField=(()=>{
       const b1=t?1-fy:fx,c1=t?1-fx:fy,a1=1-b1-c1,k=t?p+w+1:p;
       const z=seed.top[k]*a1+seed.top[p+1]*b1+seed.top[p+w]*c1;
       top[i]=64*Math.atanh(clamp(z/64,-.99999,.99999));
-      press[i]=seed.press[k]*a1+seed.press[p+1]*b1+seed.press[p+w]*c1
+      press[i]=seed.press[k]*a1+seed.press[p+1]*b1+seed.press[p+w]*c1;
+      if(seed.frontLoss)grid.frontLoss[i]=seed.frontLoss[k]*a1+seed.frontLoss[p+1]*b1+seed.frontLoss[p+w]*c1
     }
   }
   // Previous projects store a sum of strokes, then apply tanh at display time.
@@ -242,19 +243,25 @@ const EdgeField=(()=>{
        op.radius>0&&(op.points?.length||(op.all&&op.mode==='edge')))));
     if((!edits.length&&!seed)||!w||!h)return grid;
     const map=rimMap(tex,cols,rows,dx,dy),{distance,outside,nearest}=map;
-    grid.instant=edits.some(op=>op.instant===true);
+    // Material loss is a fraction of the stock, independent of the relief
+    // coordinates. Keep its split between the two faces through cuts and edits.
+    const compact=!!seed?.frontLoss||edits.some(o=>o.face||o.mode==='compress');
+    const frontLoss=compact?(grid.frontLoss=new Float32Array(n)):null;
+    grid.instant=compact||edits.some(op=>op.instant===true);
     grid.fine=edits.some(op=>op.instant===true&&op.radius<=step*10);
     const weights=new Float32Array(n),key=JSON.stringify(edits.slice(0,-1));
     let start=0;
     // Cache the committed prefix while the current drag keeps changing.
     if(key!=='[]'&&previous?.map===map&&previous.seed===seed&&previous.key===key){
-      top.set(previous.top);press.set(previous.press);start=edits.length-1;
+      top.set(previous.top);press.set(previous.press);
+      if(frontLoss&&previous.frontLoss)frontLoss.set(previous.frontLoss);
+      start=edits.length-1;
     }
     if(!start&&seed)inherit(seed,grid,map);
     for(let j=start;j<edits.length;j++){
-      if(j===edits.length-1&&j!==start)previous={key,map,seed,top:top.slice(),press:press.slice()};
+      if(j===edits.length-1&&j!==start)previous={key,map,seed,top:top.slice(),press:press.slice(),frontLoss:frontLoss?.slice()};
       const op=edits[j],mode=op.mode,all=op.all&&mode==='edge';
-      if(mode==='unpress'&&op.all){top.fill(0);press.fill(0);continue}
+      if(mode==='unpress'&&op.all){top.fill(0);press.fill(0);frontLoss?.fill(0);continue}
       if(op.sculpt&&op.all&&mode==='raise'){inflate(grid,map,clamp(op.force,0,1));continue}
       // Older projects retain the pressure curve they were created with.
       const instant=op.instant===true;
@@ -288,7 +295,24 @@ const EdgeField=(()=>{
           // its shallow shoulder. Feather when crossing a larger relief.
           const h=height(top[i]),remainder=Math.max(0,Math.abs(h)-r*1.24*a*a);
           top[i]=keep&&remainder?encode(Math.sign(h)*remainder*keep):0;
-          press[i]*=keep;
+          // Erase the shoulder as well as the centre of a matching impression.
+          const stay=frontLoss&&press[i]<=2.4*a*a*(3-2*a)?0:keep;
+          press[i]*=stay;
+          if(frontLoss)frontLoss[i]*=stay;
+        }else if(mode==='compress'){
+          // Backed stylus: the opposite skin stays fixed. Strokes accumulate
+          // only on fresh passes, never on every pointermove in the same pass.
+          const load=1-Math.exp(-1.65*force*a*a*(3-2*a));
+          const delta=Math.max(0,.88-press[i])*load;
+          press[i]+=delta;
+          if(op.face!=='back')frontLoss[i]+=delta;
+        }else if(op.face&&mode==='edge'){
+          if(d>=roll)continue;
+          const u=d/roll,profile=(1-u)**2*(1+.5*u),hit=Math.min(1,a*1.65);
+          const delta=Math.max(0,.88-press[i])*(1-Math.exp(-2.7*force*hit*hit*profile));
+          // Round the shoulder while keeping a finite lip at the cut edge.
+          press[i]+=delta;
+          frontLoss[i]+=.82*delta;
         }else if(op.sculpt&&mode==='edge'){
           // Roll from the existing surface. Compression records how much
           // of the bend has already been made, even after another cut.
@@ -307,6 +331,15 @@ const EdgeField=(()=>{
           const goal=cap*a*a*(1.35-.35*a)*support;
           const change=.79*Math.max(0,goal-Math.max(z,0));
           if(change)top[i]=encode(sign*(z+change));
+          if(op.face){
+            // Even a broad raised or recessed mark compacts some fibres.
+            // Most of this stroke still goes into forming the curved relief.
+            const delta=Math.max(0,.55-press[i])*(1-Math.exp(-.68*force*a*a*(3-2*a)));
+            press[i]+=delta;
+            // Take up material on the concave side. A very small raised
+            // detail on heavy stock must never reverse into a dent.
+            if(mode==='dent')frontLoss[i]+=delta
+          }
         }else if(instant&&mode==='edge'){
           if(d>=roll)continue;
           // The spherical tip has a firm contact patch and a feathered rim.
@@ -353,8 +386,21 @@ const EdgeField=(()=>{
     for(let i=0;i<n;i++)if(outside[i]&&distance[i]<step*4){
       const t=clamp(4-distance[i]/step,0,1),p=nearest[i];
       top[i]=top[p]*t;press[i]=press[p]*t;
+      if(frontLoss)frontLoss[i]=frontLoss[p]*t;
     }
     return grid;
   }
-  return Object.freeze({build});
+  // Resolve the material fractions into physical coordinates only after
+  // bending. A coat of resin contributes to total depth but cannot be crushed.
+  function resolve(raw,total,coating=0){
+    if(!raw.frontLoss)return raw;
+    const stock=total-coating,n=raw.top.length,top=new Float32Array(n);
+    const press=coating?new Float32Array(n):raw.press;
+    for(let i=0;i<n;i++){
+      top[i]=raw.top[i]-stock*.999*raw.frontLoss[i];
+      if(coating)press[i]=raw.press[i]*(stock/total)
+    }
+    return {...raw,top,press,uncompressed:raw}
+  }
+  return Object.freeze({build,resolve});
 })();

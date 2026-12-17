@@ -415,3 +415,16 @@ English.add({
 },[
  [/^배경 조각 (\d+)$/,(_,n)=>'Base cutout '+n]
 ]);
+English.add({
+ '화면 회전':'Rotate view','화면 각도':'View angle','원래 각도':'Reset rotation','원래 각도 (R)':'Reset rotation (R)',
+ '왼쪽 90도':'Rotate left 90°','오른쪽 90도':'Rotate right 90°',
+ 'Shift + 우클릭 드래그 · R로 원래 각도':'Shift + right drag · R to reset',
+ '드래그로 회전 · Shift를 누르고 좌우로 드래그하면 화면 회전 · R로 원래 각도':'Drag to tilt · Shift + drag to rotate the view · R to reset',
+ '압착':'Compress','누르는 쪽만 얇아져요 · 옆에서 보기로 단면 확인':'Compress the near face · Check thickness in side view',
+ '앞면은 그대로 두고 뒷면을 눌러 두께를 줄여요.':'Press the back to thin the paper while the front stays in place.',
+ '우클릭으로 기울이고 Shift를 누른 채 우클릭으로 좌우로 끌어 화면을 돌려요. 아래 각도 버튼으로도 조절할 수 있어요. R을 누르면 앞면이 똑바로 보여요.':'Right-drag to tilt. Shift + right-drag horizontally to rotate the view or use the angle control at the bottom. Press R to reset to the upright front.',
+ '압착은 반대쪽을 받친 채 누른 면의 두께를 줄여요. 볼록과 오목은 높이도 바꿔요. 옆에서 보기로 단면을 확인하고 지우개로 두께와 높이를 복원하세요.':'Compress thins the paper from the visible side. Raise and Dent also change the shape. Check the side view or use the Eraser to restore thickness and relief.',
+ '윗조각을 선택하고 밀착을 누르면 아랫조각의 굴곡을 따라 붙어요. 밀착 해제로 원래 곡면을 되살릴 수 있어요.':'Select the upper piece and press Conform to follow the shape of the piece underneath. Release it to restore its original shape.',
+ '끝부분 끼우기':'Tuck a tip',
+ '두 조각을 겹치고 위쪽 조각을 고르세요. 구부리기에서 뒤로 끼우기를 누르고 고정할 곳에서 아래로 넘길 끝까지 끌어 보세요.':'Overlap two pieces and select the upper one. Choose Tuck Behind in Bend, then drag from a fixed point to the tip to slip behind.'
+});

@@ -67,20 +67,23 @@ const Recut=(()=>{
  // Capture the parent's actual relief, including the pressure at its old
  // edges. Replaying a perimeter operation would flatten every new cut too.
  function imprint(field,x,y,w,h){
+  field=field.uncompressed||field;
   const {cols,rows,dx,dy}=field;
   const left=Math.floor(x/dx),up=Math.floor(y/dy);
   const width=Math.min(cols-1,Math.ceil((x+w)/dx))-left+1;
   const height=Math.min(rows-1,Math.ceil((y+h)/dy))-up+1;
   const low=new Uint8Array(width*height),high=new Uint8Array(width*height);
+  const faces=field.frontLoss?new Uint8Array(width*height):null;
   let used=false;
   for(let j=0,k=0;j<height;j++)for(let i=0;i<width;i++,k++){
    const q=(j+up)*cols+i+left;
    const z=Math.max(-1024,Math.min(1023,Math.round((field.top[q]-(field.curl?.[q]||0))*16)));
    const p=Math.round(field.press[q]*31);
+   if(faces&&p)faces[k]=Math.round(255*Math.min(1,field.frontLoss[q]/field.press[q]));
    if(z||p)used=true;
    low[k]=z&255;high[k]=((z>>8)&7)|(p<<3)
   }
-  if(used)return {dx,dy,width,height,x:x-left*dx,y:y-up*dy,low:encode(low),high:encode(high)}
+  if(used)return {dx,dy,width,height,x:x-left*dx,y:y-up*dy,low:encode(low),high:encode(high),...(faces?{faces:encode(faces)}:{})}
  }
  function unpack(saved){
   if(!saved)return;
@@ -92,7 +95,11 @@ const Recut=(()=>{
    const z=low[i]|((high[i]&7)<<8);
    top[i]=(z>=1024?z-2048:z)/16;press[i]=(high[i]>>3)/31
   }
-  return {...saved,top,press}
+  if(!saved.faces)return {...saved,top,press};
+  const faces=new Uint8Array(n),frontLoss=new Float32Array(n);
+  decode(saved.faces,faces,0,1);
+  for(let i=0;i<n;i++)frontLoss[i]=press[i]*faces[i]/255;
+  return {...saved,top,press,frontLoss}
  }
  function original(fragment,art,W,H,b,originX=0,originY=0){
   const {x,y,w,h,data,frame}=fragment;
@@ -126,6 +133,10 @@ const Recut=(()=>{
    // Keep a bend on both sides of a cut through its radius, even when
    // the control point itself lies on the other half. Ignore distant pins.
    const reachesChild=op=>{
+    if(op.mode==='tuck'){
+     const [[a,b],[x,y]]=op.points,r=op.radius;
+     return Math.min(a,x)-r<x1&&Math.max(a,x)+r>x0&&Math.min(b,y)-r<y1&&Math.max(b,y)+r>y0
+    }
     if(op.mode!=='bend')return ['paint','unpaint','curl'].includes(op.mode);
     const [x,y]=op.points[0],r=op.radius;
     if(x+r<=x0||x-r>=x1||y+r<=y0||y-r>=y1)return false;
@@ -169,7 +180,7 @@ function splitPiece(parts,keepFirst=tool==='free'&&splitMode==='line',onCut=null
   cancelPoints();S.focusUntil=0;S.anim=null;S.pour=null;
   if(grouped){
    const keep=keepFirst?kids.shift():kids.pop();
-   for(const k of ['plane','rim','fromBase','forceTop','tapedTo','tapeLift'])if(k in l)keep[k]=l[k];
+   for(const k of ['plane','rim','fromBase','forceTop','tapedTo','tapeLift','conform'])if(k in l)keep[k]=l[k];
    for(const part of S.solo.attached)if(part.tapedTo===l.id)part.tapedTo=keep.id;
    if(l===S.solo){
     keep.attached=l.attached;if(l.groupName)keep.groupName=l.groupName;
@@ -188,7 +199,7 @@ function splitPiece(parts,keepFirst=tool==='free'&&splitMode==='line',onCut=null
   if(whole){S.tray.splice(S.tray.indexOf(l),1);if(!keepFirst)kids.reverse()}
   else{
    const keep=keepFirst?kids.shift():kids.pop();
-   for(const k of ['plane','rim','fromBase','forceTop','tapedTo','tapeLift'])if(k in l)keep[k]=l[k];
+   for(const k of ['plane','rim','fromBase','forceTop','tapedTo','tapeLift','conform'])if(k in l)keep[k]=l[k];
    S.layers.splice(S.layers.indexOf(l),1,keep);selected=keep.id
   }
   if(l.tapedTo)kids.forEach(Tape.clear);
