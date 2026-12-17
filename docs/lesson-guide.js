@@ -5,16 +5,24 @@ const LessonGuide=(()=>{
  function deck(box){
   const tag=document.createElement('article');
   tag.className='lessonPicker';
-  tag.innerHTML='<img src="art/fox.png" alt="여우 카드"><div><b>여우</b><small>7개 조각 · 7단계 조립</small><div><button id="lessonExample">완성 예시</button><button id="lessonTry">조립 연습</button></div></div>';
+  tag.innerHTML='<img src="art/fox.png" alt="여우 카드"><div><b>여우</b><small>25개 조각 · 7단계 조립</small><div><button id="lessonExample">완성 예시</button><button id="lessonTry">조립 연습</button></div></div>';
   box.before(tag);action('lessonExample',()=>enter(card));action('lessonTry',()=>enter(lab))
  }
  function lesson(list,stop){
   const saved=localCache[lab.id]||get('desk.'+lab.id,null);
   const resume=saved?.layers?.length>1;
   const el=document.createElement('article');el.className='lessonFeature';
-  el.innerHTML='<button class="lessonCard" id="tryFox"><img alt="" draggable="false"><span><small>입체 조립</small><b>여우 카드 조립하기</b><span>7개 조각 · 7단계 조립</span></span><strong>'+(resume?'연습 이어하기':'시작하기')+'</strong></button><div><button id="seeFox">'+icon('layers')+'완성 예시</button>'+(resume?'<button id="redoFox">연습 다시 시작</button>':'')+'</div>';
+  el.innerHTML='<button class="lessonCard" id="tryFox"><img alt="" draggable="false"><span><small>입체 조립</small><b>별밤의 여우 조립하기</b><span>25개 조각 · 7단계 조립</span></span><strong>'+(resume?'연습 이어하기':'시작하기')+'</strong></button><div><button id="bendFox">얼굴 구부리기</button><button id="seeFox">'+icon('layers')+'완성 예시</button>'+(resume?'<button id="redoFox">연습 다시 시작</button>':'')+'</div>';
   el.querySelector('img').src=card.src;
-  list.appendChild(el);
+  list.prepend(el);
+  action('bendFox',async()=>{
+   if(gesture||loading)return;
+   stop();await enter(card);
+   if(current!==card)return;
+   const face=Assembly.all().find(p=>p.part==='face');
+   if(!face)return outline();
+   flatPose();openSolo(Assembly.owner(face));S.joint=face.id;chooseTool('bend')
+  });
   action('tryFox',()=>{stop();enter(lab)});
   action('seeFox',()=>{stop();enter(card)});
   action('redoFox',async()=>{
@@ -91,7 +99,7 @@ const LessonGuide=(()=>{
  }
  function restart(){
   const practice=current===lab;
-  confirmBox(practice?'조립을 다시 연습할까요?':'완성 예시로 되돌릴까요?',practice?'연습용 조각을 선반에 다시 놓아요. 완성 예시의 편집 내용은 그대로 남아요.':'여우의 7개 조각을 처음 설정으로 복원해요. 실행 취소로 돌아갈 수 있어요.',practice?'다시 연습':'예시 복원',()=>{
+  confirmBox(practice?'조립을 다시 연습할까요?':'완성 예시로 되돌릴까요?',practice?'연습용 조각을 선반에 다시 놓아요. 완성 예시의 편집 내용은 그대로 남아요.':'여우의 25개 조각을 처음 설정으로 복원해요. 실행 취소로 돌아갈 수 있어요.',practice?'다시 연습':'예시 복원',()=>{
    edit(()=>{
     exitSolo(false);cancelPoints();flatPose();tool='move';S.home();folded=false;
     restore(starter(current));S.yaw=practice ? .18 : .34;S.pitch=-.115
@@ -128,11 +136,19 @@ const LessonGuide=(()=>{
  }
  function outline(){
   const all=Assembly.all(),practice=current===lab;
-  show('여우 · 조립 순서','<p class="modalnote">조각 이름을 누르면 크게 편집할 수 있어요. 연습과 완성 예시는 따로 저장돼요.</p><div class="lessonSteps"></div><div class="dialogActions"><button class="secondary" id="lessonReset">'+(practice?'연습 다시 시작':'예시 복원')+'</button><button class="cta" id="lessonReturn">'+(practice?'조립 계속':'작업대로')+'</button></div>');
+  show('여우 · 조립 순서','<p class="modalnote">이름을 누르면 구부리기 점을 편집할 수 있어요. 노란색은 선반에 남은 조각이에요.</p><div class="lessonSteps"></div><div class="dialogActions"><button class="secondary" id="lessonReset">'+(practice?'연습 다시 시작':'예시 복원')+'</button><button class="cta" id="lessonReturn">'+(practice?'조립 계속':'작업대로')+'</button></div>');
   const list=byId('content').querySelector('.lessonSteps');
   stages.forEach(({title,ids,help},i)=>{
    const el=document.createElement('section');
-   el.innerHTML='<b>'+(i+1)+'　'+title+'</b><p>'+help+'</p><div></div>';list.appendChild(el);
+   el.innerHTML='<b>'+(i+1)+'　'+title+'</b><p>'+help+'</p><div></div>';list.prepend(el);
+  action('bendFox',async()=>{
+   if(gesture||loading)return;
+   stop();await enter(card);
+   if(current!==card)return;
+   const face=Assembly.all().find(p=>p.part==='face');
+   if(!face)return outline();
+   flatPose();openSolo(Assembly.owner(face));S.joint=face.id;chooseTool('bend')
+  });
    for(const id of ids){
     const l=all.find(l=>l.part===id),btn=document.createElement('button');
     btn.disabled=!l;btn.textContent=specs.get(id).name;
@@ -140,8 +156,7 @@ const LessonGuide=(()=>{
      if(isTray(Assembly.owner(l)))btn.classList.add('waiting');
      btn.onclick=()=>{
       hide();flatPose();openSolo(Assembly.owner(l));S.joint=l.id;
-      if(!Assembly.grouped(S.solo)){tool='press';modes.press='raise'}
-      render()
+      if(!Assembly.grouped(S.solo))chooseTool('bend');else render()
      }
     }
     el.lastChild.appendChild(btn)

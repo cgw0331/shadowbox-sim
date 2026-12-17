@@ -149,3 +149,7 @@ header .home .wordmark{font-size:clamp(21px,1.72vw,28px);letter-spacing:-.04em;g
  header .home .wordmark{display:none}
  header .home #choose b{max-width:27vw}
 }
+@media(max-width:560px){
+ .lessonFeature>div{flex-wrap:wrap;gap:2px 7px;justify-content:space-around;padding-inline:6px}
+ .lessonFeature>div button{font-size:12px;padding:9px 4px}
+}
