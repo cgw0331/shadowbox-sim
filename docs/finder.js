@@ -125,14 +125,12 @@ const Finder=(()=>{
   return LiveWire.snap(d.wire,...p,clamp(Math.round(7/S.unit),2,20))
  }
  const link=(a,b)=>LiveWire.path(d.wire,a,b,d.range.wire);
- function trace(segments,close=false){
-  const path=new Path2D();path.moveTo(...d.anchors[0]);
-  for(const line of segments)for(let p of line)path.lineTo(...p);
-  if(close)path.closePath();return path
- }
+ const closing=([x,y])=>d.anchors.length>=3&&Math.hypot(x-d.anchors[0][0],y-d.anchors[0][1])*S.unit<14;
+ // Keep one native-pixel path for the live outline, open cut and closed mask.
+ const blade=(segments=d.segments)=>[d.anchors[0],...segments.flatMap(line=>line.slice(1))];
  function sever(){
   if(!S.solo||d.anchors.length<2||gesture)return;
-  const pts=[d.anchors[0],...d.segments.flatMap(line=>line.slice(1))].map(([x,y])=>[d.m.x+x,d.m.y+y]);
+  const pts=blade().map(([x,y])=>[d.m.x+x,d.m.y+y]);
   const original=d;
   drawCut(pts,true,true);
   if(original===d&&ShelfTrim.pending()){clear();update()}
@@ -141,7 +139,10 @@ const Finder=(()=>{
   if(d.anchors.length<3)return;
   saveStep();
   const close=link(d.anchors.at(-1),d.anchors[0]);
-  const mask=MaskTools.raster(d.w,d.h,trace([...d.segments,close],true));
+  const path=new Path2D();
+  blade([...d.segments,close]).forEach((pt,i)=>i?path.lineTo(...pt):path.moveTo(...pt));
+  path.closePath();
+  const mask=MaskTools.raster(d.w,d.h,path);
   d.anchors=[];d.segments=[];d.next=null;
   compose(mask)
  }
@@ -196,7 +197,7 @@ const Finder=(()=>{
   let [x,y]=p;
   if(d.mode==='parts'&&d.act==='pick'){selectPart(d.parts?.pick(x,y));return}
   if(d.mode==='wire'&&!d.preview){
-   if(d.anchors.length>=3&&Math.hypot(x-d.anchors[0][0],y-d.anchors[0][1])*S.unit<14){seal();return}
+   if(closing(p)){seal();return}
    const point=snap(p),last=d.anchors.at(-1);
    if(last&&Math.hypot(point[0]-last[0],point[1]-last[1])<1.5)return;
    saveStep();
@@ -257,7 +258,8 @@ const Finder=(()=>{
    if(i>=0)canvas.style.cursor='pointer'
   }
   if(d.preview&&d.act!=='pick'){
-   S.brush=ok?{id:d.id,x:p[0],y:p[1],r:d.radius,color:d.act==='add'?'#78ffb9':'#ff7655'}:null;S.request()
+   const [x,y]=S.project(S.viewSprites?.get(d.id)||d.m,...p);
+   S.brush=ok?{id:d.id,x,y,r:d.radius,color:d.act==='add'?'#78ffb9':'#ff7655'}:null;S.request()
   }
   if(d.anchors.length){
    d.target=ok?q:null;
@@ -266,7 +268,8 @@ const Finder=(()=>{
     d.frame=requestAnimationFrame(()=>{
      state.frame=null;
      if(state!==d||!d.anchors.length)return;
-     const p=d.target&&snap(d.target),last=d.next?.at(-1);
+     // Show the exact closing segment inside the first anchor's hit area.
+     const p=d.target&&(closing(d.target)?d.anchors[0]:snap(d.target)),last=d.next?.at(-1);
      if(p&&last&&p[0]===last[0]&&p[1]===last[1])return;
      d.next=p?link(d.anchors.at(-1),p):null;S.request()
     })
@@ -304,6 +307,8 @@ const Finder=(()=>{
  }
  function overlay(c,apply,scale,outline){
   if(!d||!active()||S.compare||!apply(d.id))return;
+  const m=S.viewSprites?.get(d.id)||d.m;
+  const path=points=>S.cutPath(m,points,d.m.x,d.m.y);
   c.save();c.translate(d.m.x,d.m.y);
   if(d.mode==='parts'&&!d.preview&&d.parts?.items.length)c.drawImage(d.parts.shade(d.chosen,d.focus),0,0,d.w,d.h);
   if(d.preview){
@@ -323,21 +328,21 @@ const Finder=(()=>{
     }
     view.scale=scale;view.shade=shade
    }
-   c.drawImage(view.shade,0,0);
+   S.cutMask(c,m,view.shade);
   }
   if(d.anchors.length){
-   outline(trace(d.segments),1,true);
-   if(d.next){c.beginPath();for(const p of d.next)c.lineTo(...p);c.strokeStyle='#ffca56';c.lineWidth=2.6/scale;c.stroke()}
+   outline(path(blade()),1,true);
+   if(d.next){c.strokeStyle='#ffca56';c.lineWidth=2.6/scale;c.stroke(path(d.next))}
    for(const [i,pt] of d.anchors.entries()){
-    c.beginPath();c.arc(...pt,(i?3.8:6)/scale,0,TAU);c.fillStyle=i?'#fff5bd':'#fd8048';c.fill();
+    const [x,y]=S.project(m,pt[0]+d.m.x,pt[1]+d.m.y);
+    c.beginPath();c.arc(x-d.m.x,y-d.m.y,(i?3.8:6)/scale,0,TAU);c.fillStyle=i?'#fff5bd':'#fd8048';c.fill();
     c.strokeStyle='#194c40';c.lineWidth=1.7/scale;c.stroke()
    }
   }
   if(d.pen){
    c.beginPath();c.lineCap=c.lineJoin='round';c.lineWidth=2*d.pen.radius;
    c.strokeStyle=d.pen.include?'#64f9afaa':'#ff714fbb';
-   c.moveTo(...d.pen.points[0]);for(const p of d.pen.points)c.lineTo(...p);
-   c.stroke()
+   c.stroke(path(d.pen.points))
   }
   c.restore()
  }
@@ -346,9 +351,11 @@ const Finder=(()=>{
   if(!S.solo)byId('soloBar').innerHTML='';
   byId('undo').disabled=!progress()&&!undo.length;
   const ctx=byId('context');
-  if(!shelfWire())ctx.innerHTML='<div class="choice">'+Object.entries(modes).filter(([key])=>key!=='parts'||!S.solo).map(([id,label])=>
+  const tune='<button id="tune" aria-label="윤곽 설정">'+icon('tune')+'</button>';
+  const tracing=d.mode==='wire'&&progress();
+  if(!shelfWire()&&!tracing)ctx.innerHTML='<div class="choice">'+Object.entries(modes).filter(([key])=>key!=='parts'||!S.solo).map(([id,label])=>
    '<button data-finder="'+id+'" class="'+(d.mode===id?'active':'')+'">'+label+'</button>').join('')+
-   '<button id="tune" aria-label="윤곽 설정">'+icon('tune')+'</button></div>';
+   tune+'</div>';
   ctx.querySelectorAll('[data-finder]').forEach(el=>el.onclick=()=>{
    const mode=el.dataset.finder;if(d.mode===mode)return;
    clear(mode);
@@ -358,7 +365,6 @@ const Finder=(()=>{
    }else update();
    sound()
   });
-  action('tune',()=>{main.classList.add('panel');main.classList.remove('rackOpen')});
   const browsing=d.mode==='parts'&&!d.preview;
   const hint=browsing?(d.busy?'색 경계를 따라 파츠를 찾고 있어요…':!d.parts?.items.length?'분할 정도를 조절하거나 다른 재단 방식을 골라 보세요':d.batch?'원하는 파츠를 모두 고르세요 · 다시 누르면 해제돼요':'밝은 영역이나 추천 목록에서 파츠를 고르세요'):d.busy?'그림에서 윤곽을 찾고 있어요…':d.anchors.length?(S.solo?'끝까지 그어 자르거나 시작점을 눌러 닫으세요':'경계를 따라 점을 찍고 시작점을 눌러 닫으세요'):
    d.preview?(d.act!=='pick'?(d.mode==='wire'||d.mode==='parts'?'드래그로 선택 범위를 다듬으세요':'클릭으로 영역 수정 · 드래그로 직접 칠하기'):'선택 영역을 확인하고 오려 보세요'):
@@ -366,19 +372,31 @@ const Finder=(()=>{
   byId('hint').querySelector('span').textContent=hint;
   const bar=byId('soloBar');
   main.classList.toggle('findingAction',progress());
-  if(progress()){
-   if(browsing&&d.busy){bar.innerHTML='';return}
+  if(browsing&&d.busy)bar.innerHTML='';
+  else if(progress()){
    const batch=browsing&&d.batch;
    const valid=batch?!!d.chosen.length:!!d.preview&&(!S.solo||d.total-d.preview.n>=(isTray()?1:8));
-   bar.innerHTML='<button id="traceCancel">취소</button><button id="traceBack" title="선택 한 단계 뒤로">'+icon('undo')+(d.anchors.length?'한 점 뒤로':'되돌리기')+'</button>'+
-     (d.anchors.length?'<button id="traceSeal" '+(d.anchors.length<3?'disabled':'')+'>'+(S.solo?'둘레 닫기':'선 연결')+'</button>':'<button id="traceGo" '+(!valid||d.busy?'disabled':'')+'>'+icon('scissors')+(batch?d.chosen.length+'개 선반에':(isTray()||shelfWire())?'자르기':S.solo?'조각 나누기':sendToTray?'오려서 선반에':'오려서 겹치기')+'</button>');
-   if(S.solo&&d.anchors.length){
-    bar.insertAdjacentHTML('beforeend','<button id="traceSlice" '+(d.anchors.length<2?'disabled':'')+'>'+icon('scissors')+'선을 따라 자르기</button>');
-    action('traceSlice',sever)
+   const undoButtons='<button id="traceCancel">취소</button><button id="traceBack" title="선택 한 단계 뒤로">'+icon('undo')+(d.anchors.length?'한 점 뒤로':'되돌리기')+'</button>';
+   const destination=sendToTray?'오려서 선반에':'오려서 겹치기';
+   if(tracing){
+    // The primary action occupies the same slot as free cutting. Joining
+    // a loop is optional when cutting across an existing piece.
+    const drawing=d.anchors.length>0;
+    const sealButton='<button id="traceSeal" '+(S.solo?'':'class="active cutConfirm" ')+(d.anchors.length<3?'disabled':'')+'>'+(S.solo?'둘레 닫기':'선 연결')+'</button>';
+    const primary=drawing
+     ?(S.solo?'<button class="active cutConfirm" id="traceSlice" title="선을 따라 자르기" '+(d.anchors.length<2?'disabled':'')+'>'+icon('scissors')+'자르기</button>':sealButton)
+     :'<button class="active cutConfirm" id="traceGo" '+(!valid||d.busy?'disabled ':'')+(S.solo?'':'title="'+destination+'"')+'>'+icon('scissors')+(S.solo?'자르기':'조각 떼기')+'</button>';
+    ctx.innerHTML='<div class="choice">'+undoButtons+primary+'</div>';
+    bar.innerHTML=(drawing&&S.solo?sealButton:'')+tune;
+    action('traceSlice',sever);action('traceSeal',seal)
+   }else{
+    const label=batch?d.chosen.length+'개 선반에':isTray()?'자르기':S.solo?'조각 나누기':destination;
+    bar.innerHTML=undoButtons+'<button id="traceGo" '+(!valid||d.busy?'disabled':'')+'>'+icon('scissors')+label+'</button>'
    }
    action('traceCancel',()=>{clear();update()});action('traceBack',back);
-   action('traceSeal',seal);action('traceGo',accept)
+   action('traceGo',accept)
   }
+  action('tune',()=>{main.classList.add('panel');main.classList.remove('rackOpen')});
   canvas.style.cursor=space?'grab':'crosshair'
  }
  function gallery(box,slide){

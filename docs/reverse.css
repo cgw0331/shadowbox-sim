@@ -28,6 +28,14 @@
 #flipPiece,#rearLight[aria-pressed=true],.rearChoices button[aria-pressed=true]{background:#286c5b;color:#fff9e7}
 #flipPiece:hover{background:#235748}
 .reverseAction svg{width:16px}
+#properties .stockGauge{height:auto}
+#dome,#eraserPen[aria-pressed=true]{background:#256e5d;color:#fff8e8}
+#dome:hover:not(:disabled),#eraserPen[aria-pressed=true]:hover{background:#388872}
+#properties p.raiseHint{font-size:12px;line-height:1.45;margin-top:6px}
+#pressErase{margin-top:8px}
+#pressErase summary{font-size:13px;color:#43675a;line-height:25px;cursor:pointer}
+#pressErase[open] summary{color:#235748;font-weight:700}
+#pressErase .pressureView{margin-top:2px}
 #resetPress{color:#984733;background:#f5e0d3}
 .rearOptions{padding-top:12px;border-top:1px dashed #d0cdb9;margin-top:13px}
 .rearChoices{display:flex;gap:5px}

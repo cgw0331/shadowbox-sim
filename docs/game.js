@@ -237,6 +237,7 @@ function restoreBaseCut(){
  });
  sound();toast('배경 카드의 원래 윤곽을 복원했어요.')
 }
+const brushLimit=()=>tool==='press'?100:120;
 const edgeTool=()=>tool==='press'&&modes.press==='edge';
 let modes={trim:'trim',press:'raise',paint:'paint'};
 let spot=true;
@@ -314,12 +315,12 @@ function renderContext(){
   resin:spot?(resin?'빛을 줄 곳만 칠하세요 · 우클릭으로 기울여 광택 확인':'문지른 곳의 레진만 지워요'):(resin?'한 번 누르면 그 종이 전체를 코팅해요':'한 번 누르면 그 종이의 레진이 모두 지워져요'),
   trim:editingBase()?'배경 카드 다듬는 중 · 안쪽 제거로 구멍을 낼 수 있어요':lasso()?'둘러 그려 잘라내기 · Shift + 클릭으로 파편 삭제':'가장자리를 문지르세요 · Shift + 클릭으로 파편 삭제',
   bend:tool==='bend'?BendTool.hint():'',
-  press:modes.press==='compress'?'누르는 쪽만 얇아져요 · 옆에서 보기로 단면 확인':modes.press==='unpress'?'문지른 곳의 엠보싱만 지워요':S.back?'앞면 미리보기에서 위치를 확인하며 뒷면을 눌러 보세요':edgeTool()?'조각 끝을 누르거나 쓸어 주세요 · 우클릭으로 회전':'둥근 펜으로 문지르세요 · 우클릭으로 회전',
+  press:modes.press==='unpress'?'문지른 곳의 엠보싱만 지워요':S.back?'앞면 미리보기에서 위치를 확인하며 뒷면을 눌러 보세요':edgeTool()?'조각 끝을 누르거나 쓸어 주세요 · 우클릭으로 회전':'문질러 볼록하게 · Alt를 누르고 문질러 지우기',
   paint:EdgePaint.active()?'잘린 가장자리를 따라 그려요 · 우클릭으로 회전':S.back?'뒷면에 색칠해요 · F로 앞면으로 돌아가기':'보이는 표면을 따라 칠해요 · 우클릭으로 회전'
  };
  byId('hint').querySelector('span').textContent=S.compare?'원본을 보고 있어요. 원본 비교를 다시 누르세요':S.orbit?'드래그로 회전 · Shift를 누르고 좌우로 드래그하면 화면 회전 · R로 원래 각도':hints[tool];
  let html='';
- const cutButton=()=>'<button class="active" id="finishCut" '+(corners.length<(openCut()?2:3)?'disabled':'')+'>'+icon('scissors')+(cuttingPaper()?'자르기':'조각 떼기')+'</button>';
+ const cutButton=()=>'<button class="active cutConfirm" id="finishCut" '+(corners.length<(openCut()?2:3)?'disabled':'')+'>'+icon('scissors')+(cuttingPaper()?'자르기':'조각 떼기')+'</button>';
  if(tool==='free'&&corners.length){
   html='<button id="cancelCut">취소</button><button id="unpoint">'+icon('undo')+'한 점 뒤로</button>'+cutButton()
  }else if(cuttingPaper()||S.solo&&tool==='cut'){
@@ -327,7 +328,7 @@ function renderContext(){
    const modes={line:'선으로 자르기',loop:'둘러 오리기'};
    if(S.solo)modes.wire='자석 올가미';
    html=Object.entries(modes).map(([k,v])=>'<button data-split="'+k+'" aria-pressed="'+(splitMode===k)+'" class="'+(splitMode===k?'active':'')+'">'+v+'</button>').join('');
-   if(splitMode!=='wire')html+=cutButton()
+   html+=cutButton()
   }
   else html='<button class="active">도안 재단</button><button id="switchFree">자유 재단</button><button data-split="wire">자석 올가미</button>'
  }else if(tool==='free'||tool==='cut'){
@@ -346,7 +347,7 @@ function renderContext(){
  }else if(tool==='bend'){
   html=BendTool.toolbar()
  }else if(brushTool()){
-  const options={trim:{trim:'깎기',restore:'복원',inside:'안쪽 제거',outside:'바깥 제거'},press:{raise:S.back?'앞면 볼록':'볼록',dent:S.back?'앞면 오목':'오목',compress:'압착',edge:'가장자리',smooth:'매끈하게',unpress:'지우개'},paint:{paint:'붓',unpaint:'색 지우기',side:'옆면 칠하기'}}[tool];
+  const options={trim:{trim:'깎기',restore:'복원',inside:'안쪽 제거',outside:'바깥 제거'},press:{raise:S.back?'앞면 볼록':'볼록',edge:'가장자리'},paint:{paint:'붓',unpaint:'색 지우기',side:'옆면 칠하기'}}[tool];
   html=Object.entries(options).map(([k,v])=>'<button data-mode="'+k+'" class="'+(modes[tool]===k?'active':'')+'">'+(k==='paint'?'<i class="dot inkdot" style="background:'+ink+'"></i>':'')+v+'</button>').join('')+'<button id="tune" title="도구 설정">'+icon('tune')+'</button>'
  }
  if(S.orbit)html='<button class="active" id="resumeEdit">'+icon('pen')+'편집 계속하기</button>';
@@ -434,11 +435,16 @@ function renderProperties(){
  else if(!S.back)html+='<div class="propTitle">'+title+'</div>';
  if(tool==='paint')html+='<div id="swatches">'+palette.map(col=>'<button title="'+col+'" class="swatch '+(col===ink?'chosen':'')+'" data-ink="'+col+'" style="background:'+col+'"></button>').join('')+'<label id="customInk" title="직접 색 고르기">'+icon('plus')+'<input type="color" value="'+ink+'" aria-label="직접 색 고르기" id="color"></label></div>';
  if(tool==='trim'&&!S.solo&&base())html+='<p class="baseNote">'+(editingBase()?'배경만 다듬어요. 안쪽 제거로 구멍을 내거나 바깥 제거로 원하는 윤곽을 남기세요.':'배경 카드를 다듬으려면 레이어의 자물쇠를 풀어 주세요.')+'</p>';
- if(!lasso())html+=slider('size','반경',1,tool==='press'?240:120,sizes[tool],'px');
+ if(!lasso())html+=slider('size','반경',1,brushLimit(),sizes[tool],'px');
  else html+='<p>선을 그리면 양 끝이 연결돼요. 떨어진 파편은 Shift를 누르고 클릭해 지워요.</p>';
  if(tool==='resin')html+='<p>'+(resin?'점을 찍거나 선을 그려요. 처음 누른 종이 안에서만 반짝여요.':'전체 코팅 위에서도 원하는 부분만 지울 수 있어요.')+'</p>';
  if(tool==='press'&&modes.press!=='unpress')html+=slider('pressure','세기',5,100,Math.round(force*100),'%');
  if(tool==='press')html+='<div class="stockGauge"><span>종이 두께</span><b id="localGauge"></b><i></i></div>';
+ if(tool==='press'&&modes.press==='raise'){
+  const piece=S.back?Reverse.target():cur();
+  html+='<button id="dome" class="reverseAction" '+(!piece||piece.hidden&&!S.solo?'disabled':'')+' title="세기에 맞춰 윤곽 안쪽을 둥글게 올려요">'+icon('pen')+'안쪽 전체 볼록</button>'+
+   '<p class="raiseHint">테두리는 고정하고 기존 볼록 자국은 고른 곡면으로 바꿔요.</p>'
+ }
  if(edgeTool()&&!S.back)html+='<button id="pressAll" '+(base()||(!S.solo&&cur().hidden)?'disabled':'')+'>'+icon('pen')+'테두리 전체 누르기</button><p>'+(base()?'선반이나 레이어에서 누를 조각을 고르세요.':'가장자리를 한 번 눌러 보세요. 안쪽 구멍의 단면도 둥글게 눌러요.')+'</p>';
  if(S.back&&edgeTool())html+='<button id="pressAll" class="reverseAction">테두리 전체 누르기</button>';
  if(tool==='press')html+='<div class="layerActions pressureView"><button id="edgeSide">'+icon('turn')+'옆에서 보기</button><button id="rawPaper" title="누르고 있는 동안 엠보싱 전 모습 보기" '+(!S.sprite(S.back?Reverse.target():cur()).field?'disabled':'')+'>'+icon('compare')+'꾹 눌러 비교</button></div>';
@@ -1184,7 +1190,9 @@ function beginGesture(e){
   }
   if(tool==='paint'){op.color=ink;op.opacity=modes.paint==='unpaint'?1:opacity}
   if(tool==='press'){
-   op.force=force;op.instant=true;op.sculpt=true;
+   if(e.altKey)op.mode='unpress';
+   if(op.mode==='raise')op.soft=true;
+   op.force=op.mode==='unpress'?1:force;op.instant=true;op.sculpt=true;
    if(['compress','raise','dent','edge'].includes(op.mode))op.face=S.back?'back':'front'
   }
   Object.assign(gesture,{type:'brush',before:snapState(),l:target,lasso:lasso(),op,lastTick:-1e4});
@@ -1392,7 +1400,7 @@ document.addEventListener('keydown',e=>{
  else if(k==='delete'||k==='backspace'){e.preventDefault();removeSelected()}
  else if(!mod&&/^[1-9]$/.test(k))document.querySelectorAll('.tool:not([data-tool=bend])')[+k-1]?.click()
  else if(k==='0'){flatPose();render()}
- else if(brushTool()&&(k==='['||k===']')){sizes[tool]=clamp(sizes[tool]+(k===']'?3:-3),1,tool==='press'?240:120);renderProperties();clearHover()}
+ else if(brushTool()&&(k==='['||k===']')){sizes[tool]=clamp(sizes[tool]+(k===']'?3:-3),1,brushLimit());renderProperties();clearHover()}
 });
 document.addEventListener('keyup',e=>{if(e.key===' '){space=false;renderContext()}});
 window.addEventListener('blur',()=>{space=false;if(gesture?.type==='rotate')finishTurn();else if(gesture)cancelAction()});
@@ -1429,7 +1437,7 @@ action('help',()=>{
   ['trim','다듬기','선반의 조각을 눌러 크게 여세요. 가장자리를 깎고 복원하거나, 영역을 둘러 그려 안쪽이나 바깥쪽을 잘라내세요.'],
   ['press','앞면 보기 확대','뒷면에서 앞면 보기 창에 마우스를 놓고 휠로 확대하세요. 그림을 끌면 확대 위치가 바뀌어요. 펜 따라가기를 켜면 누르는 곳을 따라가요. 창의 제목을 끌어 위치도 옮길 수 있어요.'],
   ['press','뒷면에서 엠보싱','선반에서 조각을 열고 뒷면(F)을 누르세요. 작은 창에서 앞면을 보며 누르면 볼록해져요. 앞면 비춰 보기로 위치를 맞추고, 뒷면 불러오기로 무늬를 바꿀 수 있어요.'],
-  ['press','모양 잡기와 지우개','압착은 반대쪽을 받친 채 누른 면의 두께를 줄여요. 볼록과 오목은 높이도 바꿔요. 옆에서 보기로 단면을 확인하고 지우개로 두께와 높이를 복원하세요.'],
+  ['press','모양 잡기와 지우개','반경을 1~100px로 맞춰 문질러 보세요. 안쪽 전체 볼록을 누르면 테두리는 고정하고 기존 볼록 자국을 고르게 바꿔요. 가장자리로 단면을 누르거나 Alt를 누른 채 문질러 엠보싱을 지울 수 있어요.'],
   ['paint','색칠','옆면 칠하기에서 검은색, 주변 색, 내 색으로 둘레를 채워요. 가장자리를 따라 그리면 그 부분만 칠해요.'],
   ['glue','선반에서 조립하기','큰 조각을 열고 조각 붙이기를 누르세요. 작은 조각을 고른 뒤 드래그하면 위치가 바뀌어요. 조립한 묶음을 통째로 카드에 올리거나, 크게 편집에서 한 겹씩 떼어낼 수 있어요.'],
   ['border','테두리 재단','원본 카드의 가장자리를 오려 선반에 두거나 같은 자리에 겹쳐요. 직접 자른 조각은 층 배치에서 맨 앞에 고정하세요.'],

@@ -423,7 +423,8 @@ English.add({
  '압착':'Compress','누르는 쪽만 얇아져요 · 옆에서 보기로 단면 확인':'Compress the near face · Check thickness in side view',
  '앞면은 그대로 두고 뒷면을 눌러 두께를 줄여요.':'Press the back to thin the paper while the front stays in place.',
  '우클릭으로 기울이고 Shift를 누른 채 우클릭으로 좌우로 끌어 화면을 돌려요. 아래 각도 버튼으로도 조절할 수 있어요. R을 누르면 앞면이 똑바로 보여요.':'Right-drag to tilt. Shift + right-drag horizontally to rotate the view or use the angle control at the bottom. Press R to reset to the upright front.',
- '압착은 반대쪽을 받친 채 누른 면의 두께를 줄여요. 볼록과 오목은 높이도 바꿔요. 옆에서 보기로 단면을 확인하고 지우개로 두께와 높이를 복원하세요.':'Compress thins the paper from the visible side. Raise and Dent also change the shape. Check the side view or use the Eraser to restore thickness and relief.',
+ '문질러 볼록하게 · Alt를 누르고 문질러 지우기':'Brush to raise · Alt/Option + drag to erase',
+ '반경을 1~100px로 맞춰 문질러 보세요. 안쪽 전체 볼록을 누르면 테두리는 고정하고 기존 볼록 자국을 고르게 바꿔요. 가장자리로 단면을 누르거나 Alt를 누른 채 문질러 엠보싱을 지울 수 있어요.':'Set the radius to 1–100 px and brush to raise a spot. Raise entire interior replaces raised strokes with one smooth curve while keeping the rim in place. Use Edge to compress cut edges or hold Alt/Option and drag to erase embossing.',
  '윗조각을 고르고 밀착을 누르세요. 잘린 가장자리 중 아랫조각과 겹치는 부분만 붙어요. 안쪽의 엠보싱과 굴곡은 그대로 남아요. 밀착 해제를 누르면 원래 모양으로 돌아가요.':'Select the upper piece and press Conform. Only the cut edges that overlap the piece below will stick. Bends and embossing inside the edges keep their shape. Press Release fit to restore the original shape.',
  '끝부분 끼우기':'Tuck a tip',
  '두 조각을 겹치고 위쪽 조각을 고르세요. 구부리기에서 뒤로 끼우기를 누르고 고정할 곳에서 아래로 넘길 끝까지 끌어 보세요.':'Overlap two pieces and select the upper one. Choose Tuck Behind in Bend, then drag from a fixed point to the tip to slip behind.'

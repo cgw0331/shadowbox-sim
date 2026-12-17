@@ -167,28 +167,52 @@ const Reverse=(()=>{
  function all(mode){
   const l=S.back?target():cur();
   if(!l||gesture||(!S.solo&&l.hidden))return;
-  edit(()=>{(l.ops||=[]).push({mode,...(mode==='edge'?{face:S.back?'back':'front'}:{}),instant:true,sculpt:true,all:true,force:mode==='unpress'?1:force,radius:sizes.press,points:[]});l.rev=makeid();S.focusUntil=0;clearHover()});
-  sound();toast(mode==='unpress'?'이 종이의 엠보싱을 지웠어요.':mode==='edge'?'잘린 가장자리를 눌렀어요.':'윤곽에 맞춰 종이 전체를 둥글게 만들었어요.')
+  edit(()=>{
+   // Replace raised strokes as a single undoable action. Keep the other
+   // relief, cut and paint operations in their original order.
+   if(mode==='raise')l.ops=(l.ops||[]).filter(op=>op.mode!=='raise');
+   const extra=mode==='raise'?{soft:true}:mode==='edge'?{face:S.back?'back':'front'}:{};
+   (l.ops||=[]).push({mode,...extra,instant:true,sculpt:true,all:true,force:mode==='unpress'?1:force,radius:sizes.press,points:[]});
+   l.rev=makeid();S.focusUntil=0;clearHover()
+  });
+  sound();toast(mode==='unpress'?'이 종이의 엠보싱을 지웠어요.':mode==='edge'?'잘린 가장자리를 눌렀어요.':'테두리를 유지하고 안쪽을 고르게 올렸어요.')
  }
  function prefix(){
   if(!S.back)return '<button id="flipPiece" class="reverseAction">'+icon('turn')+'선택한 종이 뒤집기</button>';
   return '<label class="rearLabel" for="rearPick">'+(tool==='bend'?'구부릴 조각':tool==='paint'?'칠할 종이':'누를 종이')+'</label><select id="rearPick"></select>'+
-    '<p class="rearHint">'+(tool==='bend'?'위로 끌면 앞면이 볼록해져요.':tool==='paint'?(modes.paint==='side'?'선택한 조각의 옆면을 따라 그려요. 앞뒷면의 그림은 그대로예요.':'지금 보이는 뒷면에만 색을 입혀요.'):{compress:'앞면은 그대로 두고 뒷면을 눌러 두께를 줄여요.',raise:'뒷면을 누르면 앞면이 볼록해져요.',dent:'뒷면을 밀어 올려 앞면에 홈을 만들어요.',smooth:'문질러서 굴곡을 부드럽게 다듬어요.',edge:'잘린 가장자리의 흰 단면을 눌러요.',unpress:'문지른 곳의 엠보싱만 지워요.'}[modes.press])+'</p>'
+    '<p class="rearHint">'+(tool==='bend'?'위로 끌면 앞면이 볼록해져요.':tool==='paint'?(modes.paint==='side'?'선택한 조각의 옆면을 따라 그려요. 앞뒷면의 그림은 그대로예요.':'지금 보이는 뒷면에만 색을 입혀요.'):{raise:'뒷면을 누르면 앞면이 볼록해져요.',edge:'잘린 가장자리의 흰 단면을 눌러요.',unpress:'문지른 곳의 엠보싱만 지워요.'}[modes.press])+'</p>'
  }
  function controls(){
   const l=S.back?target():cur(),disabled=l?.hidden&&!S.solo?'disabled':'';
   let html='';
-  if(tool==='press'&&modes.press==='unpress')html+='<button id="resetPress" class="reverseAction" '+disabled+'>이 종이의 엠보싱 모두 지우기</button>';
-  if(tool==='press'&&modes.press==='raise')html+='<button id="dome" class="reverseAction" '+disabled+' title="세기에 맞춰 윤곽 안쪽을 둥글게 올려요">'+icon('pen')+'종이 전체 볼록하게</button>';
+  if(tool==='press'){
+   const active=modes.press==='unpress';
+   html+='<details id="pressErase"'+(active?' open':'')+'><summary>엠보싱 지우기 · Alt</summary>'+
+    '<div class="layerActions pressureView"><button id="eraserPen" aria-pressed="'+active+'">지우개</button>'+
+    '<button id="resetPress" title="이 종이의 엠보싱 모두 지우기" '+disabled+'>모두 지우기</button></div></details>'
+  }
+
   if(!S.back)return html;
   const choice=(k,t)=>'<button data-back="'+k+'" aria-pressed="'+(S.backStyle===k)+'">'+t+'</button>';
   html+='<div class="rearOptions"><div class="propTitle">뒷면 무늬</div><div class="rearChoices">'+choice('default','별밤')+choice('paper','무지')+(S.customBack?choice('custom','내 그림').replace('aria-pressed="false"','aria-pressed="'+(S.customBack===S.backStyle)+'"'):'')+'</div>'+
    '<button id="uploadBack" class="reverseAction">'+icon('upload')+'뒷면 불러오기</button><button id="rearLight" aria-pressed="'+!!S.rearLight+'">앞면 비춰 보기<i class="switchMark"></i></button></div>';
   return html
  }
+ let lastPress='raise';
+ function toggleEraser(){
+  if(gesture||tool!=='press')return;
+  if(modes.press==='unpress')modes.press=lastPress;
+  else{lastPress=modes.press;modes.press='unpress'}
+  clearHover();renderProperties();renderContext();sound()
+ }
  function bindPanel(){
   action('flipPiece',()=>set(true,true));
   action('dome',()=>all('raise'));action('resetPress',()=>all('unpress'));
+  action('eraserPen',toggleEraser);
+  const erase=byId('pressErase');
+  if(erase)erase.ontoggle=()=>{
+   if(erase.isConnected&&!erase.open&&modes.press==='unpress')toggleEraser()
+  };
   if(!S.back)return;
   const pick=byId('rearPick');
   function option(v,text){const el=document.createElement('option');el.value=v;el.textContent=text;pick.appendChild(el)}

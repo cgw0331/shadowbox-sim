@@ -35,7 +35,7 @@ body.dropArt:after{content:"여기에 그림을 놓으세요";pointer-events:non
 .outlineBtn{width:100%;margin-top:10px;background:#f6ebcf;color:#74572b;gap:7px}
 .findingAction #soloBar button{height:35px;border-radius:12px;font-size:14px;gap:5px;background:#fff9e9;color:#2c574c;box-shadow:0 2px #d4cbb9;padding:0 14px}
 .findingAction #soloBar button svg{width:17px;height:17px}
-.findingAction #soloBar #traceGo,.findingAction #soloBar #traceSeal{background:#ee814c;color:white;box-shadow:0 2px #984829}
+.findingAction #soloBar #traceGo{background:#ee814c;color:white;box-shadow:0 2px #984829}
 .findingAction #soloBar button:hover:not(:disabled){filter:brightness(1.05)}
 .findingAction #hint{bottom:124px}
 #desk.findingAction #toast.show{bottom:117px}

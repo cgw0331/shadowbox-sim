@@ -218,6 +218,42 @@ class Studio {
   const z=this.heightAt(m,x,y);
   return [x+(this.back?-1:1)*Math.tan(this.yaw)/Math.cos(this.pitch)*z,y-(this.back?-1:1)*Math.tan(this.pitch)*z]
  }
+ // Keep both blades in paper coordinates. Between distant anchors a
+ // straight cut can cross a raised region, so project along the segment too.
+ cutPath(m,points,ox=0,oy=0){
+  const path=new Path2D(),f=(this.yaw||this.pitch)&&m?.field;
+  const vertex=(x,y,first)=>{
+   const [u,v]=this.project(m,ox+x,oy+y);
+   if(first)path.moveTo(u-ox,v-oy);else path.lineTo(u-ox,v-oy)
+  };
+  for(let i=0;i<points.length;i++){
+   const [x,y]=points[i];
+   if(i&&f){
+    const [a,b]=points[i-1];
+    const steps=Math.min(f.cols+f.rows,Math.ceil(Math.max(Math.abs(x-a)/f.dx,Math.abs(y-b)/f.dy)));
+    for(let j=1;j<steps;j++)vertex(a+(x-a)*j/steps,b+(y-b)*j/steps,false)
+   }
+   vertex(x,y,!i)
+  }
+  return path
+ }
+ // Project selection masks through the same surface as the visible paper.
+ // Separate cache keys keep a mask render from evicting the printed face.
+ cutMask(c,m,ink){
+  if(!m?.field||!(this.yaw||this.pitch)){c.drawImage(ink,0,0);return}
+  const cache=this.cutFields??=new WeakMap();
+  let f=cache.get(ink);
+  if(!f||f.top!==m.field.top||f.version!==m.field.version){
+   f={...m.field};cache.set(ink,f)
+  }
+  const direct=Math.abs(this.yaw)>1.18||!!this.turning&&PaperMesh.software();
+  const empty=this.cutEdges??={rgb:new Uint8Array(0),contour:new Int16Array(0)};
+  const view=direct?SoftPaper.render(f,ink,this.yaw,this.pitch,0,empty,true,null,!!this.turning):
+   PaperMesh.render(f,ink,this.yaw,this.pitch,0,empty);
+  c.save();
+  if(direct)c.transform(1/Math.cos(this.yaw),0,-Math.tan(this.yaw)*Math.tan(this.pitch),1/Math.cos(this.pitch),0,0);
+  c.drawImage(view.canvas,view.x,view.y);c.restore()
+ }
  // Intersect an orthographic pointer ray with the nearest visible face.
  onPaper(m,x,y){
   if(!m?.field||!(this.yaw||this.pitch))return [x,y];
@@ -584,8 +620,8 @@ class Studio {
    c.drawImage(view.canvas,view.x,view.y);c.restore();return true
   };
   if(this.stroke.length&&apply(this.strokeId||'base')){
-   const p=new Path2D(),m=(this.back?this.rearSprites:this.viewSprites||this.sprites).get(this.strokeId);
-   this.stroke.forEach(([x,y],i)=>{const q=this.project(m,x,y);if(i)p.lineTo(...q);else p.moveTo(...q)});
+   const m=(this.back?this.rearSprites:this.viewSprites||this.sprites).get(this.strokeId);
+   const p=this.cutPath(m,this.stroke);
    outline(p,1,openCut());c.beginPath();c.arc(...this.project(m,...this.stroke[0]),4.5/scale,0,TAU);c.fillStyle='#ff9f57';c.fill();c.strokeStyle='#fff';c.lineWidth=1.4/scale;c.stroke()
   }else if(this.hover&&apply(this.hover.id||'base')){
    if(tool==='cut'||!lightFace(this.hover.id,this.hover.bondTarget ? .26 : .14)){

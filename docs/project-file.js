@@ -115,13 +115,14 @@ const ProjectFile=(()=>{
    check(Array.isArray(ops));operations+=ops.length;check(operations<=30000);
    for(const op of ops){
     record(op,type==='edgeStrokes'?'points radius color opacity':type==='glaze'?'points radius kind':op.mode==='curl'?'mode points radius rise tip':
-     op.mode==='bend'||op.mode==='tuck'?'mode points radius height':'mode points radius force color opacity instant sculpt auto all mask face');
+     op.mode==='bend'||op.mode==='tuck'?'mode points radius height':'mode points radius force color opacity instant sculpt auto all mask face soft');
     if(type==='edgeStrokes'){
      color(op.color);if('opacity' in op)number(op.opacity,0,1)
     }else if(type==='glaze')check([0,1,2].includes(op.kind));
     else{
      const paint=['paint','unpaint'].includes(op.mode);
      check(paint||type==='ops'&&['trim','restore','erasePart','inside','outside','raise','dent','edge','smooth','compress','unpress','curl','bend','tuck'].includes(op.mode));
+     if('soft' in op)check(type==='ops'&&op.mode==='raise'&&typeof op.soft==='boolean');
      if('face' in op)check(type==='ops'&&['compress','raise','dent','edge'].includes(op.mode)&&['front','back'].includes(op.face));
      if(op.mode==='tuck'){
       check(op.points?.length===2);number(op.radius,4,512);number(op.height,0,75)

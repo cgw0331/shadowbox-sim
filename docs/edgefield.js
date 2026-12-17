@@ -197,6 +197,87 @@ const EdgeField=(()=>{
         room*(1-.25*Math.exp(3-4*lift/room))))
     }
   }
+  // Filter the interior distance at successively wider scales. Only blend
+  // across a wide neighbourhood well inside the paper. This rounds off the
+  // ridges where two edges meet while keeping thin extensions and holes.
+  function cushion(grid,map){
+    if(map.cushion)return map.cushion;
+    const {cols,rows,dx,dy}=grid,{outside,distance}=map;
+    const d=roundedDistance(map,dx,dy).slice(),step=Math.max(dx,dy);
+    const tmp=new Float32Array(d.length),smooth=new Float32Array(d.length);
+    let max=0;
+    for(let i=0;i<d.length;i++){
+      if(outside[i]||!distance[i])d[i]=0;
+      if(d[i]>max)max=d[i]
+    }
+    for(let s=1;s*step<max;s*=2){
+      const rx=Math.min(s,cols-1),ry=Math.min(s,rows-1);
+      const scale=1/((2*rx+1)*(2*ry+1))**2;
+      smooth.set(d);
+      blur(smooth,tmp,cols,rows,rx,ry);blur(smooth,tmp,cols,rows,rx,ry);
+      for(let i=0;i<d.length;i++)if(d[i]){
+        const t=clamp((d[i]/(s*step)-.7)/1.7,0,1);
+        d[i]+=(smooth[i]*scale-d[i])*t*t*(3-2*t)
+      }
+    }
+    // Ease into the seam with a horizontal tangent. Bound the slope on
+    // narrow tongues and the overall rise on large uninterrupted sheets.
+    const lip=Math.max(2.4*step,Math.min(16,.24*max));
+    for(let i=0;i<d.length;i++)if(d[i]){
+      const h=.92*d[i]*d[i]/(d[i]+lip);
+      d[i]=56*h/Math.hypot(56,h)
+    }
+    return map.cushion=d
+  }
+  // Reverse projections carry 8-bit coverage. Feather the swept footprint
+  // before forming the actual relief, without spilling past a mask or onto
+  // occluded paper. Work only in the bounding rectangle of this stroke.
+  function softenSweep(grid,weights,{x0,y0,x1,y1},radius){
+    const {cols,dx,dy}=grid,w=x1-x0+1,h=y1-y0+1;
+    const rx=Math.min(w-1,Math.round(.115*radius/dx)),ry=Math.min(h-1,Math.round(.115*radius/dy));
+    if(rx<1||ry<1)return;
+    const patch=new Float32Array(w*h),tmp=new Float32Array(w*h);
+    for(let y=0,k=y0*cols+x0;y<h;y++,k+=cols)patch.set(weights.subarray(k,k+w),y*w);
+    blur(patch,tmp,w,h,rx,ry);blur(patch,tmp,w,h,rx,ry);
+    // A 100px tip can cover a tiny piece. A texture boundary is missing
+    // coverage data, not zero pressure. Normalize the clipped kernel.
+    let norm=null;
+    if(x0===0||y0===0||x1===cols-1||y1===grid.rows-1){
+      norm=new Float32Array(w*h).fill(1);
+      blur(norm,tmp,w,h,rx,ry);blur(norm,tmp,w,h,rx,ry)
+    }
+    const full=((2*rx+1)*(2*ry+1))**2;
+    for(let y=y0,j=0;y<=y1;y++)for(let i=y*cols+x0;i<=y*cols+x1;i++,j++){
+      const a=weights[i];
+      if(!a)continue;
+      const t=Math.min(1,a/.24);
+      weights[i]=Math.min(1,patch[j]/(norm?norm[j]:full))*t*t*(3-2*t)
+    }
+  }
+  function roundedLift(grid,map,op,weights,bounds,r,force){
+    const {top,press,cols}=grid,{x0,x1,y0,y1}=bounds;
+    const shape=cushion(grid,map),power=force**.86,tip=.57*r;
+    if(!op.all)softenSweep(grid,weights,bounds,r);
+    for(let y=y0;y<=y1;y++)for(let i=y*cols+x0;i<=y*cols+x1;i++){
+      const a=op.all?1:weights[i];weights[i]=0;
+      if(!a||!shape[i])continue;
+      // Successive overlapping strokes share a soft height limit. Filling
+      // the remaining space avoids a hard crease where two strokes meet.
+      const h=shape[i],limit=op.all?h:h*tip/Math.sqrt(h*h+tip*tip);
+      const target=power*limit,z=height(top[i]);
+      const left=target-Math.max(0,z);
+      const load=op.all?1:1-Math.exp(-2.7*a*a*a);
+      if(left>0){
+        const t=Math.min(1,left/(target*.22));
+        top[i]=encode(z+left*load*t*(2-t))
+      }
+      if(op.face){
+        // A raised stroke compacts the underside, never the cut boundary.
+        const q=load*force*Math.min(1,h/(.32*r));
+        press[i]+=Math.max(0,.45-press[i])*(1-Math.exp(-.5*q))
+      }
+    }
+  }
   function relax(grid,map,weights,bounds,r,response){
     const {top,press,cols,rows,dx,dy}=grid,{outside,distance}=map;
     const {x0,y0,x1,y1}=bounds;
@@ -248,7 +329,7 @@ const EdgeField=(()=>{
     const compact=!!seed?.frontLoss||edits.some(o=>o.face||o.mode==='compress');
     const frontLoss=compact?(grid.frontLoss=new Float32Array(n)):null;
     grid.instant=compact||edits.some(op=>op.instant===true);
-    grid.fine=edits.some(op=>op.instant===true&&op.radius<=step*10);
+    grid.fine=edits.some(op=>op.instant===true&&!(op.soft&&op.all)&&op.radius<=step*10);
     const weights=new Float32Array(n),key=JSON.stringify(edits.slice(0,-1));
     let start=0;
     // Cache the committed prefix while the current drag keeps changing.
@@ -260,9 +341,9 @@ const EdgeField=(()=>{
     if(!start&&seed)inherit(seed,grid,map);
     for(let j=start;j<edits.length;j++){
       if(j===edits.length-1&&j!==start)previous={key,map,seed,top:top.slice(),press:press.slice(),frontLoss:frontLoss?.slice()};
-      const op=edits[j],mode=op.mode,all=op.all&&mode==='edge';
+      const op=edits[j],mode=op.mode,all=op.all&&(mode==='edge'||op.soft&&mode==='raise');
       if(mode==='unpress'&&op.all){top.fill(0);press.fill(0);frontLoss?.fill(0);continue}
-      if(op.sculpt&&op.all&&mode==='raise'){inflate(grid,map,clamp(op.force,0,1));continue}
+      if(op.sculpt&&op.all&&mode==='raise'&&!op.soft){inflate(grid,map,clamp(op.force,0,1));continue}
       // Older projects retain the pressure curve they were created with.
       const instant=op.instant===true;
       const surface=instant?roundedDistance(map,dx,dy):distance;
@@ -271,6 +352,9 @@ const EdgeField=(()=>{
       const response=instant?1-(1-force)**2:force;
       const bounds=all?{x0:0,x1:cols-1,y0:0,y1:rows-1}:op.mask?SurfaceBrush.pressure(grid,op.mask,weights):sweep(grid,op.points,r,weights);
       const {x0,x1,y0,y1}=bounds;
+      if(op.soft&&mode==='raise'){
+        roundedLift(grid,map,op,weights,bounds,r,force);continue
+      }
       if(op.sculpt&&mode==='smooth'){
         relax(grid,map,weights,bounds,r,response);continue
       }

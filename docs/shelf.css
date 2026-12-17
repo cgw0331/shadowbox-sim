@@ -13,10 +13,10 @@
 #desk.keepPreview #properties{display:block;margin:0;border:0;padding:0}
 #desk.keepPreview #inspector .panelhead h2:after{content:'재단 미리보기'}
 #desk.keepPreview .quickCopy{display:none}
-#desk.keepPreview #saveKeep,#desk #traceSlice{font-size:14px;border-radius:12px;color:#fff9e9;background:#f17d48;box-shadow:0 2px #984829;gap:5px;height:36px;padding:0 14px}
-#desk.keepPreview #saveKeep:hover,#desk #traceSlice:hover:not(:disabled){background:#e9703c}
+#desk.keepPreview #saveKeep{font-size:14px;border-radius:12px;color:#fff9e9;background:#f17d48;box-shadow:0 2px #984829;gap:5px;height:36px;padding:0 14px}
+#desk.keepPreview #saveKeep:hover{background:#e9703c}
 #desk.keepPreview #cancelKeep{font-size:14px;border-radius:12px;background:#fff9e9;color:#265947;height:36px;box-shadow:0 2px #c5bfa8;padding:0 16px}
-#soloBar #saveKeep svg,#desk #traceSlice svg{height:17px;width:17px}
+#soloBar #saveKeep svg{height:17px;width:17px}
 #context .choice #keepPin{background:#ffffff1c;color:#fff1c4;font-size:13px;gap:5px}
 #context .choice #keepPin[aria-pressed=true]{background:#ffe093;color:#50401d}
 .remainChoices{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 12px}
@@ -29,7 +29,7 @@
 #desk.solo #context .choice:has(#keepPin) button{padding:0 11px}
 @media(max-width:1150px){#desk.solo #context .choice:has(#keepPin) button{font-size:13px;padding:0 8px}}
 @media(max-width:1020px){#desk.solo #context .choice:has(#keepPin) button{font-size:12px;padding:0 6px;min-width:0}#desk.solo #soloBar button{font-size:13px;padding:0 9px}#desk.solo #soloBar{gap:6px}}
-@media(max-width:650px){#desk.solo #context:has(#keepPin){left:calc(50% - 23px)}#desk.solo #context .choice:has(#keepPin) button{font-size:11px;padding:0 5px}#desk.solo #context .choice #keepPin svg{display:none}#desk.solo #soloBar button{font-size:12px;padding:0 7px;gap:3px}#desk.solo #soloBar button svg{display:none}#desk.solo #hint{font-size:12px;white-space:normal;width:93vw;text-align:center;word-break:keep-all}#desk.solo #context .choice:has(#keepPin) #tune{display:none}}
+@media(max-width:650px){#desk.solo #context:has(#keepPin){left:calc(50% - 23px)}#desk.solo #context .choice:has(#keepPin) button{font-size:11px;padding:0 5px}#desk.solo #context .choice #keepPin svg{display:none}#desk.solo #soloBar button{font-size:12px;padding:0 7px;gap:3px}#desk.solo #soloBar button:not(#tune) svg{display:none}#desk.solo #hint{font-size:12px;white-space:normal;width:93vw;text-align:center;word-break:keep-all}#desk.solo #context .choice:has(#keepPin) #tune{display:none}}
 @media(max-width:398px){#desk.solo #context .choice:has(#keepPin) button{letter-spacing:-.06em;padding:0 4px}#desk.solo #soloBar button{font-size:11px;padding-inline:6px}}
 
 #settings .shelfSpacing{display:flex;align-items:center;gap:6px;border-radius:9px;background:#eef2e5;color:#315b51;padding:9px 7px;font-size:13px;font-weight:650;cursor:pointer;margin-top:8px;line-height:1.45;word-break:keep-all}
@@ -42,9 +42,9 @@
 .layer #baseLock:hover{background:#fff9df;box-shadow:0 0 0 1.5px #deaa61}
 #desk #properties .baseNote{background:#fbefd5;color:#674523;padding:8px;border-radius:8px;line-height:1.45;margin:6px 0}
 #desk #settings .layerActions #baseEdit{background:#236953;color:#fffdf2}
-#desk #context #finishCut{color:white;background:#da5f2e;font-weight:700}
-#desk #context #finishCut:disabled{color:#fff9e7;background:#bc8460;opacity:.74}
-#desk #context #finishCut:hover:not(:disabled){background:#c95123}
+#desk #context .cutConfirm{color:white;background:#da5f2e;font-weight:700}
+#desk #context .cutConfirm:disabled{color:#fff9e7;background:#bc8460;opacity:.74}
+#desk #context .cutConfirm:hover:not(:disabled){background:#c95123}
 #desk.keepPreview #refresh{display:none}
 #desk.keepPreview #inspector .panelhead h2{font-size:0}
 #desk.keepPreview #inspector .panelhead h2:after{font-size:18px}
@@ -54,23 +54,23 @@
 #desk.keepPreview #hint{bottom:124px}
 .remainChoices button.saved[aria-pressed=false]{background:#ebf1df;border-color:#afc4b0;color:#40694d}
 @media(max-width:1150px){
- #desk.solo #context .choice:has(#finishCut) button{padding-inline:7px;font-size:12px;min-width:0}
+ #desk.solo #context .choice:has(.cutConfirm) button{padding-inline:7px;font-size:12px;min-width:0}
 }
 @media(max-width:1020px){
- #desk.solo #context .choice:has(#finishCut) button{padding-inline:6px}
- #desk.solo #context .choice:has(#finishCut) button svg{display:none}
+ #desk.solo #context .choice:has(.cutConfirm) button{padding-inline:6px}
+ #desk.solo #context .choice:has(.cutConfirm) button svg{display:none}
  #desk.keepPreview #soloBar{gap:6px}
  #desk.keepPreview #soloBar button{font-size:12px;padding-inline:8px}
 }
 @media(max-width:650px){
  #desk.keepPreview #hint{bottom:calc(225px + env(safe-area-inset-bottom));font-size:12px;white-space:normal;width:93vw;text-align:center;word-break:keep-all}
- #desk.solo #context:has(#finishCut){left:calc(50% - 18px)}
- #desk.solo #context .choice:has(#finishCut) button{font-size:11px;padding-inline:4px;letter-spacing:-.04em}
+ #desk.solo #context:has(.cutConfirm){left:calc(50% - 18px)}
+ #desk.solo #context .choice:has(.cutConfirm) button{font-size:11px;padding-inline:4px;letter-spacing:-.04em}
  #desk.keepPreview #soloBar button{font-size:12px;padding-inline:7px}
  #desk.keepPreview #soloBar button svg{display:none}
 }
 @media(max-width:390px){
- #desk.solo #context .choice:has(#finishCut) button{font-size:10.5px;padding-inline:3px}
+ #desk.solo #context .choice:has(.cutConfirm) button{font-size:10.5px;padding-inline:3px}
  #desk.keepPreview #soloBar button{font-size:11px;padding-inline:6px}
 }
 @media(max-width:650px) and (max-height:670px){#desk.keepPreview #hint{bottom:211px}}

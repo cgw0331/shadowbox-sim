@@ -144,27 +144,29 @@ const ShelfTrim=(()=>{
   c.save();
   if(proposal){
    const {m,views,index,both}=proposal,discard=views[1-index];
-   if(!both&&!discard.tint){
-    const tint=surface(m.w,m.h),g=tint.getContext('2d');
-    g.drawImage(discard.canvas,0,0);g.globalCompositeOperation='source-in';
-    g.fillStyle='#732a26aa';g.fillRect(0,0,m.w,m.h);
-    g.globalCompositeOperation='source-atop';
-    g.strokeStyle='#ffc0a0bb';g.lineWidth=3;g.beginPath();
-    for(let x=-m.h;x<m.w;x+=15){g.moveTo(x,0);g.lineTo(x+m.h,m.h)}
-    g.stroke();discard.tint=tint
-   }
-   c.translate(m.x,m.y);if(!both)c.drawImage(discard.tint,0,0);
-   for(const keep of (both?[discard,views[index]]:[views[index]])){
-    if(!keep.curve)continue;
-    if(!keep.border||keep.zoom!==scale){
-     keep.border=surface(m.w,m.h);keep.zoom=scale;
-     const g=keep.border.getContext('2d');
-     g.lineCap='round';g.lineJoin='round';
+   // Combine the hatch and both borders before projecting so a tilted
+   // preview only needs a single extra mesh, even when keeping both pieces.
+   const key=scale+':'+(both?'both':index);
+   if(proposal.inkKey!==key){
+    const ink=surface(m.w,m.h),g=ink.getContext('2d');
+    if(!both){
+     g.drawImage(discard.canvas,0,0);g.globalCompositeOperation='source-in';
+     g.fillStyle='#732a26aa';g.fillRect(0,0,m.w,m.h);
+     g.globalCompositeOperation='source-atop';
+     g.strokeStyle='#ffc0a0bb';g.lineWidth=3;g.beginPath();
+     for(let x=-m.h;x<m.w;x+=15){g.moveTo(x,0);g.lineTo(x+m.h,m.h)}
+     g.stroke();g.globalCompositeOperation='source-over'
+    }
+    g.lineCap='round';g.lineJoin='round';
+    for(const keep of (both?views:[views[index]])){
+     if(!keep.curve)continue;
      g.lineWidth=3.6/scale;g.strokeStyle='#10453c';g.stroke(keep.curve);
      g.lineWidth=1.9/scale;g.strokeStyle='#9bffcd';g.stroke(keep.curve)
     }
-    c.drawImage(keep.border,0,0)
+    proposal.inkKey=key;proposal.ink=ink
    }
+   c.translate(m.x,m.y);
+   S.cutMask(c,S.viewSprites?.get(proposal.l.id)||m,proposal.ink)
   }else if(pin){
    const [x,y]=S.project(S.viewSprites?.get(pin.id)||S.sprite(Assembly.pick()),pin.x,pin.y);
    c.translate(x,y);c.scale(1/scale,1/scale);
