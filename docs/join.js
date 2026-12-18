@@ -152,6 +152,7 @@ const Interlock=(()=>{
  function publish(l,work,index,result){
   const old=tucks(work)[index];
   if(old?.refine)result.refine=old.refine;
+  if(old?.seam)result.seam=old.seam;
   if(old)work.ops[work.ops.indexOf(old)]=result;else work.ops.push(result);
   // Publish only once contact is verified. Failed edits leave neither
   // a trim operation nor a detached extension in the document.

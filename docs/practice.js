@@ -48,7 +48,7 @@ const Practice=(()=>{
   seam:{
    tool:'cross',step:2,label:'자유 영역 끼우기',
    task:'점선을 따라 청록색 끝과 경계선을 함께 둘러 그리세요. 주황색 조각은 자동으로 찾아요.',
-   result:'끝에 작은 날개가 생겨 주황색 뒤로 들어갔어요. 뒷면에서 확인해 보세요.',
+   result:'날개가 주황색 뒤로 들어갔어요. 위쪽 경계 잇기를 눌러 보세요.',
    cues:seam.map(([x,y])=>['night',x,y]),test:tuckedSeam
   },
   cross:{
@@ -142,7 +142,7 @@ const Practice=(()=>{
  };
  const english={
   strand:['Start at the orange dot. Trace around the middle lock and release.','Only the middle lock is behind the face. Next, try two edges that just touch.'],
-  seam:['Trace the teal tip including the seam. The orange sheet is picked automatically.','A small tab now slips behind the orange sheet. Flip to the back to see it.'],
+  seam:['Trace the teal tip including the seam. The orange sheet is picked automatically.','The tab is behind the orange piece. Try Blend seam at the top.'],
   cross:['Drag from the teal sheet down onto the orange one, following the arrow.','Interlocked! Flip to the back to see the hidden tab.'],
   restore:['Brush from the paper beside the eye into the hole.','The eye is back. Undo to compare the two shapes.'],
   cut:['Click the scarf around the fox’s neck to cut it out.','Scarf cut! Click it on the shelf to zoom in.'],
@@ -166,6 +166,7 @@ const Practice=(()=>{
   '도구별 미니 연습':'Tool practice','연습용 조각으로 해 보세요. 끝내면 내 작업으로 돌아와요.':'Try sample pieces. Exit to return to your project.',
   '자유 영역 끼우기':'Freeform tuck','두 단계로 연습해요. 겹친 앞머리와 끝만 맞닿은 종이를 끼워 보세요.':'Two steps. Tuck a lock of hair, then join two edges that just touch.',
   '예시로 끼우기':'Try example','다음 단계':'Next step','내 작업으로':'My project',
+  '접힌 단차가 줄었어요. 경계 잇기를 다시 누르면 차이를 볼 수 있어요.':'The join is softer. Toggle Blend seam again to compare.',
   '점선 안쪽을 보면 종이 끝이 경계선을 조금 넘었어요.':'Inside the dotted outline, the paper tab extends just past the seam.',
   '앞면으로 돌리면 점선을 다시 볼 수 있어요.':'Flip to the front to see the guide again.',
   '다시 자유 영역을 선택하고 점선을 따라 그리세요.':'Choose Freeform again and follow the dotted line.',
@@ -416,7 +417,8 @@ const Practice=(()=>{
   const title=lesson.step?lesson.step+' / 2':complete?'완료':lesson.label||tools[lesson.tool];
   hint.querySelector('b').innerHTML=(complete?icon('check'):'')+title;
   let msg=complete?lesson.result:lesson.task;
-  if(complete&&lesson.id==='seam'&&S.back)msg='점선 안쪽을 보면 종이 끝이 경계선을 조금 넘었어요.';
+  if(complete&&lesson.id==='seam'&&part('night')?.ops?.some(o=>o.mode==='tuck'&&o.seam))msg='접힌 단차가 줄었어요. 경계 잇기를 다시 누르면 차이를 볼 수 있어요.';
+  else if(complete&&lesson.id==='seam'&&S.back)msg='점선 안쪽을 보면 종이 끝이 경계선을 조금 넘었어요.';
   if(!complete&&lesson.step){
    if(S.back)msg='앞면으로 돌리면 점선을 다시 볼 수 있어요.';
    else if(!AreaTool.active())msg='다시 자유 영역을 선택하고 점선을 따라 그리세요.';

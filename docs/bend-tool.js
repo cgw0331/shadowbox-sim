@@ -99,26 +99,106 @@ const BendTool=(()=>{
   return axis?'고정할 곳에서 들어 올릴 끝까지 드래그 · 끝점으로 높이 조절':'종이를 위아래로 끌면 연결된 부분도 따라 휘어요'
  }
  const toggle=(id,text,on,svg,title=text,disabled=false)=>'<button id="'+id+'" title="'+title+'" aria-label="'+title+'" aria-pressed="'+on+'" class="'+(on?'active':'')+'" '+(disabled?'disabled':'')+'>'+svg+text+'</button>';
+ // The blend belongs to one join. Hiding its handles for inspection is
+ // just a view preference, not another saved edit or a tool change.
+ const guides=new WeakSet(),widths=new WeakMap();
+ const clean=op=>!!op?.seam&&!guides.has(op)&&!refine&&!AreaTool.pending();
+ let expanded=false;
+ // The workshop default only seeds new joins. It must never affect the
+ // shape of reopened projects, edited tucks or the practice examples.
+ function defaultSeam(){
+  if(Practice.active())return 0;
+  const value=get('defaultSeam',0);
+  return Number.isInteger(value)&&value>=1&&value<=100?value:0
+ }
+ function seedSeam(op){
+  const width=defaultSeam();
+  if(width)op.seam=width
+ }
+ function options(body,op){
+  if(op&&!Practice.active()){
+   body+='<div class="joinPreference"><span>새 끼움 기본값</span><b id="defaultSeamValue"></b></div>'+
+     '<button class="bendExtra" id="saveSeamDefault">현재 경계를 기본값으로</button>'
+  }
+  return '<details id="joinDetails"'+(expanded?' open':'')+'><summary>세부 설정</summary>'+body+'</details>'
+ }
+ function seamControl(op){
+  if(!op?.seam)return '';
+  return '<label class="propSlider seamControl">경계 폭<input id="seamWidth" type="range" aria-label="경계 폭" min="1" max="100" step="1" value="'+op.seam+'"><output id="seamValue"></output></label>'
+ }
+ function bindOptions(l,op){
+  const more=byId('joinDetails');
+  if(more)more.ontoggle=()=>{if(more.isConnected)expanded=more.open};
+  const saveDefault=byId('saveSeamDefault');
+  function preference(){
+   if(!saveDefault||!op)return;
+   const width=defaultSeam();
+   byId('defaultSeamValue').textContent=width?English.ui('경계 잇기')+' · '+width+' px':English.ui('원래 경계');
+   saveDefault.disabled=(op.seam||0)===width
+  }
+  if(saveDefault&&op){
+   preference();
+   saveDefault.onclick=()=>{
+    if(Practice.active()||gesture||!l.ops.includes(op))return;
+    if(!put('defaultSeam',op.seam||0)){toast('이 브라우저에 기본값을 저장할 수 없어요.');return}
+    preference();sound();toast('앞으로 새로 끼울 때 이 경계를 써요.')
+   }
+  }
+  const el=byId('seamWidth');if(!el||!op?.seam)return;
+  let before;
+  function read(){
+   el.style.setProperty('--val',100*(+el.value-1)/99+'%');
+   byId('seamValue').textContent=el.value+' px'
+  }
+  read();
+  el.oninput=()=>{
+   if(gesture||!l.ops.includes(op))return;
+   before||=snapState();
+   op.seam=clamp(+el.value,1,100);widths.set(op,op.seam);
+   read();preference();touch(l)
+  };
+  el.onchange=()=>{
+   if(!before)return;
+   const prior=before;before=null;commit(prior)
+  }
+ }
+ function smoothJoin(){
+  if(gesture||!cross()||AreaTool.pending())return;
+  const l=target(),op=valid(l)&&chosen(l);if(!op)return;
+  const before=snapState();
+  if(op.seam){widths.set(op,op.seam);delete op.seam}
+  else op.seam=widths.get(op)||defaultSeam()||24;
+  show=true;refine=null;guides.delete(op);
+  remember(l,op);clearHover();touch(l);commit(before);sound()
+ }
  function toolbar(){
   const l=target(),side=Math.abs(S.yaw)>.65||Math.abs(S.pitch)>.65,allow=valid(l)&&!!chosen(l);
+  const currentJoin=cross()&&allow&&(!area()||!AreaTool.drafting())&&chosen(l);
+  const see=show&&!clean(currentJoin);
   const tools=cross()?
     toggle('crossPlace','빠른 끼움',!area()&&!refine&&show,icon('layers'))+
     toggle('crossArea','자유 영역',area(),icon('pen'))+
-    (area()?AreaTool.toolbar():
-    '<span class="refineLabel">다듬기</span>'+
-    toggle('crossUnder','뒤로',refine==='under'&&show,icon('down'),'뒤로 더 넣기',!allow)+
-    toggle('crossOver','앞으로',refine==='over'&&show,icon('up'),'앞으로 꺼내기',!allow)):
+    (area()?AreaTool.toolbar():'')+
+    (currentJoin&&!refine?toggle('seamJoin','경계 잇기',!!currentJoin.seam,currentJoin.seam?icon('check'):''):'')+
+    (!area()&&allow?toggle('crossUnder','뒤로',refine==='under'&&show,icon('down'),'뒤로 더 넣기')+
+      toggle('crossOver','앞으로',refine==='over'&&show,icon('up'),'앞으로 꺼내기'):''):
     toggle('bendLift','따라 휘기',!axis&&!moving&&show,'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15Q10 15 10 7Q10 15 18 15M7 6l3-3 3 3"/></svg>')+
     toggle('bendAxis','축으로 휘기',axis&&!moving&&show,'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3v14M2 14h4Q14 14 17 4m-4 1 4-1 1 4"/></svg>')+
     toggle('bendMove','점 이동',moving&&show,icon('center'));
   return tools+'<button id="bendSide" aria-label="'+(side?'정면 보기':'옆에서 보기')+'">'+icon('turn')+'<span>'+(side?'정면 보기':'옆에서 보기')+'</span></button>'+
-    toggle('bendShow','',!show,icon(show?'eye':'hidden'),area()?(show?'영역 숨기기':'영역 표시'):show?'점 숨기기':'점 표시')+
+    toggle('bendShow','',!see,icon(see?'eye':'hidden'),area()?(see?'영역 숨기기':'영역 표시'):see?'점 숨기기':'점 표시')+
     '<button id="tune" aria-label="'+(cross()?'끼워 맞춤 설정':'구부리기 설정')+'">'+icon('tune')+'</button>'
  }
  function bind(){
   function set(mode){
    if(gesture)return;
-   if(mode==='show')show=!show;
+   if(mode==='show'){
+    const op=cross()&&chosen(target());
+    if(op?.seam&&!refine&&!AreaTool.pending()){
+     if(clean(op)||!show)guides.add(op);else guides.delete(op);
+     show=true
+    }else show=!show
+   }
    else if(mode==='area'){
     show=true;refine=null;moving=false;
     if(!area())AreaTool.enter()
@@ -134,6 +214,7 @@ const BendTool=(()=>{
   }
   action('bendLift',()=>set('lift'));action('bendMove',()=>set('move'));action('bendAxis',()=>set('axis'));
   action('crossArea',()=>set('area'));
+  action('seamJoin',smoothJoin);
   if(area())AreaTool.bind();
   action('crossPlace',()=>set('place'));action('crossUnder',()=>set('under'));action('crossOver',()=>set('over'));
   action('bendShow',()=>set('show'));
@@ -245,8 +326,9 @@ const BendTool=(()=>{
   const points=pins(l),hasAny=editable&&(tuck?points.length:l.fragment?.relief?.flex||l.ops?.some(o=>['curl','bend'].includes(o.mode)));
   const text=!editable?(S.back?'위 목록에서 조각을 골라 주세요.':'레이어나 선반에서 조각을 고르거나 작업대 위의 조각을 눌러 보세요.'):
     tuck?refine?'겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 빠른 끼움으로 돌아가면 점을 옮길 수 있어요.':
-    op?.mask?'파란 점으로 길이를 바꾸고 폭으로 너비를 조절하세요. 끼움을 풀면 복원한 날개만 사라져요.':
-    op?'주황색은 고정점, 파란색은 뒤로 보낼 끝이에요. 위쪽 다듬기에서 경계를 칠해 보세요.':'윗조각 안에서 아랫조각까지 끌어 보세요. 끝이 닿지 않으면 원본에서 날개를 복원해요.':
+    op?.seam?'경계 폭을 넓히면 더 완만하게 이어져요. 다시 누르면 원래 끼움으로 돌아가요.':
+    op?'경계 잇기로 접힌 단차를 줄이거나 뒤로와 앞으로로 다듬으세요.':
+    '윗조각 안에서 아랫조각까지 끌어 보세요. 끝이 닿지 않으면 원본에서 날개를 복원해요.':
     moving?'옮길 점을 끌어서 원하는 위치에 놓으세요':
     axis?'고정할 곳에서 끝까지 그으세요. 주황색 점은 축을 옮기고 끝점은 높이를 바꿔요.':
     op&&!op.flex?'점을 끌어 높이를, 원의 손잡이를 끌어 범위를 바꿔요.':
@@ -255,7 +337,7 @@ const BendTool=(()=>{
   const controls=tuck?
     '<div id="bendProfile" class="tuckGuide"><span id="tuckStatus"></span></div>'+
     (refine?'<label class="propSlider">붓 크기<input id="crossBrush" aria-label="다듬기 붓 크기" type="range" min="2" max="100" value="'+brush+'"><output id="crossSize"></output></label><button class="bendExtra" id="clearRefine" '+(!op?.refine?.length?'disabled':'')+'>다듬기 초기화</button>':
-      '<label class="crossSelect">아래 조각<select id="crossTarget"></select></label>'+Interlock.control()+slider('radius','폭',.6,68,.2)+slider('height','깊이',0,5,.01)):
+      seamControl(op)+options('<label class="crossSelect">아래 조각<select id="crossTarget"></select></label>'+Interlock.control()+slider('radius','폭',.6,68,.2)+slider('height','깊이',0,5,.01),op)):
     '<div id="bendProfile"></div>'+slider('height','높이',-5,5)+slider('radius',op&&!op.flex?'반경':'범위',.3,34)+
     (op&&!op.flex?'<button id="flexConvert" class="bendExtra">이 점도 따라 휘기 적용</button>':'');
   box.innerHTML=(S.back?Reverse.prefix():'')+
@@ -274,7 +356,7 @@ const BendTool=(()=>{
   name.title=name.textContent;
   if(!editable)return;
   if(tuck){
-   recipient(l,op);Interlock.bind();
+   recipient(l,op);Interlock.bind();bindOptions(l,op);
    showSupport(l,op?.points,op?.targetId);
    if(refine){
     byId('crossBrush').oninput=()=>brushSize();brushSize();
@@ -567,6 +649,7 @@ const BendTool=(()=>{
     if(result.mask&&!op?.mask)toast('원본에서 날개를 복원해 끼웠어요.')
    }else if(op)op.points=g.draft.points;
    else (l.ops||=[]).push(g.draft);
+   if(!op&&g.kind==='tuck')seedSeam(result);
    capHeight(result);
    remember(l,result);
    touch(l);commit(g.before);sound();
@@ -632,6 +715,7 @@ const BendTool=(()=>{
    if(preview&&!gesture){
     const q=projection(preview.l);if(q)dot(...q.screen(preview.point),4,'#d97530')
    }
+   if(!draft&&clean(op)){c.restore();return}
    const item=draft||op,q=draft?gesture.proj:proj;
    if(item&&q){
     for(const pt of pins(l))if(pt!==op){
@@ -719,10 +803,18 @@ const BendTool=(()=>{
   }
   c.restore()
  }
- return {target,chosen,remember,valid,pickArea,lowerPieces,projection,active,adjusting,selectLayer,resumeAfterPractice,enter,toolbar,bind,hint,panel,begin,extend,end,remove,hover,overlay,brushSize}
+ return {target,chosen,remember,valid,clean,defaultSeam,seedSeam,seamControl,options,bindOptions,pickArea,lowerPieces,projection,active,adjusting,selectLayer,resumeAfterPractice,enter,toolbar,bind,hint,panel,begin,extend,end,remove,hover,overlay,brushSize}
 })();
 
 English.add({
+ '새 끼움 기본값':'New tucks','원래 경계':'Original seam','현재 경계를 기본값으로':'Use this seam by default',
+ '이 브라우저에 기본값을 저장할 수 없어요.':'Could not save a default in this browser.',
+ '앞으로 새로 끼울 때 이 경계를 써요.':'New tucks will use this seam.',
+ '경계 잇기':'Blend seam','경계 폭':'Blend width','세부 설정':'Fine settings',
+ '경계 잇기로 접힌 단차를 줄이거나 뒤로와 앞으로로 다듬으세요.':'Use Blend seam to soften the step, or brush Behind and In front.',
+ '경계 잇기로 단차를 줄이고 영역 수정으로 모양을 다듬으세요.':'Soften the step with Blend seam or reshape it with Edit selection.',
+ '경계 폭을 넓히면 더 완만하게 이어져요. 다시 누르면 원래 끼움으로 돌아가요.':'Increase the width for a gentler slope. Toggle Blend seam off to restore the original tuck.',
+ '끼운 다음 경계 잇기를 누르면 접힌 곳이 완만해져요. 경계 폭으로 범위를 조절하세요.':'After tucking, select Blend seam to soften the fold. Adjust the transition with Blend width.',
  '원본에서 날개를 복원해 끼웠어요.':'Restored and inserted a tab from the print.',
  '파란 점으로 길이를 바꾸고 폭으로 너비를 조절하세요. 끼움을 풀면 복원한 날개만 사라져요.':'Drag the blue tip to change the length. Adjust Width to resize the tab. Release removes only the added paper.',
  '끼움을 풀면 조각을 따로 옮길 수 있어요.':'Release the tab to move the pieces separately.',

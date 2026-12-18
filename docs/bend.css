@@ -149,3 +149,43 @@ html:lang(en) #desk.crossing .stencilModes svg{display:none}
 #desk.crossing #areaPractice:hover{color:#134633}
 #desk.crossing #context #areaAuto[aria-pressed=true]{background:#ffe2a2;color:#543a17}
 #desk.crossing #context #areaAuto[aria-pressed=false]{opacity:.8}
+
+/* Tuck first, then show only the controls for that join. */
+#desk.crossing #joinDetails{margin:6px 0 2px;border-top:1px solid #294b401e}
+#desk.crossing #joinDetails summary{font-size:14px;font-weight:650;line-height:32px;color:#376452;cursor:pointer;list-style:none;padding:0 3px}
+#desk.crossing #joinDetails summary::-webkit-details-marker{display:none}
+#desk.crossing #joinDetails summary::after{content:"+";float:right;font-size:18px;font-weight:500;color:#477466}
+#desk.crossing #joinDetails[open] summary::after{content:"−"}
+#desk.crossing #joinDetails[open]{padding-bottom:4px;border-bottom:1px solid #294b401e}
+#desk.crossing #joinDetails :is(.crossSelect,.tabSwitch){margin:4px 0}
+#desk.crossing #joinDetails .bendExtra{margin-top:1px}
+#desk.crossing #properties #bendHelp{margin:4px 0 0;font-size:13px;line-height:1.45;word-break:keep-all}
+#desk.crossing #context .choice{padding:4px;background:#1b493fee;box-shadow:0 2px 9px #102f2b29}
+#desk.crossing #context .choice button{font-weight:600;padding-inline:10px}
+#desk.crossing #context #seamJoin{background:#dcebe0;color:#1e5846}
+#desk.crossing #context #seamJoin.active{background:#ffe4a8;color:#543a17}
+#desk.crossing #context #areaAuto[aria-pressed=true]{background:#ffffff1c;color:#f1fff6}
+#desk.crossing #context #seamJoin:hover{background:#f8fff7}
+#desk.crossing #context #bendSide span{display:none}
+#desk.crossing #context .choice #bendSide svg{display:block}
+#desk.crossing #context .choice :is(#bendSide,#bendShow){padding-inline:7px;min-width:31px}
+#desk.crossing #properties .seamControl{margin:7px 0 3px;color:#1c5b47;font-size:14px}
+#desk.crossing #properties .seamControl output{font-size:13px;min-width:44px}
+@media(max-width:1320px){
+ #desk.crossing #context .choice button{font-size:13px;padding-inline:6px;gap:3px}
+ #desk.crossing #context .choice :is(#crossUnder,#crossOver,#crossPlace,#crossArea,#areaAll) svg{display:none}
+}
+@media(max-width:1100px){
+ #desk.crossing #context .choice :is(#seamJoin,#areaAuto) svg{display:none}
+ #desk.crossing #context .choice button{font-size:12px;padding-inline:5px}
+ #desk.crossing #context .choice :is(#bendSide,#bendShow){padding-inline:3px;min-width:24px}
+}
+@media(max-width:650px){
+ #desk.crossing #context .choice{max-width:calc(100vw - 10px);overflow-x:auto;scrollbar-width:none;justify-content:safe center}
+ #desk.crossing #context .choice button{flex:none;font-size:11.5px;padding-inline:4px}
+ #desk.crossing #context .choice #seamJoin.active{box-shadow:inset 0 -2px #bd8c36}
+}
+
+#desk.crossing .joinPreference{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:7px 0 4px;margin-top:5px;border-top:1px solid #294b401e;color:#415d50;font-size:13px}
+#desk.crossing .joinPreference b{color:#216049;font-weight:650}
+#desk.crossing #saveSeamDefault:disabled{opacity:.62}

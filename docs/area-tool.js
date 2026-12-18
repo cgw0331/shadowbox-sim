@@ -5,6 +5,7 @@ const AreaTool=(()=>{
  let enabled=false,state=null,method='lasso',brush=12,automatic=true;
  const active=()=>enabled&&tool==='cross';
  const pending=()=>active()&&!!state?.mask;
+ const drafting=()=>active()&&!!(state?.mask||state?.editing);
  const regions=l=>(l?.ops||[]).filter(o=>o.mode==='tuck'&&o.region);
  const leave=()=>{enabled=false;state=null};
  function suspend(){
@@ -132,6 +133,7 @@ const AreaTool=(()=>{
   const before=snapState();
   const op=Interlock.area(l,editing,fit.mask,fit.lower,{height:s.height,feather:s.feather,restore:fit.restore});
   if(!op)return false;
+  if(!editing)BendTool.seedSeam(op);
   BendTool.remember(l,op);state=null;method='lasso';
   main.classList.remove('panel');clearHover();commit(before);sound();
   if(!S.solo)reveal();
@@ -269,7 +271,7 @@ const AreaTool=(()=>{
  const loopIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M7 17C-2 13 3 4 14 4c11 0 10 11 0 13M9 19c-1 3-4 3-5 1"/><ellipse cx="10" cy="17" rx="3.5" ry="2.3"/></svg>';
  function toolbar(){
   const s=session(),draft=s?.mask||s?.editing;
-  return '<button id="areaAll" title="조각 전체 선택" aria-label="조각 전체 선택" '+(s?'':'disabled')+'>'+icon('layers')+'전체 선택</button>'+
+  return (s&&!draft&&BendTool.chosen(s.l)?'':'<button id="areaAll" title="조각 전체 선택" aria-label="조각 전체 선택" '+(s?'':'disabled')+'>'+icon('layers')+'전체 선택</button>')+
    (draft?'<button id="areaApply" '+(plan(s)?'':'disabled')+'>'+icon('check')+'영역 끼우기</button>':
     '<button id="areaAuto" aria-pressed="'+automatic+'" class="'+(automatic?'active':'')+'" title="올가미를 놓으면 바로 끼우기">'+(automatic?icon('check'):'')+'자동 끼우기</button>')
  }
@@ -302,21 +304,24 @@ const AreaTool=(()=>{
   const fit=s?.mask?plan(s,list):null;
   const instructions=!s?'레이어나 선반에서 윗조각을 고르세요.':
     !list.length||s.mask&&!fit?advice(s,list):
-    live?'영역 수정으로 다시 다듬거나 다른 부분을 둘러 그려 끼움을 추가하세요.':
+    live?.seam?'경계 폭을 넓히면 더 완만하게 이어져요. 다시 누르면 원래 끼움으로 돌아가요.':
+    live?'경계 잇기로 단차를 줄이고 영역 수정으로 모양을 다듬으세요.':
     fit?.extended?'원본 그림에서 짧은 날개를 복원해 아래로 끼워요.':
     s.restore?'윗조각에서 아랫조각까지 이어서 선택하면 그 모양대로 원본을 복원해요.':
     s.mask?'색이 칠해진 부분만 끼워요. 추가와 빼기로 범위를 조절하세요.':
     automatic&&method==='lasso'?'윗조각 끝만 둘러 그리면 바로 아래로 들어가요. 맞닿은 곳은 원본을 조금 복원해요.':
     '오려 둔 윤곽 안에서만 선택돼요. Shift로 더하고 Alt로 뺄 수 있어요.';
+  const fine=s?BendTool.options(
+    (live?target+'<button class="bendExtra" id="areaAll" aria-label="조각 전체 선택">전체 선택</button>':
+      '<label class="tabSwitch"><input type="checkbox" id="areaRestore" '+(s.restore?'checked':'')+'>선택한 곳의 잘린 부분 복원</label>')+
+    slider('areaSoft','접힘 폭',100,1,live?live.feather??12:s.feather)+
+    slider('areaDepth','깊이',5,.01,((live?live.height:s.height)/15).toFixed(2)),live):'';
   const html=s?
     (ops.length>1&&!s.editing&&!s.mask?'<label class="crossSelect">끼운 영역<select id="areaSaved"></select></label>':'')+
-    target+
+    (live?BendTool.seamControl(live):target+
     '<div class="stencilModes">'+button('lasso','올가미',loopIcon)+button('add','추가',icon('plus'))+button('subtract','빼기',icon('minus'))+'</div>'+
-    (method!=='lasso'?slider('areaBrush','붓 크기',100,1,brush,1):'')+
-    (!live?'<label class="tabSwitch"><input type="checkbox" id="areaRestore" '+(s.restore?'checked':'')+'>선택한 곳의 잘린 부분 복원</label>':'')+
-    slider('areaSoft','접힘 폭',100,1,live?live.feather??12:s.feather)+
-    slider('areaDepth','깊이',5,.01,((live?live.height:s.height)/15).toFixed(2))+
-    (s.mask||s.editing?'<div class="stencilActions"><button id="areaCancel">취소</button><button id="areaCommit" '+(fit?'':'disabled')+'>영역 끼우기</button></div>':editControls):'';
+    (method!=='lasso'?slider('areaBrush','붓 크기',100,1,brush,1):''))+
+    (s.mask||s.editing?'<div class="stencilActions"><button id="areaCancel">취소</button><button id="areaCommit" '+(fit?'':'disabled')+'>영역 끼우기</button></div>':editControls)+fine:'';
   box.innerHTML=(S.back?Reverse.prefix():'')+title+html+'<p id="bendHelp">'+instructions+'</p>'+
    (Practice.active()?'':'<button id="areaPractice">자유 영역 끼우기 연습</button>')+(S.back?Reverse.controls():'');
   action('areaPractice',()=>{if(!gesture)Practice.freeform()});
@@ -326,6 +331,7 @@ const AreaTool=(()=>{
   function option(menu,value,name){
    const o=document.createElement('option');o.value=value;o.textContent=name;menu.append(o)
   }
+  BendTool.bindOptions(l,live);
   const saved=byId('areaSaved');
   if(saved&&live){
    ops.forEach((o,i)=>option(saved,i,(i+1)+' · '+(list.find(p=>p.id===o.targetId)?.name||'—')));
@@ -408,7 +414,8 @@ const AreaTool=(()=>{
   const s=session();if(!s)return;
   const l=s.l,g=gesture?.kind==='area'?gesture:null,q=g?.proj||BendTool.projection(l);
   if(!q)return;
-  const mask=s.mask||(!s.editing&&BendTool.chosen(l)?.region);
+  const op=!s.editing&&BendTool.chosen(l);
+  const mask=s.mask||(!BendTool.clean(op)&&op?.region);
   const preview=S.bendHover?.l===l?S.bendHover.point:null;
   if(!g&&!mask&&!preview)return;
   c.save();S.poseCtx(c,S.dpr);c.lineCap=c.lineJoin='round';
@@ -458,7 +465,7 @@ const AreaTool=(()=>{
   }
   c.restore()
  }
- return {active,pending,enter,leave,suspend,all,mode,edit,apply,reset,restore,travel,history,shortcut,begin,extend,end,trace,hover,overlay,hint,toolbar,bind,panel}
+ return {active,pending,drafting,enter,leave,suspend,all,mode,edit,apply,reset,restore,travel,history,shortcut,begin,extend,end,trace,hover,overlay,hint,toolbar,bind,panel}
 })();
 English.add({
  '자동 끼우기':'Auto tuck','올가미를 놓으면 바로 끼우기':'Tuck on lasso release',

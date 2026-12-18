@@ -114,7 +114,11 @@ const Tuck=(()=>{
   // nearest texel would miss narrow tips between two mesh rows.
   function weight(x,y,pad,f){
    x-=x0+.5;y-=y0+.5;
-   const rx=(f?.dx||1)-1e-5,ry=(f?.dy||1)-1e-5,bit=pad?2:1;
+   // An oblique ray can hit the outer half of a boundary texel.
+   // Constrain all triangles touching it, not just its centre. The
+   // stencil still determines which exact print pixels can tuck.
+   const rim=(op.seam ? .5 : 0)-1e-5;
+   const rx=(f?.dx||1)+rim,ry=(f?.dy||1)+rim,bit=pad?2:1;
    const left=Math.max(0,Math.ceil(x-rx)),right=Math.min(w-1,Math.floor(x+rx));
    const top=Math.max(0,Math.ceil(y-ry)),bottom=Math.min(h-1,Math.floor(y+ry));
    let d=fade+1;
@@ -137,10 +141,70 @@ const Tuck=(()=>{
   };
   return {chosen,receiving:(x,y)=>!has(x-ox,y-oy)||chosen(x-ox,y-oy)}
  }
- function deform(s,offset,target,corrections,insert=false,clip=null){
+ // Measure the distance along each sheet to the *join*, not to every cut
+ // in the artwork. The two grids need not have matching sizes or origins.
+ // Zero is air, 1 is the free approach, 2 is paper under the lip.
+ function seamBand(s,f,item,lower,op,weight,patch){
+  const {cols,rows,dx,dy}=f,n=cols*rows,receiver=s===lower;
+  // A transition narrower than a triangle cannot be represented on the
+  // coarser side of a joint. Reserve a few samples for the falloff.
+  const pitch=Math.max(dx,dy,item.w/456,item.h/456,lower.w/456,lower.h/456);
+  const width=Math.max(4*pitch,op.seam);
+  const ox=s.x-item.x,oy=s.y-item.y,other=receiver?item:lower;
+  const kind=new Uint8Array(n),dist=new Float32Array(n).fill(Infinity);
+  const near=new Int32Array(n),amount=new Float32Array(n);
+  let hits=0;
+  for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++,k++){
+   const x=i*dx,y=j*dy;
+   // Keep every mesh vertex incident to a masked contact, even if its
+   // centre lands just outside an antialiased cut on either sheet.
+   const w=patch?.[k]>=0?patch[k]:weight(x+ox,y+oy,receiver ? .26:0,f);
+   if(op.region&&w===1){kind[k]=2;hits++;continue}
+   if(!covers(s,x,y))continue;
+   kind[k]=1;
+   if(!op.region&&w>=.5&&covers(other,x+s.x-other.x,y+s.y-other.y)){kind[k]=2;hits++}
+  }
+  if(!hits)return null;
+  // An open edge and the boundary between two overlapping pieces are both
+  // lips. Starting from contact keeps a separate strand across a cut intact.
+  for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++,k++){
+   if(kind[k]!==2)continue;
+   if(!i||!j||i===cols-1||j===rows-1||
+     kind[k-1]!==2||kind[k+1]!==2||kind[k-cols]!==2||kind[k+cols]!==2){
+    dist[k]=0;near[k]=k
+   }
+  }
+  const diagonal=Math.hypot(dx,dy),guard=Math.max(dx,dy)*1.55;
+  function spread(k,q,d){
+   const v=dist[q]+d;
+   if(v<dist[k]&&v<width+guard){dist[k]=v;near[k]=near[q]}
+  }
+  for(const step of [1,-1]){
+   const row=step*cols;
+   for(let j=0,k=step===1?0:n-1;j<rows;j++)for(let i=0;i<cols;i++,k+=step){
+    if(!kind[k]||!dist[k])continue;
+    if(i)spread(k,k-step,dx);
+    if(!j)continue;
+    spread(k,k-row,dy);
+    if(i&&(kind[k-step]||kind[k-row]))spread(k,k-row-step,diagonal);
+    if(i+1<cols&&(kind[k+step]||kind[k-row]))spread(k,k-row+step,diagonal)
+   }
+  }
+  // Only compress the residual stock. Never replace an embossing stroke,
+  // change the artwork or make a permanent edit to the receiving layer.
+  const press=f.press?.slice()||new Float32Array(n);
+  for(let k=0;k<n;k++)if(dist[k]<Infinity){
+   const t=amount[k]=1-smooth((dist[k]-guard)/width);
+   press[k]+=(1-press[k])*.9*t
+  }
+  return {kind,amount,near,press,pitch,width}
+ }
+ function deform(s,offset,target,corrections,insert=false,clip=null,blend=null){
   const m=s.m,f=m.field||EdgeField.build(m.tex);
   const {cols,rows,dx,dy}=f,top=f.top.slice(),curl=f.curl?.slice()||new Float32Array(top.length);
   const patch=corrections?.(s,f),tucked=insert?(f.tucked?.slice()||new Uint8Array(top.length)):null;
+  const band=blend?.(s,f,patch);
+  if(band)band.grid={...f,press:band.press,blended:true};
   // Preserve earlier bends outside the new mask. Unrestricted tucks
   // applied later still participate in ordinary 3D depth comparisons.
   let stencil=f.stencil;
@@ -152,15 +216,15 @@ const Tuck=(()=>{
   }
   let lo=0,hi=0,changed=false;
   for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++,k++){
-   const z=offset(i*dx,j*dy,top[k],k,f,patch?.[k],tucked);
+   const z=offset(i*dx,j*dy,top[k],k,band?.grid||f,patch?.[k],tucked,band);
    if(z){curl[k]+=z;top[k]+=z;changed=true}
    if(stencil&&!clip&&(z||(tucked?.[k]&&!f.tucked?.[k]))){
     stencil.base.curl[k]=curl[k];stencil.base.tucked[k]=tucked?.[k]||0
    }
    if(top[k]<lo)lo=top[k];if(top[k]>hi)hi=top[k]
   }
-  if(!changed&&!insert)return m;
-  return {...m,field:{...f,top,curl,stencil,...(tucked?{tucked}:{}),uncompressed:f.uncompressed||f},range:[lo,hi],front:null,bleedView:null,
+  if(!changed&&!insert&&!band)return m;
+  return {...m,field:{...(band?.grid||f),top,curl,stencil,...(tucked?{tucked}:{}),uncompressed:f.uncompressed||f},range:[lo,hi],front:null,bleedView:null,
    ...(target?{tuckTarget:target.name,tuckTargetId:target.id}:{})}
  }
  // Paint the fraction of a crossing, never a fixed z offset. A new contact
@@ -289,38 +353,62 @@ const Tuck=(()=>{
    return (1-smooth((w-.47-pad)/.53))*smooth((along/len-.10)/(.78-pad))
   }
   const corrections=op.refine?.length?(s,f)=>paint(s,f,item,lower,op.refine,weight,op.region):null;
+  const blend=op.seam>0?(s,f,patch)=>seamBand(s,f,item,lower,op,weight,patch):null;
   // If the recipient sits directly on the board, locally lever it up by
   // just the missing clearance. Never push a tip through the backing card.
   let lifted=false,edge=z1-lower.drop(U,V);
-  if(underneath.length){
-   const lift=(x,y,z,k,f,patch)=>{
+  if(underneath.length||blend){
+   const lift=(x,y,z,k,f,patch,_,band)=>{
     const u=x-x0,v=y-y0,w=patch>=0?patch:weight(u,v,.26,f);
     if(!w)return 0;
     const support=floor(x+lower.x,y+lower.y);
     if(!Number.isFinite(support))return 0;
-    const available=z1-lower.drop(x,y)-support;
-    return w*Math.max(0,item.t+slack+.06-available)
+    let available=z1-lower.drop(x,y)-support;
+    const compact=.9*(band?.amount[k]||0);
+    if(compact)available+=lower.t*(f.instant?.999:.99)*compact*(1-(lower.m.field?.press?.[k]||0));
+    // The two meshes sample a curved lip at different positions. Allow
+    // for the steepest gauge change across one cell in the transition.
+    // No added clearance at the seam itself or on uncompressed stock.
+    const t=band?.amount[k]||0;
+    const reserve=t>0&&t<1?Math.min(compact,2.4*band.pitch/band.width*4*t*(1-t)):0;
+    return w*Math.max(0,item.t*(1-compact+reserve)+slack+.06-available)
    };
    // An overhang follows the original contact height. Edits inside
    // overlap should not pull the hanging part along with them.
-   if(corrections)edge+=lift(U,V);
-   const receiver=deform(lower,lift,null,corrections,false,tab?.receiving);
+   if(corrections&&!blend)edge+=lift(U,V);
+   const receiver=deform(lower,lift,null,corrections,false,tab?.receiving,blend);
    lifted=receiver!==lower.m;
    update(lower,receiver);
-   if(!corrections)edge=z1-lower.drop(U,V)
+   if(!corrections||blend)edge=z1-lower.drop(U,V)
   }
-  const result=deform(item,(x,y,z,k,f,patch,tucked)=>{
+  const result=deform(item,(x,y,z,k,f,patch,tucked,band)=>{
    const w=patch>=0?patch:weight(x,y,0,f);
+   const ease=band?.kind[k]===1&&op.region&&patch===undefined?band.amount[k]:0;
+   // A lasso must reverse depth only inside its exact stencil. Outside,
+   // ease the front down towards the nearest lip, leaving the original
+   // emboss and bend unchanged at the far side of the transition.
+   if(ease){
+    const q=band.near[k],px=(q%f.cols)*f.dx+x0,py=Math.floor(q/f.cols)*f.dy+y0;
+    const u=Math.max(0,Math.min(lower.w-1e-5,px)),v=Math.max(0,Math.min(lower.h-1e-5,py));
+    const thick=item.t*(1-(f.instant?.999:.99)*f.press[k]);
+    const lip=z1+lower.rise(u,v),support=floor(x+item.x,y+item.y);
+    const front=lower.has(x+x0,y+y0);
+    const dest=front?Math.max(lip,z1+lower.rise(x+x0,y+y0))+thick:lip;
+    const zHere=z0+z;
+    return Math.max(support+thick,zHere+(dest-zHere)*ease)-zHere
+   }
    if(!w&&!(tab&&patch>=0))return 0;
    // Continue the local edge height into the approach instead of jumping
    // from the far tip's level to the near side of an embossed lip.
    const u=tab?Math.max(0,Math.min(lower.w-1e-5,x+x0)):x+x0;
    const v=tab?Math.max(0,Math.min(lower.h-1e-5,y+y0)):y+y0;
-   const under=patch>=0||lower.has(u,v)?z1-lower.drop(u,v):edge;
+   const under=band?.kind[k]===2||patch>=0||lower.has(u,v)?z1-lower.drop(u,v):edge;
    const material=item.t*(1-(f.instant?.999:.99)*(f.press?.[k]||0));
    // Use the full mesh tolerance on tabs so a fractional edge does
    // not pierce a curved support, even with the depth set to zero.
-   const depth=Math.max(floor(x+item.x,y+item.y)+material,under-slack-(tab ? .06 : .03));
+   const a=band?.amount[k]||0;
+   const tolerance=a>0&&a<1?Math.min(.12,1.1*band.pitch/band.width)*item.t*4*a*(1-a):0;
+   const depth=Math.max(floor(x+item.x,y+item.y)+material,under-slack-(tab ? .06 : .03)-tolerance);
    if(tab){
     // An elevated recipient can also pull the tongue up. A refinement
     // painted back over the lip must clear the recipient on a shared plane.
@@ -329,7 +417,7 @@ const Tuck=(()=>{
     return (1-w)*over+w*(depth-z0-z)
    }
    return w*Math.min(0,depth-z0-z)
-  },lower.l,corrections,!!tab,tab?.chosen);
+  },lower.l,corrections,!!tab,tab?.chosen,blend);
   // With coplanar sheets and no spare clearance, the entire displacement
   // can come from the receiver. Keep the crossing active in previews too.
   update(item,lifted&&result===item.m?{...result,tuckTarget:lower.l.name,tuckTargetId:lower.l.id}:result)

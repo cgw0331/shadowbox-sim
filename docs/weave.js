@@ -136,6 +136,34 @@ const Weave=(()=>{
    }
   }
  }
+ // A face is tested at texel centres, but its antialiased cut and side
+ // wall extend beyond the last opaque centre. Hide that fringe too, only
+ // where there is actual paper in front and no visible ink on this sheet.
+ // Keep this display-only expansion out of the editable hit mask.
+ function coverRim(mask,depth,front,path,grid,x,y,x0,x1,y0,y1,pad){
+  const {w,hx,hy}=grid;
+  const reach=mask.slice();
+  // A sloping cut projects the side wall along both axes at once.
+  const adjacent=(k,i,d)=>reach[k]===d||(i>x0&&reach[k-1]===d)||(i+1<x1&&reach[k+1]===d);
+  for(let pass=1;pass<=pad;pass++){
+   let added=false;
+   for(let j=y0;j<y1;j++){
+    let start=-1;
+    for(let i=x0,k=j*w+x0;i<=x1;i++,k++){
+     if(i<x1&&!reach[k]&&depth[k]===-Infinity&&front[k]!==-Infinity&&
+       (adjacent(k,i,pass)||(j>y0&&adjacent(k-w,i,pass))||(j+1<y1&&adjacent(k+w,i,pass)))){
+      reach[k]=pass+1;added=true;
+      if(start<0)start=i;
+      continue
+     }
+     if(start>=0){
+      path.rect(x+start*hx,y+j*hy,(i-start)*hx,hy);start=-1
+     }
+    }
+   }
+   if(!added)break
+  }
+ }
  function build(sheets,kx,ky,back){
   const regionBox=region(sheets);if(!regionBox)return null;
   const {l,r,t,b}=regionBox;
@@ -145,8 +173,11 @@ const Weave=(()=>{
   // A flat area mask already has one coverage sample per print pixel.
   const precise=kx===0&&ky===0&&(r-l)*(b-t)<=1200000&&sheets.some(s=>s.f?.stencil);
   const step=precise?1:Math.max(.8,Math.sqrt((r-l)*(b-t)/(sx*sy*520000)));
-  const hx=step*sx,hy=step*sy,left=l-hx,top=t-hy;
-  const w=Math.ceil((r-l)/hx)+2,h=Math.ceil((b-t)/hy)+2;
+  // Changing the blend width changes the first active mesh vertex.
+  // Keep exact front/back masks on print pixels as those bounds move.
+  const guard=sheets.some(s=>s.f?.blended)?5:1;
+  const hx=step*sx,hy=step*sy,left=(precise?Math.floor(l):l)-hx*guard,top=(precise?Math.floor(t):t)-hy*guard;
+  const w=Math.ceil((r-l)/hx)+2*guard,h=Math.ceil((b-t)/hy)+2*guard;
   const grid={hx,hy,w,h,left,top,kx,ky,back};
   const closest=new Float32Array(w*h).fill(-Infinity),raised=closest.slice();
   const depth=new Float32Array(w*h),bend=new Float32Array(w*h),cuts=new Map();
@@ -154,8 +185,9 @@ const Weave=(()=>{
    if(!s.used)continue;
    // Distant curls can make the shared grid almost as large as the card.
    // Clear and visit only this sheet's projected bounds, with a guard cell.
-   const x0=Math.max(0,Math.floor((s.l-left)/hx)-1),x1=Math.min(w,Math.ceil((s.r-left)/hx)+1);
-   const y0=Math.max(0,Math.floor((s.t-top)/hy)-1),y1=Math.min(h,Math.ceil((s.b-top)/hy)+1);
+   const margin=s.f?.blended?guard:1;
+   const x0=Math.max(0,Math.floor((s.l-left)/hx)-margin),x1=Math.min(w,Math.ceil((s.r-left)/hx)+margin);
+   const y0=Math.max(0,Math.floor((s.t-top)/hy)-margin),y1=Math.min(h,Math.ceil((s.b-top)/hy)+margin);
    if(x0>=x1||y0>=y1)continue;
    for(let j=y0;j<y1;j++){
     depth.fill(-Infinity,j*w+x0,j*w+x1);bend.fill(0,j*w+x0,j*w+x1)
@@ -188,6 +220,7 @@ const Weave=(()=>{
      run=-1
     }
    }
+   if(mask&&s.f?.blended)coverRim(mask,depth,closest,path,grid,x,y,x0,x1,y0,y1,guard)
   }
   if(!cuts.size)return null;
   return {

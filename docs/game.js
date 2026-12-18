@@ -275,10 +275,43 @@ function chooseTool(t){
  if(t==='bend'||t==='cross')BendTool.enter();else AreaTool.leave();
  S.focusUntil=0;sound();render()
 }
+English.add({'도구 이름 숨기기':'Hide tool names','도구 이름 표시':'Show tool names'});
+let compactTools=get('compactTools',false)===true;
 function renderTools(){
- byId('tools').innerHTML=Object.keys(tools).map(id=>'<button class="tool '+(id===tool&&!S.orbit?'active':'')+'" aria-pressed="'+(id===tool&&!S.orbit)+'" data-tool="'+id+'">'+toolArt[id]+'<span>'+tools[id]+'</span></button>').join('');
- document.querySelectorAll('[data-tool]').forEach(el=>el.onclick=()=>chooseTool(el.dataset.tool));
-
+ const box=byId('tools'),activeName=tools[tool]||'공예 도구';
+ // The numbered shortcuts and tutorial both depend on the original button order.
+ const item=id=>{
+  const on=id===tool&&!S.orbit;
+  const rule=id==='press'||id==='paint'?'<i class="toolRule" aria-hidden="true"></i>':'';
+  return rule+'<button class="tool '+(on?'active':'')+'" aria-pressed="'+on+'" aria-label="'+tools[id]+'" data-tool="'+id+'">'+toolArt[id]+'<span>'+tools[id]+'</span></button>'
+ };
+ box.innerHTML='<button type="button" id="toolNames"><span></span><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path/></svg></button>'+
+  Object.keys(tools).map(item).join('');
+ const toggle=byId('toolNames'),label=toggle.querySelector('span');
+ function layout(){
+  box.classList.toggle('compactTools',compactTools);
+  const name=compactTools?'도구 이름 표시':'도구 이름 숨기기';
+  toggle.title=name;toggle.setAttribute('aria-label',name);
+  toggle.setAttribute('aria-expanded',String(!compactTools));
+  toggle.querySelector('path').setAttribute('d',compactTools?
+   'M3 4h1m4 0h9M3 10h1m4 0h9M3 16h1m4 0h9':
+   'M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z');
+  label.textContent=compactTools?activeName:'공예 도구'
+ }
+ layout();
+ toggle.onclick=()=>{
+  if(gesture)return;
+  compactTools=!compactTools;put('compactTools',compactTools);layout();
+  // Refit the front preview above the tray without touching the camera.
+  if(S.back)window.dispatchEvent(new Event('resize'));
+  Tutorial.sync()
+ };
+ box.querySelectorAll('[data-tool]').forEach(el=>{
+  const id=el.dataset.tool;
+  el.onclick=()=>chooseTool(id);
+  el.onpointerenter=el.onfocus=()=>{if(compactTools)label.textContent=tools[id]};
+  el.onpointerleave=el.onblur=()=>{if(compactTools)label.textContent=activeName}
+ })
 }
 // Adhesive presets set an initial height. Fine adjustments keep the material.
 function setBond(l,index){
@@ -1508,6 +1541,7 @@ action('help',()=>{
   ['move','카드 중력','아래쪽 중력을 켜면 놓은 종이가 카드 면으로만 내려앉아요. 테이프 두께는 유지돼요. 끄면 조각을 움직여도 현재 높이가 고정돼요. 정밀하게 옮길 땐 핀셋을 쓰세요.'],
   ['move','밀착과 자동 받침','윗조각을 고르고 밀착을 누르세요. 잘린 가장자리 중 아랫조각과 겹치는 부분만 붙어요. 안쪽의 엠보싱과 굴곡은 그대로 남아요. 밀착 해제를 누르면 원래 모양으로 돌아가요.'],
   ['bend','구부리기 (B)','따라 휘기로 종이를 위아래로 끌면 연결된 부분도 함께 휘어요. 축으로 휘기는 고정할 곳에서 들어 올릴 끝까지 그으세요. 끝점을 위아래로 끌어 높이를, 점 이동으로 방향을 바꿔요.'],
+  ['cross','경계 잇기','끼운 다음 경계 잇기를 누르면 접힌 곳이 완만해져요. 경계 폭으로 범위를 조절하세요.'],
   ['cross','자유 영역','윗조각 끝을 둘러 그린 뒤 놓으면 아래 조각을 찾아 자동으로 끼워요. 전체 선택이나 영역 수정으로 모양을 다듬을 수도 있어요.'],
   ['cross','끼워 맞춤 (X)','윗조각 안에서 아래 조각까지 끌면 잘린 부분이 날개처럼 복원돼 밑으로 들어가요. 뒤로와 앞으로로 경계를 다듬으세요.'],
   ['restore','복원','복원할 조각을 선택하고 남은 종이에서 잘린 쪽으로 칠하세요. 원본 보기를 켜면 그림을 맞추기 쉬워요.'],
