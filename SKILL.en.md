@@ -7,7 +7,7 @@ description: Design and edit layered cards in ShadowBox Sim. Build a JSON recipe
 
 [한국어](SKILL.md) · **[English](SKILL.en.md)** · [Workshop guide](README.en.md)
 
-This guide covers ShadowBox Sim v1.9.10 and project format v1.
+This guide covers ShadowBox Sim v1.9.11 and project format v1.
 
 Identify the requested deliverables. Briefly describe the layout and piece count in the user's language.
 
@@ -47,7 +47,7 @@ Use separate paths for each project. If a check fails, correct the indicated lay
 5. Choose `paste`, `tape`, `black` or `foam` for `bond`. Set `gap_mm` from 0 to 5 in 0.1 mm steps. Start with a 0.3–0.8 mm dark spacer, or paste and 0 mm for no gap. Apply physical links and fit the edges to the support in the workshop.
 6. Use `edge` for edge pressure (0–1) and `edge_ink` for edge color (`#rrggbb`). The `bends` array takes up to 128 points with a radius of 0.3–34 mm and a height of −5 to 5 mm. Build broad curves first. Pick `none`, `clear` or `pearl` for `resin`.
 
-The compiler rejects unknown keys. Keep `tuck`, `ops`, `region`, `attached` and `conform` out of recipes. Save the workshop's final state as a new `.SB`.
+The compiler rejects unknown keys. Keep `tuck`, `seam`, `ops`, `region`, `attached` and `conform` out of recipes. Save the workshop's final state as a new `.SB`.
 
 ## Tuck a freeform tip in the workshop
 
@@ -56,12 +56,21 @@ Click the design name at the top and choose **Open Project**. Use a fresh or bac
 1. Select the **upper piece** in **Layers**. The receiving piece must be visible below it on the same card or in the same open shelf assembly. The background card and hidden pieces cannot receive a tuck.
 2. Choose **Interlock (X) → Freeform → Lasso**. With **Auto tuck** on by default, outline only the upper tip and release. In the example, use the hanging scarf tip near source pixel `(381, 938)`. The app first looks for the highest lower piece with real overlap inside the selection. If more than one piece could receive it, choose **Lower piece** before drawing.
 3. Where paper already overlaps, only the selected part slips behind. If the ends just touch, include the **outer cut edge** of the upper piece. When the original print continues past that edge, the app can bridge up to 12 source pixels horizontally or vertically and tuck a tab up to 5 pixels under the receiver. There is no need to trace the lower piece.
-4. To refine before applying, switch **Auto tuck** off. Use **Edit selection** to correct a saved tuck or **Select all** to start with the entire piece. Use **Add / Subtract** or hold Shift to add and Alt/Option to subtract. Click **Tuck selection** or press Enter. Esc cancels a draft. Adjust **Fold width** and **Depth**, then check the back. **Release** removes that tuck and its added tab.
+4. To refine before applying, switch **Auto tuck** off. Use **Edit selection** to correct a saved tuck or **Select all** to start with the entire piece. Use **Add / Subtract** or hold Shift to add and Alt/Option to subtract. Click **Tuck selection** or press Enter. Esc cancels a draft. Under **Fine settings**, adjust **Fold width** and **Depth**, then check the back. **Release** removes that tuck and its added tab.
 5. If the tip stays in front, retain the draft, check order and visibility and set **Lower piece** to **Auto**. Redraw to include the cut edge. Inner holes, diagonal corner contact, transparent source pixels or a wide gap can prevent an automatic tab. Move the pieces closer. If **Restore cut paper in selection** is checked manually, trace a continuous shape from the upper piece onto the receiver. That mode uses the precise outline with automatic extension off.
 
 Open **Practice freeform tuck** in the Interlock settings. In step 1, follow the dashed line around the middle violet lock and check that both neighboring locks stay in front of the face. Click **Next step**, outline the teal tip through the seam and look for a small tab behind the orange paper. **Try example** runs either step for you. Click **My project** to return.
 
 For a simple tab, choose **Quick tuck**, drag from inside the upper piece onto the lower piece and brush along the crossing with **Behind / In front** to refine it.
+
+### Adjust a seam
+
+1. Finish a **Quick tuck** or **Freeform** selection and select the upper piece. If it has several freeform tucks, choose the one to edit in the saved selection list. Leave either brush by clicking **Quick tuck** again.
+2. Leave **Blend seam** off for the original crisp step. This is the initial setting. To soften the fold, turn on **Blend seam** above the canvas and adjust **Blend width** on the right. Start at 24 px and choose a width from 1 to 100 px. Larger values make the slope gentler. A minimum mesh span protects the paper at very small widths. Printed lines, colors and the original embossing data stay intact.
+3. Hide guides with the eye icon and inspect the front and side views. Toggle **Blend seam** off to compare while keeping the tuck in place. Save a new `.SB` to preserve the individual seam settings.
+4. Only if the user wants to reuse the setting, choose **Fine settings → Use this seam by default**. It applies to new tucks in this browser. To reset, turn blending off and save that as the default. Practice ignores this preference and cannot change it.
+
+Click the desktop tool palette header to **Hide tool names** or **Show tool names**. Hover over an icon to read its name. Keyboard shortcuts still work in compact mode.
 
 ## Other workshop tasks
 
