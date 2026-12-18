@@ -269,6 +269,7 @@ const Seating=(()=>{
    contacts[i]={id:l.id,height,level,bulk:t,bond:l.bond,key:padKey(a,below,bent,levels,supports[i]),profile,omit,top:(u,v)=>level+a.rise(u,v),
     under:(u,v)=>level-a.drop(u,v),bent:a.bent||bent.length>0,gap:l.gap}
   }
+  SeamInk.combine(layers,fitted);
   const result={levels,supports,steps,contacts,n,sprites:fitted,distance:levels[highest]};
   saved.set(first,{sig,sprites,result});return result
  }

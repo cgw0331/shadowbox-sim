@@ -100,3 +100,5 @@
  #practiceHint:has(#practiceAct:not([hidden])){padding-right:4px}
 }
 #desk:has(#toast.show) #practiceAct{visibility:hidden}
+
+#practiceMenu button[data-practice=restore]{grid-column:1/-1}

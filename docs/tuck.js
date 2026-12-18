@@ -67,7 +67,7 @@ const Tuck=(()=>{
  // settle on the free side without lifting a neighbouring strand.
  function areaLanding(item,lower,op){
   const m=op.region,a=pixels(m),ox=item.x-lower.x,oy=item.y-lower.y;
-  const [bx,by]=op.points[1],fade=op.feather??12;
+  const [bx,by]=op.points[1],fade=op.spring?0:op.feather??12;
   const halo=Math.ceil(fade),x0=Math.max(Math.floor(m.x)-halo,Math.min(0,Math.floor(-ox)));
   const y0=Math.max(Math.floor(m.y)-halo,Math.min(0,Math.floor(-oy)));
   const w=Math.ceil(m.x+m.w)+halo-x0,h=Math.ceil(m.y+m.h)+halo-y0;
@@ -117,7 +117,7 @@ const Tuck=(()=>{
    // An oblique ray can hit the outer half of a boundary texel.
    // Constrain all triangles touching it, not just its centre. The
    // stencil still determines which exact print pixels can tuck.
-   const rim=(op.seam ? .5 : 0)-1e-5;
+   const rim=(op.seam||op.spring ? .5 : 0)-1e-5;
    const rx=(f?.dx||1)+rim,ry=(f?.dy||1)+rim,bit=pad?2:1;
    const left=Math.max(0,Math.ceil(x-rx)),right=Math.min(w-1,Math.floor(x+rx));
    const top=Math.max(0,Math.ceil(y-ry)),bottom=Math.min(h-1,Math.floor(y+ry));
@@ -130,15 +130,21 @@ const Tuck=(()=>{
    }
    return d<fade?1-smooth(d/fade):0
   }
-  return {u,v,weight,...areaClips(m,a,ox,oy,item.has)}
+  return {u,v,weight,...areaClips(m,a,ox,oy,item.has,op.spring?lower.has:null)}
  }
  // A mesh vertex belongs to adjacent texels on both sides of a cut.
  // Keep the exact print stencil, without retaining the distance field.
- function areaClips(m,a,ox,oy,has){
+ function areaClips(m,a,ox,oy,has,below){
   const chosen=(x,y)=>{
    const i=Math.floor(x-m.x),j=Math.floor(y-m.y);
    return i>=0&&i<m.w&&j>=0&&j<m.h&&a[j*m.w+i]>=96
   };
+  if(below){
+   // Only reverse selected ink where the two printed shapes overlap.
+   // Keep free overhangs in front even if they project onto another layer.
+   const contact=(x,y)=>chosen(x,y)&&below(x+ox,y+oy);
+   return {chosen:contact,receiving:(x,y)=>has(x-ox,y-oy)&&contact(x-ox,y-oy)}
+  }
   return {chosen,receiving:(x,y)=>!has(x-ox,y-oy)||chosen(x-ox,y-oy)}
  }
  // Measure the distance along each sheet to the *join*, not to every cut
@@ -149,7 +155,7 @@ const Tuck=(()=>{
   // A transition narrower than a triangle cannot be represented on the
   // coarser side of a joint. Reserve a few samples for the falloff.
   const pitch=Math.max(dx,dy,item.w/456,item.h/456,lower.w/456,lower.h/456);
-  const width=Math.max(4*pitch,op.seam);
+  const width=Math.max(4*pitch,op.spring?op.feather:op.seam);
   const ox=s.x-item.x,oy=s.y-item.y,other=receiver?item:lower;
   const kind=new Uint8Array(n),dist=new Float32Array(n).fill(Infinity);
   const near=new Int32Array(n),amount=new Float32Array(n);
@@ -195,9 +201,120 @@ const Tuck=(()=>{
   const press=f.press?.slice()||new Float32Array(n);
   for(let k=0;k<n;k++)if(dist[k]<Infinity){
    const t=amount[k]=1-smooth((dist[k]-guard)/width);
-   press[k]+=(1-press[k])*.9*t
+   if(!op.spring)press[k]+=(1-press[k])*.9*t
   }
   return {kind,amount,near,press,pitch,width}
+ }
+ // Solve a connected sheet at rest, once per seating change. Each vertex
+ // is tethered to the unmodified sheet and coupled to its neighbours.
+ // Solve displacement, not height, so an existing relief survives the bend.
+ // Project each iteration onto the two contact stops. A pin on the rear
+ // surface resists the return of a tucked tab to its original position.
+ function relax(f,band,shift,limit){
+  const {cols,rows,dx,dy}=f,{kind,amount}=band;
+  const free=new Int32Array(kind.length);
+  let n=0;
+  for(let k=0;k<kind.length;k++)if(kind[k]===1&&amount[k])free[n++]=k;
+  const wx=dy/dx,wy=dx/dy;
+  for(let pass=0;pass<16;pass++){
+   let change=0;
+   for(let h=0;h<n;h++){
+    const k=free[(pass&1)?n-1-h:h],x=k%cols;
+    const tether=.02+.24*(1-amount[k]);
+    let len=tether,d=0;
+    if(x&&kind[k-1]){d+=wx*shift[k-1];len+=wx}
+    if(x+1<cols&&kind[k+1]){d+=wx*shift[k+1];len+=wx}
+    if(k>=cols&&kind[k-cols]){d+=wy*shift[k-cols];len+=wy}
+    if(k+cols<cols*rows&&kind[k+cols]){d+=wy*shift[k+cols];len+=wy}
+    const next=Math.max(limit[k],d/len);
+    change=Math.max(change,Math.abs(shift[k]-next));shift[k]=next
+   }
+   if(change<.002)break
+  }
+ }
+ function settle(item,lower,op,tab,weight,z0,z1,floor,update){
+  // Compress just the crossing, preserving the original stock outside.
+  // Thick stock needs a longer bend to keep a stable, gentle slope.
+  const width=Math.max(op.feather??32,Math.min(100,2.5*Math.max(item.t,lower.t,Math.abs(z0-z1))));
+  const setting={...op,feather:width};
+  const gap=.045,ox=item.x-lower.x,oy=item.y-lower.y;
+  // A restored flap can round a real edge. In an uninterrupted overlap
+  // both sheets must taper further to change sides at the exact cut.
+  const crimp=op.mask ? .87 : .993;
+  // A tab sandwiched between two sheets compresses against the backing.
+  // Share that load across the hidden surfaces first. The visible side
+  // of the receiving sheet should not trace the buried tab as a bulge.
+  const room=z1+lower.rise(tab.u,tab.v)-floor(lower.x+tab.u,lower.y+tab.v);
+  const squeeze=Math.max(0,Math.min(.68,1-(room-gap)/(item.t+lower.t)+.04));
+  let grip;
+  function bend(s,f){
+   const band=seamBand(s,f,item,lower,setting,weight);
+   if(!band)return null;
+   const {cols,rows,dx,dy}=f,N=cols*rows;
+   const {kind,amount,near,press,pitch}=band;
+   const shift=new Float32Array(N),limit=new Float32Array(N).fill(-Infinity);
+   const receiver=s===lower,loss=f.instant?.999:.99;
+   const other=receiver?item.m.field:lower.m.field;
+   const aligned=other&&other.dx===dx&&other.dy===dy&&Number.isInteger(ox/dx)&&Number.isInteger(oy/dy);
+   for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++,k++){
+    // Keep adjacent locks pinned even if their spring bands overlap.
+    if(f.tucked?.[k]&&kind[k]!==2){amount[k]=0;continue}
+    const t=amount[k],pressure=crimp*(kind[k]===2?t+squeeze*(1-t):t);
+    press[k]+=(1-press[k])*pressure;
+    if(kind[k]!==2)continue;
+    const x=i*dx,y=j*dy,stock=s.t*(1-loss*press[k]),support=floor(x+s.x,y+s.y);
+    if(receiver){
+     if(support===-Infinity)continue;
+     // Reserve the variation in the tongue's thickness between samples
+     // of the two separate meshes. No extra space at a flat contact.
+     const margin=Math.min(pressure,1.8*pitch/band.width*4*t*(1-t));
+     const need=stock+item.t*(1-.99*pressure+margin)+gap;
+     shift[k]=Math.max(0,support+need-z1-f.top[k])
+    }else{
+     const u=Math.min(lower.w-1e-5,Math.max(0,x+ox)),v=Math.min(lower.h-1e-5,Math.max(0,y+oy));
+     const reserve=aligned?0:item.t*Math.min(.1,.9*pitch/band.width)*4*t*(1-t);
+     const stop=z1-lower.drop(u,v)-gap-reserve;
+     shift[k]=Math.max(support+stock,stop)-z0-f.top[k]
+    }
+   }
+   // Start from a cubic falloff along connected paper. The contact pins
+   // stay fixed. Relax the free approach to remove ridges at narrow forks.
+   for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++,k++){
+    if(kind[k]!==1||!amount[k])continue;
+    const x=i*dx,y=j*dy;
+    if(receiver)limit[k]=0;
+    else{
+     let stop=floor(s.x+x,s.y+y);
+     if(lower.has(x+ox,y+oy))stop=Math.max(stop,z1+lower.rise(x+ox,y+oy));
+     limit[k]=stop+s.t*(1-loss*press[k])-z0-f.top[k]
+    }
+    shift[k]=Math.max(limit[k],shift[near[k]]*amount[k])
+   }
+   relax(f,band,shift,limit);band.shift=shift;
+   if(!receiver){
+    // Store only the mobile part of this joint. A different, already
+    // pinned strand and the other side of an air gap must not follow.
+    let count=0,free=0;
+    for(let k=0;k<N;k++)if(!f.tucked?.[k]&&(kind[k]===2||amount[k]>.002))count++;
+    const ids=new Uint32Array(count),weight=new Uint8Array(count);
+    for(let q=0,k=0;k<N;k++){
+     if(f.tucked?.[k]||(kind[k]!==2&&amount[k]<=.002))continue;
+     ids[q]=k;weight[q++]=kind[k]===2?255:Math.round(255*amount[k]);
+     if(kind[k]===2)free=Math.max(free,-shift[k])
+    }
+    if(count)grip={ids,weight,free}
+   }
+   return band
+  }
+  function offset(x,y,z,k,f,patch,tucked,band){
+   if(!band)return 0;
+   if(tucked&&band.kind[k]===2)tucked[k]=1;
+   return band.shift[k]
+  }
+  update(lower,deform(lower,offset,null,null,false,tab.receiving,bend));
+  const result=deform(item,offset,lower.l,null,true,tab.chosen,bend);
+  if(grip)result.field.locks=new Map(item.m.field?.locks).set(op,grip);
+  update(item,result)
  }
  function deform(s,offset,target,corrections,insert=false,clip=null,blend=null){
   const m=s.m,f=m.field||EdgeField.build(m.tex);
@@ -352,6 +469,9 @@ const Tuck=(()=>{
    const w=Math.hypot(side,Math.max(0,along-len)*1.35)/r;
    return (1-smooth((w-.47-pad)/.53))*smooth((along/len-.10)/(.78-pad))
   }
+  if(op.spring&&op.region){
+   settle(item,lower,op,tab,weight,z0,z1,floor,update);return
+  }
   const corrections=op.refine?.length?(s,f)=>paint(s,f,item,lower,op.refine,weight,op.region):null;
   const blend=op.seam>0?(s,f,patch)=>seamBand(s,f,item,lower,op,weight,patch):null;
   // If the recipient sits directly on the board, locally lever it up by
@@ -435,4 +555,79 @@ const Tuck=(()=>{
   }
  }
  return Object.freeze({apply,preview,slots})
+})();
+
+// Dragging the side handle only changes the view of the active fold. The
+// stopped mesh is the contact solution that lives in Seating's cache. A
+// camera move, history operation or export never records a temporary pose.
+const LockMotion=(()=>{
+ const angle=1.06;
+ let returning=null;
+ const side=()=>!S.back&&!S.orbit&&!S.roll&&Math.abs(S.pitch-angle)<.001&&Math.abs(S.yaw)<.001;
+ function handle(l,op){
+  if(!side()||!op?.spring)return null;
+  const proj=BendTool.projection(l);
+  if(!proj?.m.field?.locks?.has(op))return null;
+  return proj.screen(op.points[1])
+ }
+ function begin(g,l,op,x,y){
+  const centre=handle(l,op);
+  if(!centre||Math.hypot(x-centre[0],y-centre[1])>21)return false;
+  const prior=returning?.op===op?returning.z:0;
+  returning=null;
+  Object.assign(g,{kind:'area',type:'bend',l,op,pull:{l,op,origin:y,start:prior,z:prior}});
+  S.bendHover=null;canvas.style.cursor='ns-resize';S.request();return true
+ }
+ function drag(g,y){
+  const d=g.pull;
+  d.z=clamp(d.start+(d.origin-y)/Math.max(.1,S.unit*Math.sin(angle)),-55,55);
+  S.request()
+ }
+ function release(g){
+  const {l,op,z}=g.pull;
+  returning={l,op,z,start:z,time:null};S.request()
+ }
+ // The free tip is biased toward its original position. Release below the
+ // lip integrates a damped spring up to the first contact, with no bounce.
+ // A lift through the lip while testing reseats the original join on release.
+ function move(studio,l,m,now){
+  const held=typeof gesture!=='undefined'&&gesture?.pull;
+  if(returning&&(!side()||tool!=='cross'||BendTool.target()!==returning.l||
+     BendTool.chosen(returning.l)!==returning.op||gesture))returning=null;
+  const d=held||returning;
+  if(!d||d.l!==l||studio!==S)return m;
+  const f=m.field,basis=f?.locks?.get(d.op);if(!basis)return m;
+  if(!held){
+   d.time??=now;
+   const t=Math.max(0,now-d.time)*.001;
+   const free=d.start<0?Math.max(.65,basis.free):0;
+   const k=d.start<0?13:19;
+   d.z=free+(d.start-free)*(1+k*t)*Math.exp(-k*t);
+   if(d.z*d.start<=0||Math.abs(d.z)<.025||t>.65){returning=null;return m}
+   studio.request()
+  }
+  if(!d.z)return m;
+  if(d.cached===m&&d.last===d.z)return d.view;
+  const top=f.top.slice(),curl=f.curl.slice();
+  for(let i=0;i<basis.ids.length;i++){
+   const k=basis.ids[i],delta=d.z*basis.weight[i]/255;
+   top[k]+=delta;curl[k]+=delta
+  }
+  d.last=d.z;d.cached=m;
+  return d.view={...m,field:{...f,top,curl},front:null,bleedView:null,
+    range:[m.range[0]+Math.min(0,d.z),m.range[1]+Math.max(0,d.z)]}
+ }
+ function marker(c,l,op){
+  const at=handle(l,op);if(!at)return;
+  const [x,y]=at,down=!!gesture?.pull;
+  c.save();S.poseCtx(c,S.dpr);
+  c.shadowColor='#19332e50';c.shadowBlur=5;
+  c.lineWidth=2;c.fillStyle=down?'#194935':'#ffefb8';c.strokeStyle=down?'#fff8e3':'#205a4b';
+  c.beginPath();c.arc(x,y,12,0,TAU);c.fill();c.stroke();
+  c.shadowBlur=0;c.lineCap=c.lineJoin='round';
+  c.beginPath();c.moveTo(x,y-7);c.lineTo(x,y+7);
+  for(const j of [-1,1]){c.moveTo(x-3.5,y+j*3.5);c.lineTo(x,y+j*7);c.lineTo(x+3.5,y+j*3.5)}
+  c.stroke();c.restore()
+ }
+ return {begin,drag,release,move,marker,side,angle,handle,stop(){returning=null}}
 })();

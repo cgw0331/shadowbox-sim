@@ -40,24 +40,16 @@ const Practice=(()=>{
   '<circle cx="17" cy="16" r="4" fill="#ffa453"/></svg>';
  const exercises={
   strand:{
-   tool:'cross',step:1,art:strandIcon,label:'자유 영역 끼우기',brief:'두 단계로 연습해요. 겹친 앞머리와 끝만 맞닿은 종이를 끼워 보세요.',
-   task:'주황 점에서 시작해 점선을 따라 가운데 앞머리만 둘러 그리고 손을 떼세요.',
-   result:'가운데 가닥만 얼굴 뒤로 들어갔어요. 이번에는 맞닿은 끝을 끼워 볼까요?',
+   tool:'cross',step:1,art:strandIcon,label:'자유 영역 끼우기',brief:'앞머리 한 가닥과 맞닿은 종이 끝을 차례로 끼워 보세요.',
+   task:'주황 점에서 시작해 가운데 앞머리 끝만 둘러 그리고 손을 떼세요.',
+   result:'얼굴과 겹친 부분만 뒤로 들어갔어요. 다음은 끝이 맞닿은 종이예요.',
    cues:loop.map(([x,y])=>['fringe',x,y]),test:tuckedStrand,next:'seam'
   },
   seam:{
    tool:'cross',step:2,label:'자유 영역 끼우기',
-   task:'점선을 따라 청록색 끝과 경계선을 함께 둘러 그리세요. 주황색 조각은 자동으로 찾아요.',
-   result:'날개가 주황색 뒤로 들어갔어요. 위쪽 경계 잇기를 눌러 보세요.',
+   task:'점선을 따라 청록색 끝을 잘린 선까지 감싸고 손을 떼세요.',
+   result:'잘린 끝이 복원돼 끼워졌어요. 문지르기로 경계를 흐려 보세요.',
    cues:seam.map(([x,y])=>['night',x,y]),test:tuckedSeam
-  },
-  cross:{
-   label:'빠른 끼우기',
-   brief:'맞닿은 두 조각 끼우기',
-   task:'위 청록색 종이에서 아래 주황색 종이까지 화살표를 따라 끌어 보세요.',
-   result:'끼워졌어요. 뒷면으로 돌려 숨은 날개를 확인해 보세요.',
-   cues:[['night',430,198],['dawn',618,376]],
-   test:()=>op('night','tuck')&&part('dawn')&&Depth.layout([part('dawn'),part('night')]).sprites?.[1]?.tuckTarget
   },
   restore:{
    brief:'오려 낸 눈 되살리기',
@@ -141,9 +133,8 @@ const Practice=(()=>{
   }
  };
  const english={
-  strand:['Start at the orange dot. Trace around the middle lock and release.','Only the middle lock is behind the face. Next, try two edges that just touch.'],
-  seam:['Trace the teal tip including the seam. The orange sheet is picked automatically.','The tab is behind the orange piece. Try Blend seam at the top.'],
-  cross:['Drag from the teal sheet down onto the orange one, following the arrow.','Interlocked! Flip to the back to see the hidden tab.'],
+  strand:['Start at the orange dot. Outline the tip of the middle lock and release.','Only the overlap slipped behind the face. Next, join two cut edges.'],
+  seam:['Trace the dotted line around the teal tip. Include the cut edge, then release.','The restored tip is tucked in. Try Smudge along the seam to soften it.'],
   restore:['Brush from the paper beside the eye into the hole.','The eye is back. Undo to compare the two shapes.'],
   cut:['Click the scarf around the fox’s neck to cut it out.','Scarf cut! Click it on the shelf to zoom in.'],
   free:['Drag a line across the ear, then press Cut.','Cut made. Undo to join the two halves again.'],
@@ -164,15 +155,15 @@ const Practice=(()=>{
  }
  English.add({
   '도구별 미니 연습':'Tool practice','연습용 조각으로 해 보세요. 끝내면 내 작업으로 돌아와요.':'Try sample pieces. Exit to return to your project.',
-  '자유 영역 끼우기':'Freeform tuck','두 단계로 연습해요. 겹친 앞머리와 끝만 맞닿은 종이를 끼워 보세요.':'Two steps. Tuck a lock of hair, then join two edges that just touch.',
+  '자유 영역 끼우기':'Freeform tuck','앞머리 한 가닥과 맞닿은 종이 끝을 차례로 끼워 보세요.':'Tuck a lock of hair, then join two edges that just touch.',
   '예시로 끼우기':'Try example','다음 단계':'Next step','내 작업으로':'My project',
-  '접힌 단차가 줄었어요. 경계 잇기를 다시 누르면 차이를 볼 수 있어요.':'The join is softer. Toggle Blend seam again to compare.',
-  '점선 안쪽을 보면 종이 끝이 경계선을 조금 넘었어요.':'Inside the dotted outline, the paper tab extends just past the seam.',
+  '문지른 곳만 부드러워졌어요. 실행 취소로 비교해 보세요.':'Only the brushed area softened. Undo to compare.',
+  '청록색 종이 끝이 주황색 종이 뒤로 조금 들어갔어요.':'The teal tab extends just behind the orange sheet.',
   '앞면으로 돌리면 점선을 다시 볼 수 있어요.':'Flip to the front to see the guide again.',
-  '다시 자유 영역을 선택하고 점선을 따라 그리세요.':'Choose Freeform again and follow the dotted line.',
+  '끼워 맞춤(X)에서 점선을 따라 그리세요.':'Select Interlock (X) and trace the dotted line.',
   '실행 취소한 뒤 가운데 앞머리만 점선을 따라 그려 보세요.':'Undo and trace only the middle lock along the dotted line.',
-  '보랏빛 앞머리':'Violet bangs','얼굴':'Face','빠른 끼우기':'Quick tuck',
-  '맞닿은 두 조각 끼우기':'Join two cut edges','오려 낸 눈 되살리기':'Restore a cutout eye',
+  '보랏빛 앞머리':'Violet bangs','얼굴':'Face',
+  '오려 낸 눈 되살리기':'Restore a cutout eye',
   '도구 연습':'Tool practice','연습 다시 하기':'Restart practice','연습 끝내기':'Exit practice',
   '연습 계속하기':'Resume practice','다른 도구 연습':'Practice another tool','연습 조각은 저장되지 않아요.':'Practice pieces are not saved.',
   '청록색 윗조각':'Teal top piece','주황색 아랫조각':'Orange bottom piece',
@@ -298,7 +289,7 @@ const Practice=(()=>{
    };
    design={w:art.width,h:art.height,start:[],cuts:[]};
    onShelf(pieceOf('cheeks','얼굴',cheeks,580),pieceOf('fringe','보랏빛 앞머리',fringe,0))
-  }else if(item.id==='cross'||item.id==='seam'){
+  }else if(item.id==='seam'){
    const rect=(id,name,x,y,w,h)=>({id,name,x,y,w,h,d:'M'+x+' '+y+'h'+w+'v'+h+'h-'+w+'Z'});
    const cuts=[rect('night','청록색 윗조각',36,48,480,234),rect('dawn','주황색 아랫조각',530,282,176,368)];
    design={w:art.width,h:art.height,start:[],cuts};
@@ -325,7 +316,7 @@ const Practice=(()=>{
   const view={};
   for(const k of ['layers','tray','solo','single','joint','soloBox','trimView','holds','paperMm','externals','back','rearTogether','rearTarget','customBack','backStyle','roll','yaw','pitch','zoom','pan','explode','targetSpread','auto','orbit','compare'])view[k]=S[k];
   return {current,art:S.art,view,selected,undo,redo,trayPick,tool,glue,resin,modes,sizes,opacity,force,ink,spot,splitMode,lastMode,sendToTray,verticalCut,snapEnabled,autoEdgeEnabled,
-   automatic:Interlock.auto(),resumeBend:BendTool.resumeAfterPractice?.(),rackOpen:main.classList.contains('rackOpen'),rackFolded:rack.classList.contains('folded'),scroll:byId('pieces').scrollTop}
+   resumeBend:BendTool.resumeAfterPractice?.(),rackOpen:main.classList.contains('rackOpen'),rackFolded:rack.classList.contains('folded'),scroll:byId('pieces').scrollTop}
  }
  function clear(){
   Tweezers.reset();ShelfTrim.reset();Finder.stop();cancelPoints();flatPose();
@@ -373,11 +364,10 @@ const Practice=(()=>{
    ink='#fff2d7';opacity=1;force=.74;spot=true;glue=2;resin=1;
    S.load(art,current);updateSnap();
    byId('practiceName').innerHTML=(item.art||toolArt[item.tool])+'<span>'+(item.label||tools[item.tool])+'</span>';
-   if(item.tool==='cross')Interlock.reset(!item.step);
    restore(state);
    if(item.tool==='cross'||item.id==='bend'){
     BendTool.enter();
-    if(item.step)AreaTool.enter();
+    if(item.step&&!AreaTool.active())AreaTool.enter();
     render();
     if(demo&&item.step)example(item)
    }
@@ -393,7 +383,7 @@ const Practice=(()=>{
  }
  function exit(){
   if(!original||gesture)return;
-  const {view,art,rackOpen,rackFolded,scroll,automatic,resumeBend}=original;
+  const {view,art,rackOpen,rackFolded,scroll,resumeBend}=original;
   clear();
   for(const k of ['dragover','drop','paste'])window.removeEventListener(k,stopFile,true);
   for(const id of ['practiceName','practiceHint','practiceReset','practiceExit'])byId(id)?.remove();
@@ -402,7 +392,6 @@ const Practice=(()=>{
   S.load(art,current);Object.assign(S,view);Gravity.reset(view.holds);Reverse.ensure();
   original=lesson=null;complete=false;updateSnap();
   main.classList.toggle('rackOpen',rackOpen);rack.classList.toggle('folded',rackFolded);
-  Interlock.reset(automatic);
   if(resumeBend)resumeBend();else if(tool==='bend'||tool==='cross')BendTool.enter();
   render();byId('pieces').scrollTop=scroll
  }
@@ -417,11 +406,11 @@ const Practice=(()=>{
   const title=lesson.step?lesson.step+' / 2':complete?'완료':lesson.label||tools[lesson.tool];
   hint.querySelector('b').innerHTML=(complete?icon('check'):'')+title;
   let msg=complete?lesson.result:lesson.task;
-  if(complete&&lesson.id==='seam'&&part('night')?.ops?.some(o=>o.mode==='tuck'&&o.seam))msg='접힌 단차가 줄었어요. 경계 잇기를 다시 누르면 차이를 볼 수 있어요.';
-  else if(complete&&lesson.id==='seam'&&S.back)msg='점선 안쪽을 보면 종이 끝이 경계선을 조금 넘었어요.';
+  if(complete&&lesson.id==='seam'&&S.back)msg='청록색 종이 끝이 주황색 종이 뒤로 조금 들어갔어요.';
+  else if(complete&&lesson.step&&!S.back&&part(lesson.cues[0][0])?.ops?.some(o=>o.mode==='tuck'&&o.rubs?.length))msg='문지른 곳만 부드러워졌어요. 실행 취소로 비교해 보세요.';
   if(!complete&&lesson.step){
    if(S.back)msg='앞면으로 돌리면 점선을 다시 볼 수 있어요.';
-   else if(!AreaTool.active())msg='다시 자유 영역을 선택하고 점선을 따라 그리세요.';
+   else if(!AreaTool.active())msg='끼워 맞춤(X)에서 점선을 따라 그리세요.';
    else if(AreaTool.pending())msg=AreaTool.hint();
    else if(lesson.id==='strand'&&op('fringe','tuck'))msg='실행 취소한 뒤 가운데 앞머리만 점선을 따라 그려 보세요.'
   }

@@ -165,6 +165,7 @@ const Recut=(()=>{
    };
    const detached=[];
    const offset=op=>({...op,points:op.points.map(([x,y])=>[x-x0,y-y0]),
+    ...(op.rubs?{rubs:op.rubs.map(offset)}:{}),
     ...(op.refine?{refine:op.refine.map(offset)}:{}),
     ...(op.mask?{mask:{...op.mask,x:op.mask.x-x0,y:op.mask.y-y0}}:{})});
    // A cut can cross a selected lock or a restored tab. Limit each editable

@@ -2,7 +2,7 @@
 // The lesson observes actual cuts, strokes and placements, including undo.
 // It never creates a practice document or changes the user's work or tools.
 const Tutorial=(()=>{
- const key='firstLesson', samples={
+ const samples={
   fox:['여우의 스카프를',455,820],bunny:['토끼의 리본을',510,794],whale:['고래의 지느러미를',425,810]
  };
  let state,note,caption,count,close,ring,target,observer,frame,lastText='',doneTimer;
@@ -33,7 +33,6 @@ const Tutorial=(()=>{
   if(!current)return;
   stop();
   state={card:current,existing:new Set([...S.layers,...S.tray].map(l=>l.id)),piece:S.solo?.id};
-  put(key,true);
   const hint=byId('hint');
   hint.appendChild(note);hint.classList.add('teaching');main.appendChild(ring);
   observer.observe(byId('context'),{childList:true});
@@ -133,7 +132,6 @@ const Tutorial=(()=>{
   new ResizeObserver(sync).observe(byId('scene'));
   byId('scene').addEventListener('wheel',sync,{passive:true});
   byId('dock').addEventListener('click',sync);
-  if(!LessonGuide.active()&&!get(key,false)&&current.cuts.length&&!S.tray.length&&S.layers.length===current.start.length+1)start()
  }
  function menu(){
   const list=byId('lessons');

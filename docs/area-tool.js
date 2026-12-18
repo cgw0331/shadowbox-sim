@@ -2,15 +2,15 @@
 // A selection is a temporary stencil, in the selected print's unscaled
 // coordinates. Keep its undo history separate until the user inserts it.
 const AreaTool=(()=>{
- let enabled=false,state=null,method='lasso',brush=12,automatic=true;
- const active=()=>enabled&&tool==='cross';
+ let state=null,method='lasso',brush=12,radius=14,force=70;
+ const active=()=>tool==='cross';
  const pending=()=>active()&&!!state?.mask;
  const drafting=()=>active()&&!!(state?.mask||state?.editing);
- const regions=l=>(l?.ops||[]).filter(o=>o.mode==='tuck'&&o.region);
- const leave=()=>{enabled=false;state=null};
+ const regions=l=>(l?.ops||[]).filter(o=>o.mode==='tuck');
+ const leave=()=>{state=null;method='lasso'};
  function suspend(){
-  const saved=[enabled,state,method,brush,automatic];leave();
-  return ()=>{[enabled,state,method,brush,automatic]=saved}
+  const saved=[state,method,brush,radius,force];leave();
+  return ()=>{[state,method,brush,radius,force]=saved}
  }
  function sheet(){
   const l=BendTool.target();
@@ -20,15 +20,14 @@ const AreaTool=(()=>{
   const l=sheet();
   if(!l){state=null;return null}
   if(!state||state.l!==l||state.rev!==l.rev){
-   const existing=BendTool.chosen(l);
+   if(!state||state.l.id!==l.id||!BendTool.chosen(l)?.region||S.back)method='lasso';
    state={l,rev:l.rev,mask:null,editing:null,history:[],redo:[],restore:false,
-    receiver:'',height:existing?.height??.45,feather:existing?.feather??12}
+    receiver:''}
   }
   return state
  }
  function enter(){
-  enabled=true;method='lasso';state=null;
-  if(Practice.active())automatic=true;
+  method='lasso';state=null;
   S.targetSpread=S.explode=0;S.bendHover=null;S.focusUntil=0;
   session()
  }
@@ -41,13 +40,6 @@ const AreaTool=(()=>{
  function mode(value){
   if(gesture)return;
   method=value;redraw()
- }
- function restore(value){
-  const s=session();if(!s||s.restore===value)return;
-  // Turning off expansion really does exclude the missing material.
-  const next=!value&&s.mask?clip(s.l,s.mask):s.mask;
-  if(s.mask)push(s,next);
-  s.restore=value;redraw()
  }
  const snapshot=s=>({mask:s.mask,editing:s.editing,restore:s.restore,receiver:s.receiver});
  function push(s,mask){
@@ -102,7 +94,7 @@ const AreaTool=(()=>{
  function edit(op){
   const s=session();if(!s||!op?.region||!s.l.ops.includes(op))return;
   push(s,op.region);s.editing=op;s.restore=!!op.mask;
-  s.height=op.height;s.feather=op.feather??12;s.receiver=op.targetId;
+  s.receiver=op.targetId;
   method='subtract';redraw()
  }
  // Compute once per selection/placement, never while orbiting. Both the
@@ -118,7 +110,7 @@ const AreaTool=(()=>{
  }
  function advice(s,list){
   if(!list.length)return S.solo?'선반에서 다른 조각을 붙인 뒤 윗조각을 고르세요.':'배경 외에 조각 두 장을 놓고 위쪽 조각을 고르세요.';
-  if(s.restore)return '복원할 부분을 윗조각부터 아래 조각까지 이어 그리세요.';
+
   if(s.receiver)return '아래 조각을 자동 선택으로 바꾸거나 두 조각의 위치를 맞춰 주세요.';
   return '윗조각 끝까지 둘러 그리세요. 틈이 크면 두 조각을 더 가까이 놓으세요.'
  }
@@ -131,9 +123,8 @@ const AreaTool=(()=>{
    return false
   }
   const before=snapState();
-  const op=Interlock.area(l,editing,fit.mask,fit.lower,{height:s.height,feather:s.feather,restore:fit.restore});
+  const op=Interlock.area(l,editing,fit.mask,fit.lower,{height:0,feather:32,restore:fit.restore});
   if(!op)return false;
-  if(!editing)BendTool.seedSeam(op);
   BendTool.remember(l,op);state=null;method='lasso';
   main.classList.remove('panel');clearHover();commit(before);sound();
   if(!S.solo)reveal();
@@ -192,8 +183,26 @@ const AreaTool=(()=>{
   push(s,pack(x,y,w,h,a));if(!s.mask)method='lasso';
   return !!s.mask
  }
+ function rubPoint(l,receiver,x,y){
+  // On an oblique view the same XY can project to two different places.
+  // Follow the visible face under the pointer and convert to upper print XY.
+  if(receiver&&S.ports.has(receiver.id)&&S.atLayer(x,y)===receiver){
+   const a=S.sprite(l),b=S.sprite(receiver),[u,v]=S.pixel(x,y,receiver);
+   return [u+b.x+receiver.x-a.x-l.x,v+b.y+receiver.y-a.y-l.y]
+  }
+  return S.pixel(x,y,l)
+ }
  function begin(g,x,y,hit,shift,alt){
   let l=sheet();
+  if(l&&!drafting()&&method==='lasso'&&LockMotion.begin(g,l,BendTool.chosen(l),x,y))return;
+  if(method==='rub'&&l&&!S.back){
+   const op=BendTool.chosen(l),lower=BendTool.lowerPieces(l).find(p=>p.id===op?.targetId);
+   if(!lower||!op?.region||!S.ports.has(l.id)){gesture=null;reset();return}
+   const points=[rubPoint(l,lower,x,y)];
+   Object.assign(g,{type:'bend',kind:'area',l,lower,op,proj:BendTool.projection(l),
+    action:'rub',points,radius,rub:{radius,force:force/100,points}});
+   S.bendHover=null;S.focusUntil=0;S.request();return
+  }
   const choose=BendTool.valid(hit)&&hit!==l&&S.ports.has(hit.id)&&!pending()&&
    (!l||BendTool.lowerPieces(hit).length&&(!BendTool.lowerPieces(l).length||
     !Pieces.pick(S.sprite(l).tex,...S.pixel(x,y,l))&&BendTool.lowerPieces(hit).includes(l)));
@@ -209,7 +218,8 @@ const AreaTool=(()=>{
   S.anim=null;S.focusUntil=0;S.bendHover=null;S.request()
  }
  function extend(g,x,y){
-  const p=S.pixel(x,y,g.l),a=g.points.at(-1);
+  if(g.pull){LockMotion.drag(g,y);return}
+  const p=g.rub?rubPoint(g.l,g.lower,x,y):S.pixel(x,y,g.l),a=g.points.at(-1);
   if(Math.hypot(p[0]-a[0],p[1]-a[1])>=.55){
    g.points.push(p);S.request()
   }
@@ -242,52 +252,75 @@ const AreaTool=(()=>{
   if(plan(candidate)){s.mask=candidate.mask;s.cache=candidate.cache}
  }
  function complete(g){
-  if(draw(g)&&g.loop&&g.action==='replace'&&automatic&&!state.editing){
+  if(draw(g)&&g.loop&&g.action==='replace'&&!state.editing){
    catchEdge(state);
    if(apply())return true
   }
   redraw();return false
  }
- function end(g,x,y){extend(g,x,y);complete(g)}
+ function end(g,x,y){
+  extend(g,x,y);
+  if(g.pull){LockMotion.release(g);return}
+  if(!g.rub){complete(g);return}
+  const {l,op,lower,rub}=g;
+  clearHover();S.request();
+  if(!l.ops.includes(op)||!SeamInk.touches(l,lower,op,rub)){
+   toast('끼운 두 조각의 경계 위를 문질러 주세요.');return
+  }
+  const before=snapState();
+  (op.rubs||=[]).push(rub);l.rev=makeid();BendTool.remember(l,op);
+  commit(before);sound()
+ }
  function trace(points){
   if(!active()||gesture||!Practice.active())return false;
-  state=null;automatic=true;method='lasso';
+  state=null;method='lasso';
   const l=sheet();if(!l)return false;
   const m=S.sprite(l);
   return complete({l,loop:true,action:'replace',radius:brush,points:points.map(([x,y])=>[x-m.x,y-m.y])})
  }
  function hover(x,y){
   const l=sheet();
+  const centre=l&&method==='lasso'&&!drafting()&&LockMotion.handle(l,BendTool.chosen(l));
+  if(centre&&Math.hypot(x-centre[0],y-centre[1])<=21){
+   canvas.style.cursor='ns-resize';S.bendHover=null;S.request();return
+  }
   canvas.style.cursor='crosshair';
-  S.bendHover=l&&S.ports.has(l.id)?{l,point:S.pixel(x,y,l)}:null;S.request()
+  const lower=method==='rub'&&l&&BendTool.lowerPieces(l).find(p=>p.id===BendTool.chosen(l)?.targetId);
+  S.bendHover=l&&S.ports.has(l.id)?{l,point:rubPoint(l,lower,x,y)}:null;S.request()
  }
  function hint(){
   const s=session();
   if(!s)return '레이어나 선반에서 윗조각을 고르세요.';
   if(s.mask&&!plan(s))return advice(s,BendTool.lowerPieces(s.l));
+  if(method==='rub')return '문지를 곳을 누르거나 경계를 따라 드래그하세요';
   if(s.mask||s.editing||method!=='lasso')return '추가와 빼기로 다듬고 영역 끼우기 또는 Enter를 누르세요';
-  return automatic?'윗조각에서 끼울 끝을 둘러 그린 뒤 놓으세요.':'한 가닥을 둘러 그리거나 조각 전체 선택으로 시작하세요'
+  return '윗조각에서 끼울 끝을 둘러 그린 뒤 놓으세요.'
  }
  const loopIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M7 17C-2 13 3 4 14 4c11 0 10 11 0 13M9 19c-1 3-4 3-5 1"/><ellipse cx="10" cy="17" rx="3.5" ry="2.3"/></svg>';
  function toolbar(){
-  const s=session(),draft=s?.mask||s?.editing;
-  return (s&&!draft&&BendTool.chosen(s.l)?'':'<button id="areaAll" title="조각 전체 선택" aria-label="조각 전체 선택" '+(s?'':'disabled')+'>'+icon('layers')+'전체 선택</button>')+
-   (draft?'<button id="areaApply" '+(plan(s)?'':'disabled')+'>'+icon('check')+'영역 끼우기</button>':
-    '<button id="areaAuto" aria-pressed="'+automatic+'" class="'+(automatic?'active':'')+'" title="올가미를 놓으면 바로 끼우기">'+(automatic?icon('check'):'')+'자동 끼우기</button>')
+  const s=session(),draft=s?.mask||s?.editing,op=s&&!draft&&BendTool.chosen(s.l);
+  const rub=method==='rub';
+  if(draft)return '<button id="areaApply" '+(plan(s)?'':'disabled')+'>'+icon('check')+'영역 끼우기</button><button id="areaCancel">'+icon('x')+'취소</button>';
+  const pick='<button id="areaLasso" aria-pressed="'+!rub+'" class="'+(!rub?'active':'')+'">'+loopIcon+'자유 영역</button>';
+  const blend=op?.region&&!S.back?'<button id="areaRub" aria-pressed="'+rub+'" class="'+(rub?'active':'')+'">'+icon('brush')+'문지르기</button>':'';
+  return pick+blend+(rub?'':'<button id="areaAll" aria-label="조각 전체 선택" '+(s?'':'disabled')+'>'+icon('layers')+'전체 선택</button>')
  }
  function bind(){
-  action('areaAuto',()=>{if(!gesture){automatic=!automatic;redraw()}});
+  action('areaRub',()=>mode(method==='rub'?'lasso':'rub'));
+  action('areaLasso',()=>mode('lasso')); action('areaCancel',reset);
   action('areaAll',all);action('areaApply',apply);history()
  }
  function size(delta=0){
   if(gesture||!active()||method==='lasso')return;
-  brush=clamp(brush+delta,1,100);redraw()
+  if(method==='rub')radius=clamp(radius+delta,1,50);
+  else brush=clamp(brush+delta,1,100);
+  redraw()
  }
  function shortcut(k,mod,shift){
   if(!active()||gesture)return false;
   if(mod&&k==='a'){all();return true}
   if(mod&&(k==='z'||k==='y'))return travel(k==='y'||shift);
-  if(k==='escape'&&(pending()||state?.editing)){reset();return true}
+  if(k==='escape'&&(pending()||state?.editing||method==='rub')){reset();return true}
   if(k==='enter'&&pending()){apply();return true}
   if((k==='backspace'||k==='delete')&&pending()){reset();return true}
   if(!mod&&(k==='['||k===']')){size(k===']'?1:-1);return true}
@@ -299,53 +332,54 @@ const AreaTool=(()=>{
   const slider=(id,title,max,step,val,min=0)=>'<label class="propSlider">'+title+'<input id="'+id+'" type="range" aria-label="'+title+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><output id="'+id+'Out"></output></label>';
   const button=(id,label,svg)=>'<button id="area_'+id+'" class="'+(method===id?'active':'')+'" aria-pressed="'+(method===id)+'">'+svg+label+'</button>';
   const target=l?'<label class="crossSelect">아래 조각<select id="crossTarget"></select></label>':'';
-  const title='<div class="bendTitle"><b>자유 영역</b><span id="bendName"></span></div>';
-  const editControls=live?'<div class="stencilActions"><button id="editSelection">'+icon('pen')+'영역 수정</button><button id="bendDelete">'+icon('undo')+'끼움 풀기</button></div>':'';
+  const title='<div class="bendTitle"><b>윗조각</b><span id="bendName"></span></div>';
+  if(method==='rub'&&(!live?.region||S.back))method='lasso';
+  const rub=method==='rub',draft=s&&(s.mask||s.editing);
   const fit=s?.mask?plan(s,list):null;
-  const instructions=!s?'레이어나 선반에서 윗조각을 고르세요.':
+  const saved=ops.length>1&&!draft?'<label class="crossSelect">끼운 영역<select id="areaSaved"></select></label>':'';
+  const actions=live?'<div class="stencilActions">'+(live.region?'<button id="editSelection">'+icon('pen')+'영역 수정</button>':'')+'<button id="bendDelete">'+icon('undo')+'끼움 풀기</button></div>':'';
+  const adjust=draft?'<div class="stencilModes">'+button('lasso','올가미',loopIcon)+button('add','추가',icon('plus'))+button('subtract','빼기',icon('minus'))+'</div>'+
+    (method!=='lasso'?slider('areaBrush','붓 크기',100,1,brush,1):''):'';
+  const ink=rub?slider('rubRadius','붓 크기',50,1,radius,1)+slider('rubForce','강도',100,1,force,1)+
+    '<button class="bendExtra" id="rubReset" '+(live.rubs?.length?'':'disabled')+'>'+icon('undo')+'문지르기 초기화</button>':'';
+  const note=!s?'레이어나 선반에서 윗조각을 고르세요.':
     !list.length||s.mask&&!fit?advice(s,list):
-    live?.seam?'경계 폭을 넓히면 더 완만하게 이어져요. 다시 누르면 원래 끼움으로 돌아가요.':
-    live?'경계 잇기로 단차를 줄이고 영역 수정으로 모양을 다듬으세요.':
-    fit?.extended?'원본 그림에서 짧은 날개를 복원해 아래로 끼워요.':
-    s.restore?'윗조각에서 아랫조각까지 이어서 선택하면 그 모양대로 원본을 복원해요.':
-    s.mask?'색이 칠해진 부분만 끼워요. 추가와 빼기로 범위를 조절하세요.':
-    automatic&&method==='lasso'?'윗조각 끝만 둘러 그리면 바로 아래로 들어가요. 맞닿은 곳은 원본을 조금 복원해요.':
-    '오려 둔 윤곽 안에서만 선택돼요. Shift로 더하고 Alt로 뺄 수 있어요.';
-  const fine=s?BendTool.options(
-    (live?target+'<button class="bendExtra" id="areaAll" aria-label="조각 전체 선택">전체 선택</button>':
-      '<label class="tabSwitch"><input type="checkbox" id="areaRestore" '+(s.restore?'checked':'')+'>선택한 곳의 잘린 부분 복원</label>')+
-    slider('areaSoft','접힘 폭',100,1,live?live.feather??12:s.feather)+
-    slider('areaDepth','깊이',5,.01,((live?live.height:s.height)/15).toFixed(2)),live):'';
-  const html=s?
-    (ops.length>1&&!s.editing&&!s.mask?'<label class="crossSelect">끼운 영역<select id="areaSaved"></select></label>':'')+
-    (live?BendTool.seamControl(live):target+
-    '<div class="stencilModes">'+button('lasso','올가미',loopIcon)+button('add','추가',icon('plus'))+button('subtract','빼기',icon('minus'))+'</div>'+
-    (method!=='lasso'?slider('areaBrush','붓 크기',100,1,brush,1):''))+
-    (s.mask||s.editing?'<div class="stencilActions"><button id="areaCancel">취소</button><button id="areaCommit" '+(fit?'':'disabled')+'>영역 끼우기</button></div>':editControls)+fine:'';
-  box.innerHTML=(S.back?Reverse.prefix():'')+title+html+'<p id="bendHelp">'+instructions+'</p>'+
-   (Practice.active()?'':'<button id="areaPractice">자유 영역 끼우기 연습</button>')+(S.back?Reverse.controls():'');
-  action('areaPractice',()=>{if(!gesture)Practice.freeform()});
+    rub?'두 조각의 색이 섞여요. 여러 번 문지르면 더 부드러워져요.':
+    draft?'추가와 빼기로 다듬고 영역 끼우기 또는 Enter를 누르세요':
+    live?.spring&&LockMotion.side()?'노란 손잡이를 위아래로 당겼다 놓으세요. 종이가 걸리는 곳에서 멈춰요.':
+    live?.region?(live.mask?'잘린 끝을 복원해 끼웠어요.':'겹친 곳만 아래로 끼웠어요.'):
+    live?'이전 끼움을 풀고 자유 영역으로 다시 끼울 수 있어요.':
+    '윗조각 끝만 둘러 그리면 바로 아래로 들어가요. 맞닿은 곳은 원본을 조금 복원해요.';
+  const recipient=live?'<span id="receiverName" data-no-i18n></span>':target;
+  box.innerHTML=(S.back?Reverse.prefix():'')+title+saved+(s?(rub?ink:recipient+adjust+actions):'')+
+    '<p id="bendHelp">'+note+'</p>'+(S.back?Reverse.controls():'');
   if(S.back){Reverse.bindPanel();box.querySelector('.rearHint')?.remove();byId('rearPick').value=S.rearTarget||''}
   const name=byId('bendName');name.textContent=l?.name||'조각 선택';name.title=name.textContent;
   if(!s)return;
   function option(menu,value,name){
    const o=document.createElement('option');o.value=value;o.textContent=name;menu.append(o)
   }
-  BendTool.bindOptions(l,live);
-  const saved=byId('areaSaved');
-  if(saved&&live){
-   ops.forEach((o,i)=>option(saved,i,(i+1)+' · '+(list.find(p=>p.id===o.targetId)?.name||'—')));
-   saved.value=String(ops.indexOf(live));
-   saved.onchange=()=>{BendTool.remember(l,ops[+saved.value]);reset()}
+  const savedMenu=byId('areaSaved');
+  if(savedMenu&&live){
+   ops.forEach((o,i)=>option(savedMenu,i,(i+1)+' · '+(list.find(p=>p.id===o.targetId)?.name||'—')));
+   savedMenu.value=String(ops.indexOf(live));
+   savedMenu.onchange=()=>{BendTool.remember(l,ops[+savedMenu.value]);reset()}
   }
   const menu=byId('crossTarget');
-  const auto=!s.receiver?fit?.lower:null;
-  option(menu,'',auto?English.ui('자동 선택')+' · '+auto.name:'자동 선택');
-  for(const [i,p] of list.entries())option(menu,p.id,(i+1)+' · '+p.name);
-  const id=live?live.targetId:s.receiver;
-  menu.value=list.some(p=>p.id===id)?id:'';
-  menu.disabled=!!live||!list.length;
-  menu.onchange=()=>{s.receiver=menu.value;redraw()};
+  if(menu){
+   const auto=!s.receiver?fit?.lower:null;
+   option(menu,'',auto?English.ui('자동 선택')+' · '+auto.name:'자동 선택');
+   for(const [i,p] of list.entries())option(menu,p.id,(i+1)+' · '+p.name);
+   menu.value=list.some(p=>p.id===s.receiver)?s.receiver:'';
+   menu.disabled=!list.length;
+   menu.onchange=()=>{s.receiver=menu.value;redraw()}
+  }
+  const who=byId('receiverName');
+  if(who&&live){
+   const lower=list.find(p=>p.id===live.targetId);
+   who.textContent=English.ui('아래 조각')+' · '+(lower?.name||'—');
+   who.title=who.textContent
+  }
   for(const key of ['lasso','add','subtract'])action('area_'+key,()=>{
    if(live&&key!=='lasso')edit(live);
    mode(key)
@@ -357,24 +391,21 @@ const AreaTool=(()=>{
     output.textContent=(scale===1?el.value:(+el.value).toFixed(2))+unit;
     el.style.setProperty('--val',100*(el.value-el.min)/(el.max-el.min)+'%')
    }
-   read();let before;
+   read();
    el.oninput=()=>{
     if(gesture)return;
     read();
-    if(!key)brush=+el.value;
-    else{
-     s[key]=+el.value*scale;
-     if(live){
-      before||=snapState();live[key]=s[key];l.rev=s.rev=makeid()
-     }
-    }
+    if(key==='radius')radius=+el.value;
+    else if(key==='force')force=+el.value;
+    else brush=+el.value;
     S.request()
-   };
-   el.onchange=()=>{if(before){const b=before;before=null;commit(b)}}
+   }
   }
-  range('areaBrush',null,'px');range('areaSoft','feather','px');range('areaDepth','height',' mm',15);
-  const toggle=byId('areaRestore');if(toggle)toggle.onchange=()=>restore(toggle.checked);
-  action('areaCommit',apply);action('areaCancel',reset);
+  range('areaBrush',null,' px');range('rubRadius','radius',' px');range('rubForce','force','%');
+  action('rubReset',()=>{
+   if(gesture||!live?.rubs?.length)return;
+   const before=snapState();delete live.rubs;l.rev=makeid();commit(before);sound()
+  });
   if(live){action('editSelection',()=>edit(live));action('bendDelete',()=>BendTool.remove())}
  }
  // Walk the exposed pixel edges once, including holes. The same polylines
@@ -414,8 +445,9 @@ const AreaTool=(()=>{
   const s=session();if(!s)return;
   const l=s.l,g=gesture?.kind==='area'?gesture:null,q=g?.proj||BendTool.projection(l);
   if(!q)return;
-  const op=!s.editing&&BendTool.chosen(l);
-  const mask=s.mask||(!BendTool.clean(op)&&op?.region);
+  if(!drafting()&&method==='lasso')LockMotion.marker(c,l,BendTool.chosen(l));
+  if(g?.pull)return;
+  const mask=s.mask;
   const preview=S.bendHover?.l===l?S.bendHover.point:null;
   if(!g&&!mask&&!preview)return;
   c.save();S.poseCtx(c,S.dpr);c.lineCap=c.lineJoin='round';
@@ -437,7 +469,7 @@ const AreaTool=(()=>{
    else{c.setLineDash([5,5]);outline('#eaffeb',1.25);c.setLineDash([])}
   }
   const pts=g?.points;
-  if(pts?.length){
+  if(pts?.length&&!g.rub){
    c.beginPath();for(const p of pts)c.lineTo(...q.screen(p));
    if(g.loop){
     outline('#ffefad',1.7);
@@ -456,20 +488,29 @@ const AreaTool=(()=>{
    c.beginPath();
    if(method==='lasso')c.arc(...q.screen(last),3,0,TAU);
    else{
+    const r=method==='rub'?radius:brush;
     for(let i=0;i<36;i++){
      const angle=TAU*i/36;
-     c.lineTo(...q.screen([last[0]+brush*Math.cos(angle),last[1]+brush*Math.sin(angle)]))
+     c.lineTo(...q.screen([last[0]+r*Math.cos(angle),last[1]+r*Math.sin(angle)]))
     }c.closePath()
    }
-   c.fillStyle=method==='subtract'?'#fb724e6e':'#6ef5bd85';c.fill();outline('#fffce8',1.3)
+   c.fillStyle=method==='rub'?'#fffffe0d':method==='subtract'?'#fb724e6e':'#6ef5bd85';c.fill();outline('#fffce8',1.3)
   }
   c.restore()
  }
- return {active,pending,drafting,enter,leave,suspend,all,mode,edit,apply,reset,restore,travel,history,shortcut,begin,extend,end,trace,hover,overlay,hint,toolbar,bind,panel}
+ return {active,pending,drafting,enter,leave,suspend,all,mode,edit,apply,reset,travel,history,shortcut,begin,extend,end,trace,hover,overlay,hint,toolbar,bind,panel}
 })();
 English.add({
- '자동 끼우기':'Auto tuck','올가미를 놓으면 바로 끼우기':'Tuck on lasso release',
- '자유 영역 끼우기 연습':'Practice freeform tuck',
+ '노란 손잡이를 위아래로 당겼다 놓으세요. 종이가 걸리는 곳에서 멈춰요.':'Drag the yellow handle up or down. Release it to feel the paper catch at the lip.',
+ '윗조각':'Upper piece','문지르기':'Smudge','문지르기 초기화':'Reset smudging','강도':'Strength',
+ '문지를 곳을 누르거나 경계를 따라 드래그하세요':'Press a spot or drag along the seam',
+ '끼운 두 조각의 경계 위를 문질러 주세요.':'Brush along the seam between the two pieces.',
+ '두 조각의 색이 섞여요. 여러 번 문지르면 더 부드러워져요.':'Rub across the seam to mix both colors. Repeat to soften it further.',
+ '잘린 끝을 복원해 끼웠어요.':'The cut tip was restored and tucked under.',
+ '겹친 곳만 아래로 끼웠어요.':'Only the overlap is tucked underneath.',
+ '이전 끼움을 풀고 자유 영역으로 다시 끼울 수 있어요.':'Release the old tuck to redraw it freehand.',
+ '윗조각 끝을 둘러 그리면 겹친 곳이 아래로 들어가요. 맞닿은 곳은 잘린 끝까지 포함하세요.':'Outline the tip on the upper piece to tuck the overlap underneath. Include the cut edge if the pieces just meet.',
+ '끼운 경계를 따라 문지르면 양쪽의 색이 섞여요. 문지르기 초기화로 색만 되돌릴 수 있어요.':'Smudge across the join to mix the colors. Reset smudging restores the original colors and keeps the tuck.',
  '윗조각에서 끼울 끝을 둘러 그린 뒤 놓으세요.':'Outline a tip on the upper piece and release.',
  '윗조각 끝만 둘러 그리면 바로 아래로 들어가요. 맞닿은 곳은 원본을 조금 복원해요.':'Lasso the upper tip to tuck it. If the edges meet, a short tab is restored from the original print.',
  '윗조각 끝까지 둘러 그리세요. 틈이 크면 두 조각을 더 가까이 놓으세요.':'Include the cut edge of the upper piece. If there is a wide gap, move the pieces closer.',
@@ -478,7 +519,7 @@ English.add({
  '선반에서 다른 조각을 붙인 뒤 윗조각을 고르세요.':'Attach another piece on the shelf, then select the upper one.',
  '배경 외에 조각 두 장을 놓고 위쪽 조각을 고르세요.':'Place two pieces above the background and select the upper one.',
  '원본 그림에서 짧은 날개를 복원해 아래로 끼워요.':'A short tab from the original print will slide behind the lower piece.',
- '빠른 끼움':'Quick tuck','자유 영역':'Freeform','조각 전체 선택':'Select entire piece','전체 선택':'Select all',
+ '자유 영역':'Freeform','조각 전체 선택':'Select entire piece','전체 선택':'Select all',
  '영역 끼우기':'Tuck selection','영역 숨기기':'Hide selection','영역 표시':'Show selection',
  '추가':'Add','빼기':'Subtract','올가미':'Lasso','접힘 폭':'Fold width','영역 수정':'Edit selection',
  '끼운 영역':'Saved tuck','선택한 곳의 잘린 부분 복원':'Restore cut paper in selection',

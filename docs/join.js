@@ -88,49 +88,12 @@ English.add({
 // receiver and the extra material live on the tuck itself, so undo, recut
 // and .SB files use the same paper and the same contact geometry.
 const Interlock=(()=>{
- let automatic=true;
- const reset=(value=true)=>{automatic=value};
- const auto=()=>automatic;
- function control(){
-  return '<label class="tabSwitch"><input type="checkbox" id="autoTab" '+(automatic?'checked':'')+'>끼움 날개 자동 복원</label>'
- }
- function bind(){
-  const el=byId('autoTab');
-  if(el)el.onchange=()=>{automatic=el.checked;renderContext();S.request()}
- }
  function receiver(l,lower,threshold=8){
   const m=S.sprite(l),n=S.sprite(lower),ox=m.x+l.x-n.x-lower.x,oy=m.y+l.y-n.y-lower.y;
   const {a,w,h}=Pieces.mapFor(n.tex);
   return (x,y)=>{
    const u=Math.floor(x+ox),v=Math.floor(y+oy);
    return u>=0&&u<w&&v>=0&&v<h&&a[u+v*w]>=threshold
-  }
- }
- // Pick the receiving face using its own current projection. This avoids
- // missing the end of a thin strip when looking obliquely across a spacer.
- function aim(g,x,y,list){
-  const l=g.l,m=g.proj.m,id=g.draft.targetId;
-  for(const p of list){
-   if(id&&p.id!==id||!S.ports.has(p.id))continue;
-   const n=S.sprite(p),[u,v]=S.pixel(x,y,p);
-   if(Pieces.pick(n.tex,u,v))return [u+n.x+p.x-m.x-l.x,v+n.y+p.y-m.y-l.y]
-  }
-  return S.pixel(x,y,l)
- }
- // Limit the rounded rectangle to the actual width of the receiving lip.
- // A short gap can be bridged, but columns beside a narrow strip and
- // regions beyond its far edge must not turn into protruding ears.
- function admissible(points,r,has){
-  const [[a,b],[u,v]]=points,len=Math.hypot(u-a,v-b)||1,dx=(u-a)/len,dy=(v-b)/len;
-  const max=Math.ceil(r+1),limit=new Float32Array(2*max+1).fill(-1);
-  for(let i=-max;i<=max;i++){
-   for(let t=len+1;t>=0;t--){
-    if(has(a+dx*t-dy*i,b+dy*t+dx*i)){limit[i+max]=t+.75;break}
-   }
-  }
-  return (x,y)=>{
-   const col=Math.round((y-b)*dx-(x-a)*dy)+max;
-   return has(x,y)||(x-a)*dx+(y-b)*dy<=limit[col]
   }
  }
  const subtract=mask=>({mode:'trim',points:[],radius:1,mask});
@@ -152,7 +115,7 @@ const Interlock=(()=>{
  function publish(l,work,index,result){
   const old=tucks(work)[index];
   if(old?.refine)result.refine=old.refine;
-  if(old?.seam)result.seam=old.seam;
+  if(old?.rubs)result.rubs=old.rubs;
   if(old)work.ops[work.ops.indexOf(old)]=result;else work.ops.push(result);
   // Publish only once contact is verified. Failed edits leave neither
   // a trim operation nor a detached extension in the document.
@@ -208,76 +171,135 @@ const Interlock=(()=>{
   }
   return (x,y)=>x<0||y<0||x>=w||y>=h||open[y*w+x]
  }
+ // Coincident antialiased cuts can share a row or two. Keep exact areas
+ // over a receiver, but do not mistake a few edge texels for a whole tab.
+ function seated(old,mask,a,has){
+  const {x,y,w,h}=mask;
+  let selected=0,count=0,solid=false;
+  const rows=new Uint8Array(w);
+  for(let j=0,k=0;j<h;j++){
+   let run=0;
+   for(let i=0;i<w;i++,k++){
+    const u=x+i,v=y+j;
+    if(a[k]<96||!opaque(old,u,v)){rows[i]=run=0;continue}
+    selected++;
+    if(!has(u+.5,v+.5)){rows[i]=run=0;continue}
+    count++;
+    if(rows[i]<3)rows[i]++;
+    if(rows[i]<3)run=0;
+    else if(++run>=3)solid=true;
+    if(solid&&count>=24)return true
+   }
+  }
+  // A narrow hair can genuinely lie entirely on the lower sheet.
+  return count>0&&count*2>=selected
+ }
  function planArea(l,mask,list,restore=false,receiverId=''){
   if(!l||l.id==='base'||!list?.length)return null;
   const choices=list.filter(p=>p&&!p.hidden&&p.id!==l.id&&p.id!=='base'&&(!receiverId||p.id===receiverId));
   if(!choices.length)return null;
   const lower=areaTarget(l,mask,choices,restore);
-  if(lower)return {lower,mask,restore,extended:false};
-  // Hand-restored outlines (including edits to a saved tab) are exact.
-  if(restore)return null;
+  const exact=lower&&{lower,mask,restore,extended:false};
+  // Never grow a hand-restored outline or an edit to an existing tab.
+  if(restore)return exact;
   const a=selection(mask),src=RestorePaper.stock(l);
-  if(!a||!src)return null;
+  if(!a||!src)return exact;
   const m=S.sprite(l),old=Pieces.mapFor(m.tex),ink=Pieces.mapFor(src.tex);
   const ox=Math.round(m.x-src.x),oy=Math.round(m.y-src.y);
   const {x,y,w,h}=mask,gap=12,bite=5,pad=gap+bite;
-  const sheets=choices.filter(p=>{
+  // A cut next to this sheet may abut a receiving edge while a full
+  // backing farther below covers the entire selection. Try that nearer
+  // edge first. Never jump past a sheet with true selected contact.
+  const limit=lower?choices.indexOf(lower)+(seated(old,mask,a,receiver(l,lower,96))?0:1):choices.length;
+  if(!limit)return exact;
+  const sheets=choices.slice(0,limit).filter(p=>{
    const n=S.sprite(p),u=n.x+p.x-m.x-l.x-x,v=n.y+p.y-m.y-l.y-y;
    return u<w+pad&&v<h+pad&&u+n.tex.width>-pad&&v+n.tex.height>-pad
   });
-  if(!sheets.length)return null;
+  if(!sheets.length)return exact;
   const hits=sheets.map(p=>receiver(l,p,96)),outside=exterior(old);
   const directions=[[0,1],[0,-1],[1,0],[-1,0]];
-  let best=hits.length,nearest=gap+2;
-  const stride=w+2*pad,alpha=new Uint8Array(stride*(h+2*pad));
+  // At a stair step on a curved cut, two outward rays can meet. Stop a
+  // tangential one before it runs sideways along an unselected edge.
+  function outsideSelection(i,j,dx,dy,t){
+   const p=i+t*dx,q=j+t*dy;
+   if(p>=0&&p<w&&q>=0&&q<h)return false;
+   for(let d=1;d<=t;d++){
+    if(opaque(old,x+p+d*dy,y+q+d*dx))return true;
+    if(opaque(old,x+p-d*dy,y+q-d*dx))return true
+   }
+   return false
+  }
+  // Rays start only at selected edge pixels. No diagonal bridges, no
+  // opening interior windows, no sampling through a hole in the print.
+  function edges(visit,near=0){
+   for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
+    if(a[k]<96)continue;
+    const u=x+i,v=y+j;
+    if(!opaque(old,u,v))continue;
+    const at=u+v*old.w;
+    if(u>0&&v>0&&u+1<old.w&&v+1<old.h&&old.a[at-1]>=96&&old.a[at+1]>=96&&
+       old.a[at-old.w]>=96&&old.a[at+old.w]>=96)continue;
+    for(const [dx,dy] of directions){
+     for(let d=1;d<=gap+1;d++){
+      const p=u+d*dx,q=v+d*dy;
+      if(!outside(p,q)||!opaque(ink,p+ox,q+oy)||outsideSelection(i,j,dx,dy,d))break;
+      const id=hits.findIndex(has=>has(p+.5,q+.5));
+      if(id<0)continue;
+      if(d<near&&!directions.some(([du,dv])=>hits[id](p+.5+du,q+.5+dv)))continue;
+      visit(i,j,dx,dy,d,id);break
+     }
+    }
+   }
+  }
+  // Prefer a continuous lip. One stray speck closer to the sheet must
+  // not set the gap tolerance for a whole curved edge several pixels away.
+  const counts=hits.map(()=>new Uint32Array(gap+2));
+  edges((i,j,dx,dy,d,id)=>{counts[id][d]++});
+  let best=-1,nearest=gap+2;
+  for(let id=0;id<hits.length;id++){
+   const bins=counts[id];
+   for(let d=1;d<nearest;d++){
+    if(!bins[d])continue;
+    if(bins[d]+(bins[d+1]||0)+(bins[d+2]||0)<2)continue;
+    best=id;nearest=d;break
+   }
+  }
+  // A single-pixel hair still has a usable edge.
+  if(best<0){
+   for(let id=0;id<hits.length;id++){
+    const d=counts[id].findIndex(n=>n>0);
+    if(d>0&&d<nearest){best=id;nearest=d}
+   }
+  }
+  if(best<0)return exact;
+  const stride=w+2*pad,alpha=new Uint8Array(stride*(h+2*pad)),has=hits[best];
   let left=stride,right=-1,top=h+2*pad,bottom=-1;
   function mark(i,j,value){
    i+=pad;j+=pad;alpha[i+j*stride]=value;
    left=Math.min(left,i);right=Math.max(right,i);top=Math.min(top,j);bottom=Math.max(bottom,j)
   }
-  // Cast short rays only from selected edge pixels. Choose the smallest
-  // gap first, then rebuild a thin lip along that seam, stopping at holes
-  // and the receiver's far edge. All samples are in upper-local pixels.
-  function scan(draw){
-   for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
-    if(!a[k])continue;
-    const u=x+i,v=y+j;
-    const prior=opacityAt(old,u,v);
-    if(draw&&prior)mark(i,j,a[k]);
-    if(a[k]<96||prior<96)continue;
-    // Whole-sheet selections can cover several million interior pixels.
-    const at=u+v*old.w;
-    if(u>0&&v>0&&u+1<old.w&&v+1<old.h&&old.a[at-1]>=96&&old.a[at+1]>=96&&
-       old.a[at-old.w]>=96&&old.a[at+old.w]>=96)continue;
-    for(const [dx,dy] of directions){
-     if(!outside(u+dx,v+dy))continue;
-     for(let d=1,contact=0;d<=pad;d++){
-      const p=u+d*dx,q=v+d*dy;
-      if(!outside(p,q)||!opaque(ink,p+ox,q+oy))break;
-      if(!draw){
-       if(d>gap+1||d>nearest)break;
-       const id=hits.findIndex(has=>has(p+.5,q+.5));
-       if(id<0)continue;
-       if(d<nearest||id<best){best=id;nearest=d}
-       break
-      }
-      if(!contact&&d>Math.min(gap+1,nearest+2))break;
-      if(!hits[best](p+.5,q+.5)){if(contact)break;continue}
-      if(!contact){
-       contact=d;
-       for(let t=1;t<d;t++)mark(i+t*dx,j+t*dy,255)
-      }
-      mark(i+d*dx,j+d*dy,255);
-      if(d-contact+1>=bite)break
-     }
-    }
+  edges((i,j,dx,dy,d,id)=>{
+   if(id!==best||d<nearest||d>nearest+2)return;
+   const u=x+i,v=y+j;
+   // Count a shallow existing overlap toward the requested five-pixel
+   // bite. Stop exactly where the receiver or original print runs out.
+   let under=0;
+   while(under<bite&&opaque(old,u-under*dx,v-under*dy)&&has(u-under*dx+.5,v-under*dy+.5))under++;
+   if(under>=bite||under&&d>1)return;
+   for(let t=1;t<d;t++)mark(i+t*dx,j+t*dy,255);
+   for(let t=d;t<d+bite-under;t++){
+    const p=u+t*dx,q=v+t*dy;
+    if(!outside(p,q)||!opaque(ink,p+ox,q+oy)||!has(p+.5,q+.5)||outsideSelection(i,j,dx,dy,t))break;
+    mark(i+t*dx,j+t*dy,255)
    }
+  },nearest);
+  if(right<0)return exact;
+  for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
+   if(a[k]&&opacityAt(old,x+i,y+j))mark(i,j,a[k])
   }
-  scan(false);
-  if(best===hits.length)return null;
-  scan(true);
   const rw=right-left+1,rh=bottom-top+1,rx=x+left-pad,ry=y+top-pad;
-  if(Math.max(old.w,rx+rw)-Math.min(0,rx)>2048||Math.max(old.h,ry+rh)-Math.min(0,ry)>2048)return null;
+  if(Math.max(old.w,rx+rw)-Math.min(0,rx)>2048||Math.max(old.h,ry+rh)-Math.min(0,ry)>2048)return exact;
   const out=new Uint8Array(rw*rh);
   for(let j=0;j<rh;j++)out.set(alpha.subarray((j+top)*stride+left,(j+top)*stride+right+1),j*rw);
   return {lower:sheets[best],mask:{x:rx,y:ry,w:rw,h:rh,data:Recut.encode(out)},restore:true,extended:true}
@@ -323,36 +345,10 @@ const Interlock=(()=>{
     }
    }
    const region={x:x+left+dx,y:y+top+dy,w:rw,h:rh,data:Recut.encode(alpha)};
-   const result={mode:'tuck',targetId:lower.id,linked:true,region,
+   const result={mode:'tuck',targetId:lower.id,linked:true,region,spring:true,
     points:shifted([pivot||tip,tip],dx,dy),radius:Math.min(510,Math.max(4.5,Math.min(rw,rh)/2)),
     height:clamp(options.height??op?.height??.45,0,75),feather:clamp(options.feather??op?.feather??12,0,100)};
    if(extra)result.mask=extra.mask;
-   return publish(l,work,index,result)
-  }finally{S.sprites.delete(work.id)}
- }
- function place(l,op,draft,lower){
-  if(!lower){toast('끝점을 끼워 넣을 아래 조각 위에 놓으세요.');return null}
-  const work=without(l,op),index=tucks(l).indexOf(op);
-  try{
-   const has=receiver(l,lower),[a,b]=draft.points,tex=S.sprite(work).tex;
-   if(!Pieces.pick(tex,...a)){
-    toast('고정점은 남아 있는 윗조각 안에 놓으세요.');return null
-   }
-   let change;
-   if(!Pieces.pick(tex,...b)){
-    if(!has(...b)){toast('끝점을 끼워 넣을 아래 조각 위에 놓으세요.');return null}
-    change=RestorePaper.apply(work,draft.points,draft.radius,{tab:true,clip:admissible(draft.points,draft.radius,has)});
-    work.rev=makeid();
-    if(!change||!Pieces.pick(S.sprite(work).tex,Math.floor(b[0])+change.dx,Math.floor(b[1])+change.dy)){
-     toast('원본 그림이 닿지 않아요. 더 가까운 곳에 끼워 보세요.');return null
-    }
-   }
-   const result={...draft,targetId:lower.id};
-   if(change){
-    result.mask=change.mask;
-    result.points=shifted(draft.points,change.dx,change.dy)
-   }else delete result.mask;
-   if(change)delete result.linked;else result.linked=true;
    return publish(l,work,index,result)
   }finally{S.sprites.delete(work.id)}
  }
@@ -401,7 +397,7 @@ const Interlock=(()=>{
   const dx=x-root.x,dy=y-root.y;
   for(const item of group)Assembly.translate(item,item.x+dx,item.y+dy)
  }
- return {control,bind,auto,reset,aim,place,remove,move,alignAll,area,areaTarget,planArea}
+ return {remove,move,alignAll,area,areaTarget,planArea}
 })();
 English.add({
  '끼움 날개 자동 복원':'Restore missing tabs',

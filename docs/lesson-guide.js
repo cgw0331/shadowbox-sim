@@ -5,8 +5,8 @@ const LessonGuide=(()=>{
  function deck(box){
   const tag=document.createElement('article');
   tag.className='lessonPicker';
-  tag.innerHTML='<img src="art/fox.png" alt="여우 카드"><div><b>여우</b><small>25개 조각 · 7단계 조립</small><div><button id="lessonExample">완성 예시</button><button id="lessonTry">조립 연습</button></div></div>';
-  box.before(tag);action('lessonExample',()=>enter(card));action('lessonTry',()=>enter(lab))
+  tag.innerHTML='<img src="art/fox.png" alt="여우 카드"><div><b>여우</b><small>25개 조각 · 7단계 조립</small><div><button id="lessonExample">완성 예시</button></div></div>';
+  box.before(tag);action('lessonExample',()=>enter(card))
  }
  async function lesson(list,stop){
   const saved=localCache[lab.id]||await readDraft(lab.id).catch(()=>null);
@@ -133,8 +133,8 @@ const LessonGuide=(()=>{
   if(!host||!toggle)return;
   const practice=current===lab,showGuide=practice&&!folded&&!S.solo&&!S.back&&!S.orbit&&!S.compare&&tool==='move';
   main.classList.toggle('lessonFlow',showGuide);
-  host.hidden=!showGuide;toggle.hidden=!active();
-  if(!active())return;
+  host.hidden=!showGuide;toggle.hidden=!practice;
+  if(!practice)return;
   const resume=practice&&!showGuide;
   const title=resume?'조립 계속':practice?'완성 예시':'조립 연습';
   toggle.textContent=title;toggle.title=title;toggle.setAttribute('aria-label',title);

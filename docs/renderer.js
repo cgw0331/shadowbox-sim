@@ -52,7 +52,12 @@ function shadowInk(seating,layers,i,m){
   const ink=surface(m.tex.width,m.tex.height),ctx=ink.getContext('2d');
   ctx.translate(-m.x,-m.y);cached.clip(ctx,i,0,0);
   ctx.drawImage(m.tex,m.x,m.y);
-  cached.images.set(i,softShadow(ink))
+  const image=softShadow(ink);
+  if(m.rubShade){
+   const c=image.getContext('2d');c.globalCompositeOperation='destination-out';
+   c.drawImage(m.rubShade,30,30,m.tex.width/2,m.tex.height/2)
+  }
+  cached.images.set(i,image)
  }
  return cached.images.get(i)
 }
@@ -449,7 +454,8 @@ class Studio {
   const drawOrder=layers.map((_,i)=>i).sort((a,b)=>zAt(a)-zAt(b)||dir*(a-b));
   const surfaces=drawOrder.map(i=>{
    const l=layers[i],base=l.id==='base',paper=pure?this.base:held&&adjusting===l?this.sprite(l):seating.sprites?.[i]||this.sprite(l);
-   const m=base&&bleed&&!back?this.framedBase(l,paper):paper;
+   let m=base&&bleed&&!back?this.framedBase(l,paper):paper;
+   if(!output&&!back&&!pure&&m.field?.locks)m=LockMotion.move(this,l,m,now);
    if(!output)this.viewSprites.set(l.id,m);
    const raw=!output&&this.rawPaper===l.id;
    const x=one&&!joined?0:l.x,y=one&&!joined?0:l.y;
@@ -464,6 +470,7 @@ class Studio {
   const dense=quick&&surfaces.filter(s=>s.m.field&&!s.raw).length>=8;
   const weave=inMotion&&!surfaces.some(s=>s.m.tuckTarget)?null:held?last.weave:Weave.resolve(surfaces,{stepX,stepY,back,spread});
   if(!output){
+   if(!back&&typeof gesture!=='undefined'&&gesture?.rub)SeamInk.preview(surfaces,gesture);
    this.weave=weave;
    if(!held)this.bendFrame=!inMotion&&layers.length>=5?{seating,layers,yaw,pitch,back,spread,weave}:null
   }

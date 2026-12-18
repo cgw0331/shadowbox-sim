@@ -152,6 +152,7 @@ const RestorePaper=(()=>{
   if(w!==src.w||h!==src.h){
    const old=grid(src.w,src.h),next=grid(w,h);
    const offset=op=>({...op,points:op.points.map(([x,y])=>[x+dx,y+dy]),
+    ...(op.rubs?{rubs:op.rubs.map(offset)}:{}),
     ...(op.refine?{refine:op.refine.map(offset)}:{}),
     ...(op.region?{region:{...op.region,x:op.region.x+dx,y:op.region.y+dy}}:{}),
     ...(op.mask?{mask:pressure.has(op.mode)?pressureMask(op.mask,old,next,dx,dy):
