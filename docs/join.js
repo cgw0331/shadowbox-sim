@@ -98,9 +98,13 @@ const Interlock=(()=>{
   const el=byId('autoTab');
   if(el)el.onchange=()=>{automatic=el.checked;renderContext();S.request()}
  }
- function receiver(l,lower){
-  const m=S.sprite(l),n=S.sprite(lower),ox=m.x+l.x-n.x-lower.x,oy=m.y+l.y-n.y;
-  return (x,y)=>Pieces.pick(n.tex,x+ox,y+oy)
+ function receiver(l,lower,threshold=8){
+  const m=S.sprite(l),n=S.sprite(lower),ox=m.x+l.x-n.x-lower.x,oy=m.y+l.y-n.y-lower.y;
+  const {a,w,h}=Pieces.mapFor(n.tex);
+  return (x,y)=>{
+   const u=Math.floor(x+ox),v=Math.floor(y+oy);
+   return u>=0&&u<w&&v>=0&&v<h&&a[u+v*w]>=threshold
+  }
  }
  // Pick the receiving face using its own current projection. This avoids
  // missing the end of a thin strip when looking obliquely across a spacer.
@@ -145,6 +149,96 @@ const Interlock=(()=>{
   finally{S.sprites.delete(test.id)}
  }
  const shifted=(p,x,y)=>p.map(([u,v])=>[u+x,v+y]);
+ function publish(l,work,index,result){
+  const old=tucks(work)[index];
+  if(old?.refine)result.refine=old.refine;
+  if(old)work.ops[work.ops.indexOf(old)]=result;else work.ops.push(result);
+  // Publish only once contact is verified. Failed edits leave neither
+  // a trim operation nor a detached extension in the document.
+  for(const k of ['ops','backOps','edgeStrokes','glaze','custom','frame','fragment','rim']){
+   if(k in work)l[k]=work[k];else delete l[k]
+  }
+  l.rev=makeid();return result
+ }
+ function selection(mask){
+  if(!mask||!(mask.w>0&&mask.w<=2048&&mask.h>0&&mask.h<=2048))return null;
+  const a=new Uint8Array(mask.w*mask.h);
+  Recut.decode(mask.data,a,0,1);return a
+ }
+ const opacityAt=(m,x,y)=>x>=0&&x<m.w&&y>=0&&y<m.h?m.a[x+y*m.w]:0;
+ const opaque=(m,x,y)=>opacityAt(m,x,y)>=96;
+ // Score the actual overlap, not the bounding box. A void in the top
+ // receiver or between strands must not steal the joint below it.
+ function areaTarget(l,mask,list,restore=false){
+  const a=selection(mask);if(!a||!list?.length)return null;
+  const {x,y,w,h}=mask,m=S.sprite(l),old=Pieces.mapFor(m.tex);
+  const reach=restore&&RestorePaper.reachable(l,mask,a);
+  for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
+   if(a[k]<96||(!opaque(old,x+i,y+j)&&!reach?.dist?.[k]))a[k]=0
+  }
+  let best=null,high=0;
+  for(const p of list){
+   if(!p||p.id==='base'||p.id===l.id)continue;
+   const n=S.sprite(p),b=Pieces.mapFor(n.tex);
+   const ox=x+Math.floor(m.x+l.x-n.x-p.x+.5),oy=y+Math.floor(m.y+l.y-n.y-p.y+.5);
+   const x0=Math.max(0,-ox),x1=Math.min(w,b.w-ox),y0=Math.max(0,-oy),y1=Math.min(h,b.h-oy);
+   let score=0;
+   for(let j=y0;j<y1;j++){
+    const start=j*w,offset=(j+oy)*b.w+ox;
+    for(let i=x0;i<x1;i++)if(b.a[offset+i]>=96)score+=a[start+i]
+   }
+   if(score>high){high=score;best=p}
+  }
+  return best
+ }
+ function area(l,op,mask,lower,options={}){
+  const a=selection(mask);
+  if(!a||!lower||l===lower||lower.id==='base'){
+   toast('아래 조각과 겹치는 부분을 선택하세요.');return null
+  }
+  const work=without(l,op),index=tucks(l).indexOf(op);
+  try{
+   const {x,y,w,h}=mask,has=receiver(l,lower,96);
+   const old=Pieces.mapFor(S.sprite(work).tex);
+   const extra=options.restore&&RestorePaper.extendArea(work,RestorePaper.reachable(work,mask,a),has);
+   const dx=extra?.dx||0,dy=extra?.dy||0;
+   if(extra)work.rev=makeid();
+   const paper=extra?Pieces.mapFor(S.sprite(work).tex):old;
+   let left=w,right=-1,top=h,bottom=-1,cx=0,cy=0,count=0;
+   for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
+    const u=x+i,v=y+j;
+    if(!a[k]||!opacityAt(paper,u+dx,v+dy)){a[k]=0;continue}
+    left=Math.min(left,i);right=Math.max(right,i);top=Math.min(top,j);bottom=Math.max(bottom,j);
+    if(a[k]>=96&&opaque(paper,u+dx,v+dy)&&has(u+.5,v+.5)){cx+=u;cy+=v;count++}
+   }
+   if(!count){
+    toast(options.restore?'선택한 부분을 윗조각부터 아래 조각까지 이어 주세요.':'아래 조각과 겹치는 부분을 선택하세요.');
+    return null
+   }
+   // Keep the freeform selection separate from the release mask. This
+   // preserves the silhouette when the whole piece is selected or re-cut.
+   const rw=right-left+1,rh=bottom-top+1,alpha=new Uint8Array(rw*rh);
+   let pivot,tip,near=Infinity,far=-1;cx/=count;cy/=count;
+   for(let j=top,k=0;j<=bottom;j++)for(let i=left;i<=right;i++,k++){
+    const weight=a[i+j*w];if(!weight)continue;
+    alpha[k]=weight;
+    const u=x+i,v=y+j,d=(u-cx)**2+(v-cy)**2;
+    if(d<near&&weight>=96&&opaque(paper,u+dx,v+dy)&&has(u+.5,v+.5)){near=d;tip=[u+.5,v+.5]}
+    if(d>far&&opaque(old,u,v)){far=d;pivot=[u+.5,v+.5]}
+    if(!pivot&&extra){
+     for(const [p,q] of [[u-1,v],[u+1,v],[u,v-1],[u,v+1]]){
+      if(opaque(old,p,q)){pivot=[p+.5,q+.5];break}
+     }
+    }
+   }
+   const region={x:x+left+dx,y:y+top+dy,w:rw,h:rh,data:Recut.encode(alpha)};
+   const result={mode:'tuck',targetId:lower.id,linked:true,region,
+    points:shifted([pivot||tip,tip],dx,dy),radius:Math.min(510,Math.max(4.5,Math.min(rw,rh)/2)),
+    height:clamp(options.height??op?.height??.45,0,75),feather:clamp(options.feather??op?.feather??12,0,100)};
+   if(extra)result.mask=extra.mask;
+   return publish(l,work,index,result)
+  }finally{S.sprites.delete(work.id)}
+ }
  function place(l,op,draft,lower){
   if(!lower){toast('끝점을 끼워 넣을 아래 조각 위에 놓으세요.');return null}
   const work=without(l,op),index=tucks(l).indexOf(op);
@@ -162,20 +256,13 @@ const Interlock=(()=>{
      toast('원본 그림이 닿지 않아요. 더 가까운 곳에 끼워 보세요.');return null
     }
    }
-   const old=op&&tucks(work)[index],result={...draft,targetId:lower.id};
-   if(old?.refine)result.refine=old.refine;
+   const result={...draft,targetId:lower.id};
    if(change){
     result.mask=change.mask;
     result.points=shifted(draft.points,change.dx,change.dy)
    }else delete result.mask;
    if(change)delete result.linked;else result.linked=true;
-   if(old)work.ops[work.ops.indexOf(old)]=result;else work.ops.push(result);
-   // Publish only after the restored paper reaches the recipient. A failed
-   // drag must leave neither a trim operation nor a detached tab behind.
-   for(const k of ['ops','backOps','edgeStrokes','glaze','custom','frame','fragment','rim']){
-    if(k in work)l[k]=work[k];else delete l[k]
-   }
-   l.rev=makeid();return result
+   return publish(l,work,index,result)
   }finally{S.sprites.delete(work.id)}
  }
  // Preserve the XY relationship of inserted tabs while dragging either
@@ -187,7 +274,9 @@ const Interlock=(()=>{
    const lower=(op.mask||op.linked)&&byId.get(op.targetId);
    if(!lower||lower.id==='base'||l===lower)continue;
    const end=op.points[1];
-   if(!Pieces.pick(S.sprite(l).tex,...end)||!receiver(l,lower)(...end))continue;
+   if(!Pieces.pick(S.sprite(l).tex,...end)||!receiver(l,lower)(...end)){
+    if(!op.region||!areaTarget(l,op.region,[lower]))continue
+   }
    links.push([Assembly.handle(l),Assembly.handle(lower)])
   }
   const group=new Set([root]);
@@ -221,10 +310,12 @@ const Interlock=(()=>{
   const dx=x-root.x,dy=y-root.y;
   for(const item of group)Assembly.translate(item,item.x+dx,item.y+dy)
  }
- return {control,bind,auto,reset,aim,place,remove,move,alignAll}
+ return {control,bind,auto,reset,aim,place,remove,move,alignAll,area,areaTarget}
 })();
 English.add({
  '끼움 날개 자동 복원':'Restore missing tabs',
+ '아래 조각과 겹치는 부분을 선택하세요.':'Select an area that overlaps the lower piece.',
+ '선택한 부분을 윗조각부터 아래 조각까지 이어 주세요.':'Connect the upper piece to the lower one with your selection.',
  '끝점을 끼워 넣을 아래 조각 위에 놓으세요.':'Drop the tip on the receiving piece.',
  '고정점은 남아 있는 윗조각 안에 놓으세요.':'Set the pivot on the remaining upper sheet.',
  '원본 그림이 닿지 않아요. 더 가까운 곳에 끼워 보세요.':'The original print does not reach that spot. Try a closer point.',

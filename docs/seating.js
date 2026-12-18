@@ -217,7 +217,7 @@ const Seating=(()=>{
       for(const op of tucks){
        // An inserted tab may reach a higher or coplanar ledge without
        // raising its whole sheet. Still consider that named recipient.
-       const target=op.mask&&visible.get(op.targetId);
+       const target=(op.mask||op.region)&&visible.get(op.targetId);
        const list=target&&target.i<p.i&&placed.includes(target)&&overlap(p,target)&&!under.includes(target)
         ?[...under,target]:under;
        Tuck.apply(p,op,levels,list,update,visible)

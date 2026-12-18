@@ -65,7 +65,7 @@ const SoftPaper=(()=>{
     const drop=.82*max(0,1-1.2*tilt),wallX=xy*drop-projX,wallY=yy*drop-projY;
     // At a profile both sides receive the same ambient light. This avoids a
     // jump in the brightness of a raised fold as the other side comes forward.
-    const incidence=direct?clamp(cy*5,0,1):1;
+    const incidence=direct?clamp(cy*cp*5,0,1):1;
     const depthCoord=direct?vec():z;
     const back=direct&&reverse?source(reverse,false).pixels:null;
     // Warm upper-left key light, transformed into paper coordinates. Subtract

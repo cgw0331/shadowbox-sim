@@ -167,6 +167,28 @@ const Recut=(()=>{
    const offset=op=>({...op,points:op.points.map(([x,y])=>[x-x0,y-y0]),
     ...(op.refine?{refine:op.refine.map(offset)}:{}),
     ...(op.mask?{mask:{...op.mask,x:op.mask.x-x0,y:op.mask.y-y0}}:{})});
+   // A cut can cross a selected lock or a restored tab. Limit each editable
+   // stencil to its own half, including holes shared by the bounding boxes.
+   function clipMask(mask){
+    const x=mask.x-x0,y=mask.y-y0;
+    const u0=Math.max(0,x),v0=Math.max(0,y),u1=Math.min(w,x+mask.w),v1=Math.min(h,y+mask.h);
+    if(u0>=u1||v0>=v1)return;
+    const pixels=new Uint8Array(mask.w*mask.h);decode(mask.data,pixels,0,1);
+    let left=u1,top=v1,right=u0,bottom=v0;
+    for(let v=v0;v<v1;v++)for(let u=u0;u<u1;u++){
+     const i=(v-y)*mask.w+u-x;
+     if(!alpha[v*w+u])pixels[i]=0;
+     if(!pixels[i])continue;
+     left=Math.min(left,u);top=Math.min(top,v);right=Math.max(right,u+1);bottom=Math.max(bottom,v+1)
+    }
+    if(left>=right)return;
+    const width=right-left,height=bottom-top,crop=new Uint8Array(width*height);
+    for(let v=top;v<bottom;v++){
+     const i=(v-y)*mask.w+left-x;
+     crop.set(pixels.subarray(i,i+width),(v-top)*width)
+    }
+    return {x:left,y:top,w:width,h:height,data:encode(crop)}
+   }
    // Legacy radial bends still affect both halves. A connected bend
    // stays editable only on the sheet carrying all of its handles.
    const reachesChild=op=>{
@@ -193,7 +215,20 @@ const Recut=(()=>{
     }
     return false
    };
-   const ops=(l.ops||[]).filter(reachesChild).map(offset);
+   const ops=[];
+   for(const op of l.ops||[]){
+    if(!op.region){
+     if(reachesChild(op))ops.push(offset(op));
+     continue
+    }
+    const region=clipMask(op.region);if(!region)continue;
+    const next=offset(op);next.region=region;
+    if(op.mask){
+     const release=clipMask(op.mask);
+     if(release)next.mask=release;else delete next.mask
+    }
+    ops.push(next)
+   }
    let field=m.field,flex;
    if(m.seed?.flex||detached.length){
     field||=EdgeField.build(m.tex);

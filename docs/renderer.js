@@ -36,6 +36,26 @@ function softShadow(tex){
  c.shadowBlur=8;c.shadowOffsetX=s.width;c.shadowColor='#0d0b09ee';c.drawImage(tex,p-s.width,p,tex.width/2,tex.height/2);
  return s
 }
+// A tucked tip cannot cast a shadow through its receiver. Clip the original
+// ink before blurring so the new seam has the same softness as a cut edge.
+// The light is fixed to the tabletop, so the mask survives camera changes.
+const foldedShadows=new WeakMap();
+function shadowInk(seating,layers,i,m){
+ if(!m.tuckTarget||!seating.sprites)return m.shadow;
+ let cached=foldedShadows.get(seating);
+ if(!cached){
+  cached={clip:Tuck.preview(layers,seating.sprites,seating.levels),images:new Map()};
+  foldedShadows.set(seating,cached)
+ }
+ if(!cached.clip)return m.shadow;
+ if(!cached.images.has(i)){
+  const ink=surface(m.tex.width,m.tex.height),ctx=ink.getContext('2d');
+  ctx.translate(-m.x,-m.y);cached.clip(ctx,i,0,0);
+  ctx.drawImage(m.tex,m.x,m.y);
+  cached.images.set(i,softShadow(ink))
+ }
+ return cached.images.get(i)
+}
 const reliefMode=op=>['raise','smooth','dent','edge','compress','unpress','curl','bend','tuck'].includes(op.mode);
 class Studio {
  constructor(){
@@ -247,7 +267,7 @@ class Studio {
   if(!f||f.top!==m.field.top||f.version!==m.field.version){
    f={...m.field};cache.set(ink,f)
   }
-  const direct=Math.abs(this.yaw)>1.18||!!this.turning&&PaperMesh.software();
+  const direct=Math.cos(this.yaw)*Math.cos(this.pitch)<Math.cos(1.18)||!!this.turning&&PaperMesh.software();
   const empty=this.cutEdges??={rgb:new Uint8Array(0),contour:new Int16Array(0)};
   const view=direct?SoftPaper.render(f,ink,this.yaw,this.pitch,0,empty,true,null,!!this.turning):
    PaperMesh.render(f,ink,this.yaw,this.pitch,0,empty);
@@ -261,8 +281,20 @@ class Studio {
   const sx=(this.back?-1:1)*Math.tan(this.yaw)/Math.cos(this.pitch),sy=-(this.back?-1:1)*Math.tan(this.pitch);
   const [lo,hi]=m.range,step=Math.min(m.field.dx,m.field.dy)*.65/Math.max(.01,Math.abs(sx),Math.abs(sy));
   const gap=z=>z-this.heightAt(m,x-sx*z,y-sy*z);
-  let a=hi+.05,g=gap(a);
-  for(let b=a-step;b>lo-.05-step;b-=step){
+  // Near either edge a ray can travel millions of pixels outside the
+  // sprite. Only sample the part that can actually intersect the print.
+  let a=hi+.05,stop=lo-.05;
+  if(sx){
+   const p=(x-m.x)/sx,q=(x-m.x-m.w)/sx;
+   a=Math.min(a,Math.max(p,q)+step);stop=Math.max(stop,Math.min(p,q)-step)
+  }
+  if(sy){
+   const p=(y-m.y)/sy,q=(y-m.y-m.h)/sy;
+   a=Math.min(a,Math.max(p,q)+step);stop=Math.max(stop,Math.min(p,q)-step)
+  }
+  if(a<stop)return [x,y];
+  let g=gap(a);
+  for(let b=a-step;b>stop-step;b-=step){
    const f=gap(b);
    if(f<=0&&g>=0){
     let l=b,h=a;
@@ -371,6 +403,7 @@ class Studio {
   const bleed=!one&&!pure&&layers.some(l=>this.thinFrame(l.frame));
   const side=Math.sin(yaw),a=dir*Math.cos(yaw),d=Math.cos(pitch),sn=Math.sin(pitch),skew=dir*side*sn;
   const projX=side*d,projY=-dir*sn;
+  const incidence=Math.abs(a*d),grazing=incidence<Math.cos(1.18);
   // Keep the assembly camera stable while the pointer moves a child.
   const extent=joined?(this.soloBox??=Assembly.bounds(Assembly.members(one),this)):one?(this.trimView?.id===one.id?this.trimView:this.sprite(one)):this.cardExtent(layers);
   const midX=extent.x+extent.w/2,midY=extent.y+extent.h/2;
@@ -439,7 +472,7 @@ class Studio {
    const {l,i,base,m,raw,x,y,z}=sheet;
    if(back)return;
    if(base){
-    plane(z);c.save();c.shadowColor='rgba(5,30,27,'+(.48*Math.abs(a))+')';c.shadowOffsetX=scale*dpr*14;c.shadowOffsetY=scale*dpr*30;c.shadowBlur=Math.max(1,scale*dpr*44);
+    plane(z);c.save();c.shadowColor='rgba(5,30,27,'+(.48*incidence)+')';c.shadowOffsetX=scale*dpr*14;c.shadowOffsetY=scale*dpr*30;c.shadowBlur=Math.max(1,scale*dpr*44);
     // Cast from actual ink, including transparent PNG corners and cutouts.
     const off=c.canvas.width*2;
     c.shadowOffsetX+=off;
@@ -450,8 +483,8 @@ class Studio {
     // A compressed lip meets the backing. A flat, offset copy of the print
     // would read as another wall at the rim, especially on dark artwork.
     const drift=one&&!i?Math.min(16,12/scale):(m.rolled&&!raw ? .35 : 1.6)+l.gap*3+offset[i]*.26;
-    c.save();c.globalAlpha=Math.min(1,Math.abs(a)*4)*(one?.55:l.gap<.04?.27:.47+Math.min(l.gap,2)*.08)*(1-spread*.8)*(m.rolled&&!one&&!raw ? .57 : 1);
-    c.drawImage(m.shadow,m.x-60+drift*.55,m.y-60+drift*1.24,m.shadow.width*2,m.shadow.height*2);
+    c.save();c.globalAlpha=Math.min(1,incidence*4)*(one?.55:l.gap<.04?.27:.47+Math.min(l.gap,2)*.08)*(1-spread*.8)*(m.rolled&&!one&&!raw ? .57 : 1);
+    c.drawImage(!spread&&!raw?shadowInk(seating,layers,i,m):m.shadow,m.x-60+drift*.55,m.y-60+drift*1.24,m.shadow.width*2,m.shadow.height*2);
     c.restore()
    }
    if(i>0&&(l.bond||l.gap>0)&&contacts[i].height>.05){
@@ -479,15 +512,15 @@ class Studio {
     const {m,l,i,base,z}=sheet,thickness=bulk(l);
     const x=sheet.x+m.x-midX,y=sheet.y+m.y-midY;
     const guide=back&&!output&&this.rearLight&&Reverse.target()===l;
-    const rear=back||Math.abs(yaw)>1.18?Reverse.rear(this,m,thickness,!!guide):null;
+    const rear=back||grazing?Reverse.rear(this,m,thickness,!!guide):null;
     if(back&&!output)this.rearSprites.set(l.id,rear);
     const tex=!back&&!pure&&(l.resin||l.glaze?.length)?Varnish.preview(l,m,yaw,pitch):m.tex;
     const pad=i>0&&(l.bond||l.gap>0)?BlackTape.mesh(m,contacts[i]):null;
     let cast=null;
     if(!back&&!base){
      const drift=one&&!i?Math.min(16,12/scale):(m.rolled?.35:1.6)+l.gap*3+offset[i]*.26;
-     const alpha=Math.min(1,Math.abs(a)*4)*(one?.55:l.gap<.04?.27:.47+Math.min(l.gap,2)*.08)*(1-spread*.8)*(m.rolled&&!one?.57:1);
-     cast={tex:m.shadow,x:x-60+drift*.55,y:y-60+drift*1.24,z:zAt(supports[i]),alpha}
+     const alpha=Math.min(1,incidence*4)*(one?.55:l.gap<.04?.27:.47+Math.min(l.gap,2)*.08)*(1-spread*.8)*(m.rolled&&!one?.57:1);
+     cast={tex:spread?m.shadow:shadowInk(seating,layers,i,m),x:x-60+drift*.55,y:y-60+drift*1.24,z:zAt(supports[i]),alpha}
     }
     return {x,y,z,field:m.field,tex,edge:m.edgePaint||m.edgeTint||'#c4aa7c',cut:m.tex,
      thickness,opposite:rear?.tex,pad,shadow:cast}
@@ -544,8 +577,8 @@ class Studio {
    const preview=quick||adjusting===l;
    // Near profile, the flat blits below separate into stripes once the
    // projected print is narrower than a step plus its antialiased edges.
-   const profile=!field&&!raw&&Math.abs(yaw)>1.18&&scale*dpr*thickness>=1&&Math.abs(a)*m.w<thickness/16+2;
-   if(profile||field&&(Math.abs(yaw)>1.18||preview&&PaperMesh.software())){
+   const profile=!field&&!raw&&grazing&&scale*dpr*thickness>=1&&Math.min(incidence*m.w,d*m.h)<thickness/16+2;
+   if(profile||field&&(grazing||preview&&PaperMesh.software())){
     // A planar CPU mesh only needs the visible face and its contour.
     const skipReverse=profile&&!(typeof LocalGPU!=='undefined'&&LocalGPU.enabled());
     const opposite=skipReverse?null:back?m.tex:Reverse.rear(this,m,thickness,false).tex;

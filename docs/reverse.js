@@ -26,17 +26,41 @@ const Reverse=(()=>{
   tool=S.solo&&['frame','border','cut'].includes(previous)?'press':previous
  }
  function allowed(){return !corners.length&&!ShelfTrim.pending()&&!ShelfTrim.picking()&&!Finder.progress()}
- // A global yaw is folded into a signed face and a small local yaw. No
- // camera refits, tool changes or DOM work while crossing the silhouette.
+ // The renderer expects a visible face and two angles inside ±90°. Its
+ // projection is Rz(roll) Ry(turn) Rx(pitch). Advancing through either
+ // horizontal edge is equivalent to adding a half roll, reflecting turn
+ // and subtracting a half pitch. Keep the inverse usable at exact profile.
+ const half=Math.PI/2,limit=half-.0008;
+ const localAngle=angle=>clamp(angle,-limit,limit);
+ function halfRoll(angle){
+  const r=angle>0?angle-Math.PI:angle+Math.PI;
+  return Math.abs(r)<1e-10?0:r
+ }
+ function fold(turn,pitch,roll=0){
+  const poles=Math.floor((pitch+half)/Math.PI);
+  if(poles&1){turn=Math.PI-turn;roll=halfRoll(roll)}
+  const edges=Math.floor((turn+half)/Math.PI);
+  return {back:!!(edges&1),yaw:localAngle(turn-edges*Math.PI),
+   pitch:localAngle(pitch-poles*Math.PI),roll}
+ }
+ // Choose the equivalent pose nearest upright for a new gesture. Its
+ // vertical direction stays continuous after releasing on the far side.
+ function unfold(camera){
+  const turn=camera.yaw+(camera.back?Math.PI:0),pitch=camera.pitch,roll=camera.roll||0;
+  return roll>=half||roll< -half?
+   {turn:Math.PI-turn,pitch:pitch+Math.PI,roll:halfRoll(roll)}:{turn,pitch,roll}
+ }
+ // The flip button always travels sideways, including after a vertical flip.
  function pose(g,delta){
   const angle=g.a+delta;
-  const half=Math.floor((angle+Math.PI/2)/Math.PI);
-  S.back=!!(g.initialBack^(half&1));
-  S.yaw=clamp(angle-half*Math.PI,-Math.PI/2+.0008,Math.PI/2-.0008);
+  const edges=Math.floor((angle+half)/Math.PI);
+  S.back=!!(g.initialBack^(edges&1));
+  S.yaw=localAngle(angle-edges*Math.PI);
  }
  function begin(g){
   g.initialBack=!!S.back;g.startTool=tool;g.free=S.back||allowed();
-  g.a=S.yaw;g.b=S.pitch;
+  g.a=S.yaw;g.b=S.pitch;g.roll=S.roll||0;g.initialPan=S.pan.slice();
+  g.origin=unfold(S);
   g.lastDX=g.lastDY=0;
   g.sx=3.5/Math.max(1,Math.min(S.cw,650));
   g.sy=3.2/Math.max(1,Math.min(S.ch,650));
@@ -47,18 +71,26 @@ const Reverse=(()=>{
  }
  function rotate(g,dx,dy=0){
   if(S.turning!==g)begin(g);
-  // Integrate the bounded axes from the last sample. Surplus movement at
-  // the pole must never be paid back before the camera can move again.
-  S.pitch=clamp(S.pitch-(dy-g.lastDY)*g.sy,-1.34,1.34);
-  if(g.free)pose(g,dx*g.sx);
-  else{
-   const angle=S.yaw+(dx-g.lastDX)*g.sx;
-   S.yaw=clamp(angle,-1.48,1.48);
-   if(angle!==S.yaw&&!g.notified){
-    g.notified=true;toast('진행 중인 재단을 마치면 뒷면까지 돌릴 수 있어요.')
-   }
+  // Use the roll at pointer-down throughout. The folded roll can change
+  // by π in a single sample and must never reverse the drag mid-turn.
+  const {turn,pitch,roll}=g.origin,angle=g.free?roll:g.roll;
+  const c=Math.cos(angle),s=Math.sin(angle),u=c*dx+s*dy,v=c*dy-s*dx;
+  if(g.free){
+   Object.assign(S,fold(turn+u*g.sx,pitch-v*g.sy,roll));
+   // Pan also lives inside the roll transform. Keep its screen offset fixed.
+   const sign=Math.cos(S.roll-g.roll)<0?-1:1;
+   S.pan[0]=sign*g.initialPan[0];S.pan[1]=sign*g.initialPan[1];
+   return
   }
-  g.lastDX=dx;g.lastDY=dy
+  // A pending cut must stay on its original face. Use incremental input
+  // here so reversing direction immediately leaves the stop.
+  const a=S.yaw+(u-g.lastDX)*g.sx,b=S.pitch-(v-g.lastDY)*g.sy;
+  S.yaw=clamp(a,Math.min(g.a,-1.48),Math.max(g.a,1.48));
+  S.pitch=clamp(b,Math.min(g.b,-1.34),Math.max(g.b,1.34));
+  if((a!==S.yaw||b!==S.pitch)&&!g.notified){
+   g.notified=true;toast('진행 중인 재단을 마치면 뒷면까지 돌릴 수 있어요.')
+  }
+  g.lastDX=u;g.lastDY=v
  }
  function end(g){
   if(!g||S.turning!==g)return;
@@ -276,5 +308,5 @@ const Reverse=(()=>{
   }
   sheets.set(m,r);return r
  }
- return {begin,end,tick,settle,prewarm,rear,customImage:(id=S.customBack)=>designs.get(id),registerBack:(id,img)=>designs.set(id,img),bind,leave,sync,flip,set,rotate,ensure,prefix,controls,bindPanel,hit,target,all,loadImage}
+ return {begin,end,tick,settle,prewarm,rear,customImage:(id=S.customBack)=>designs.get(id),registerBack:(id,img)=>designs.set(id,img),bind,leave,sync,flip,set,rotate,fold,unfold,ensure,prefix,controls,bindPanel,hit,target,all,loadImage}
 })();

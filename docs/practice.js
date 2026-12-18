@@ -7,8 +7,38 @@ const Practice=(()=>{
  const part=id=>Assembly.all().find(l=>l.id===id);
  const op=(id,mode)=>part(id)?.ops?.some(o=>o.mode===mode);
  const allPieces=()=>Assembly.all().filter(l=>l.id!=='base');
+ const loop=[[277,155],[235,160],[211,177],[220,198],[233,215],[244,240],[246,266],[242,295],[228,330],[200,362],[199,379],[220,378],[254,368],[289,350],[318,328],[340,296],[352,262],[362,212],[359,187],[344,169],[320,159]];
+ function tuckedStrand(){
+  const hair=part('fringe'),face=part('cheeks');
+  if(!hair||!face||!hair.ops?.some(o=>o.mode==='tuck'&&o.region&&o.targetId===face.id))return false;
+  const m=S.sprite(hair);
+  // Check the selected, surviving centre curl, not just any new operation.
+  // A whole-piece selection leaves the neighboring curls tucked too.
+  const valid=hair.ops.some(o=>{
+   if(o.mode!=='tuck'||!o.region||o.targetId!==face.id)return false;
+   const {x,y,w,h,data}=o.region,alpha=new Uint8Array(w*h);Recut.decode(data,alpha,0,1);
+   const selected=(u,v)=>{
+    const i=Math.floor(u-m.x-x),j=Math.floor(v-m.y-y);
+    return i>=0&&j>=0&&i<w&&j<h&&alpha[i+j*w]>32&&Pieces.pick(m.tex,u-m.x,v-m.y)
+   };
+   return (selected(288,265)||selected(284,303)||selected(250,341))&&!selected(181,260)&&!selected(402,264)
+  });
+  return valid&&Depth.layout([face,hair]).sprites?.[1]?.tuckTargetId===face.id
+ }
+ const strandIcon='<svg viewBox="0 0 56 56" fill="none" stroke="#4c324c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
+  '<path d="M9 15Q26 2 41 13T46 43L34 36L37 20Q29 37 16 34Q21 27 9 15Z" fill="#9b639c"/>'+
+  '<path d="M13 11Q46 6 37 31Q32 46 12 49Q29 25 13 11Z" fill="#ed829e"/>'+
+  '<path d="M25 15Q37 26 24 40" stroke="#ffddba"/><path d="M17 16C21 42 1 47 9 52C18 57 44 42 41 25Q40 11 17 16Z" stroke-dasharray="2 4"/>'+
+  '<circle cx="17" cy="16" r="4" fill="#ffa453"/></svg>';
  const exercises={
+  strand:{
+   tool:'cross',art:strandIcon,label:'자유 영역 끼우기',brief:'가운데 앞머리 한 가닥만 뒤로 넣기',
+   task:'주황 점에서 시작해 점선을 따라 가운데 앞머리만 둘러 그리세요.',
+   result:'가운데 가닥만 뒤로 들어갔어요. 뒷면에서 모양을 확인해 보세요.',
+   cues:loop.map(([x,y])=>['fringe',x,y]),test:tuckedStrand
+  },
   cross:{
+   label:'빠른 끼우기',
    brief:'맞닿은 두 조각 끼우기',
    task:'위 청록색 종이에서 아래 주황색 종이까지 화살표를 따라 끌어 보세요.',
    result:'끼워졌어요. 뒷면으로 돌려 숨은 날개를 확인해 보세요.',
@@ -97,6 +127,7 @@ const Practice=(()=>{
   }
  };
  const english={
+  strand:['Start at the orange dot and trace the dotted loop around the middle lock.','The middle lock is tucked. Flip to the back to see its shape.'],
   cross:['Drag from the teal sheet down onto the orange one, following the arrow.','Interlocked! Flip to the back to see the hidden tab.'],
   restore:['Brush from the paper beside the eye into the hole.','The eye is back. Undo to compare the two shapes.'],
   cut:['Click the scarf around the fox’s neck to cut it out.','Scarf cut! Click it on the shelf to zoom in.'],
@@ -118,6 +149,9 @@ const Practice=(()=>{
  }
  English.add({
   '도구별 미니 연습':'Tool practice','연습용 조각으로 해 보세요. 끝내면 내 작업으로 돌아와요.':'Try sample pieces. Exit to return to your project.',
+  '자유 영역 끼우기':'Freeform tuck','가운데 앞머리 한 가닥만 뒤로 넣기':'Tuck just the middle lock of hair',
+  '보랏빛 앞머리':'Violet bangs','얼굴':'Face','빠른 끼우기':'Quick tuck',
+  '추가와 빼기로 다듬고 영역 끼우기를 누르세요.':'Refine with Add and Subtract, then press Tuck selection.',
   '맞닿은 두 조각 끼우기':'Join two cut edges','오려 낸 눈 되살리기':'Restore a cutout eye',
   '도구 연습':'Tool practice','연습 다시 하기':'Restart practice','연습 끝내기':'Exit practice',
   '연습 계속하기':'Resume practice','다른 도구 연습':'Practice another tool','연습 조각은 저장되지 않아요.':'Practice pieces are not saved.',
@@ -141,7 +175,7 @@ const Practice=(()=>{
    b.type='button';b.dataset.practice=item.id;b.disabled=!canStart;
    b.setAttribute('aria-label',title);
    if(lesson===item)b.setAttribute('aria-current','true');
-   b.innerHTML=toolArt[item.tool]+'<span><b>'+title+'</b>'+(item.brief?'<small>'+item.brief+'</small>':'')+'</span>'+(item.brief?icon('play'):'');
+   b.innerHTML=(item.art||toolArt[item.tool])+'<span><b>'+title+'</b>'+(item.brief?'<small>'+item.brief+'</small>':'')+'</span>'+(item.brief?icon('play'):'');
    b.onclick=()=>start(item);box.lastChild.append(b)
   }
   list.before(box)
@@ -171,6 +205,54 @@ const Practice=(()=>{
   ctx.globalAlpha=.92;ctx.strokeRect(47,59,458,212);ctx.strokeRect(541,293,154,346);
   return art
  }
+ // The two pieces come from distinct areas of one print. Once layered,
+ // the complete forehead is still underneath each independently cut lock.
+ const fringe='M76 470C14 434 10 315 40 253C44 122 164 23 309 34C447 29 562 135 544 286C578 365 553 433 494 487Q503 453 476 408C446 372 466 295 444 244Q439 296 359 314Q393 265 353 206C347 282 327 342 211 368C273 297 253 226 221 189Q226 265 145 308Q163 272 133 239C105 314 140 414 75 490Q79 471 76 470Z';
+ const cheeks='M95 343C95 210 156 186 288 186C438 186 485 240 485 343C511 325 541 351 527 387Q518 416 477 414C448 507 356 554 290 554C212 554 123 503 103 414Q64 416 53 384C40 353 66 327 95 343Z';
+ function portrait(){
+  const art=surface(1160,590),c=art.getContext('2d'),plum='#452a55',gold='#ffe5a1';
+  function ramp(y,v,stops){
+   const g=c.createLinearGradient(0,y,0,v);
+   stops.forEach((s,i)=>g.addColorStop(i/(stops.length-1),s));return g
+  }
+  function path(d,fill,line,width){
+   const p=new Path2D(d);
+   if(fill){c.fillStyle=fill;c.fill(p)}
+   if(line){c.lineWidth=width;c.strokeStyle=line;c.stroke(p)}
+  }
+  function oval(x,y,rx,ry,color){
+   c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fillStyle=color;c.fill()
+  }
+  c.lineCap=c.lineJoin='round';
+  c.fillStyle=ramp(38,465,['#5c397c','#b85ba1','#733b7f','#432d62']);c.fillRect(0,0,580,590);
+  c.save();c.clip(new Path2D(fringe));
+  path('M54 265Q38 138 194 63Q133 112 132 232Q116 316 81 469L48 510ZM332 35Q534 75 525 298C477 223 503 108 332 35','#49275377');
+  path('M171 98Q214 101 240 151C228 226 238 286 142 312Q215 240 171 98',ramp(142,288,['#c76baf','#e67d9e','#994882']));
+  path('M289 59C385 72 468 175 431 313L350 319Q385 266 329 213Z',ramp(124,319,['#ad5eac','#dc79a6','#803372']));
+  path('M147 84Q244 1 315 76C406 172 336 360 204 376C283 268 248 139 147 84',ramp(49,354,['#984994','#fe96a0','#e25d85','#a23e75']));
+  path('M214 76Q373 105 302 293C335 155 269 115 214 76M349 87Q422 149 402 246Q391 138 349 87M137 88Q57 150 63 262Q87 150 137 88','#fff3db63');
+  path('M191 133Q151 186 171 251M91 162Q40 245 71 374M458 146Q517 228 489 339M272 252Q273 309 237 347',null,'#602f674d',6);
+  path('M174 72C235 49 323 88 323 198M352 106Q379 148 371 188M442 116Q487 160 492 237M86 212Q76 254 83 305',null,'#ffbfba99',4);
+  path('M96 201C185 41 345 193 468 114M119 186C257 52 339 238 493 143',null,'#fff3b889',2.5);
+  path(fringe,null,plum,9);c.restore();
+  c.fillStyle=gold;for(const [x,y,r] of [[125,151,25],[157,130,8],[148,177,10],[198,92,7],[443,164,14],[105,186,6]])glint(c,x,y,r);
+  c.translate(580,0);c.fillStyle=ramp(195,550,['#fcad6b','#ffd896','#ffe5b7','#ffb774']);c.fillRect(0,0,580,590);
+  c.clip(new Path2D(cheeks));path(cheeks,null,'#a9594b',9);
+  for(const dir of [1,-1]){
+   c.save();c.translate(290,0);c.scale(dir,1);
+   oval(210,376,14,22,'#e88469');oval(135,446,38,17,'#f69e7a');
+   for(const x of [125,138,151])path('M'+x+' 441l-4 10',null,'#fdd3aa',4);
+   path('M64 339Q104 313 135 336',null,'#9f525e',8);
+   oval(100,390,33,38,plum);oval(100,391,26,31,ramp(360,424,['#301e4a','#436586','#46acbe']));
+   oval(95,382,17,24,'#30223d');oval(88,374,10,10,'#fffcec');oval(111,406,5,5,'#fffbda');
+   path('M64 379Q79 341 124 359L148 351L133 372Q111 345 64 379',plum);
+   c.restore()
+  }
+  path('M264 464Q290 485 316 464',null,'#994b4c',7);
+  path('M280 436Q288 431 294 436',null,'#d6795e',5);
+  c.fillStyle='#fff9db';glint(c,290,265,21);
+  return art
+ }
  const paper=(id,name)=>({id,part:id,name,x:0,y:0,gap:0,resin:0,hidden:false});
  function sample(item,art){
   const base={...paper('base','배경 카드'),fullBleed:true};
@@ -182,7 +264,15 @@ const Practice=(()=>{
    state.joint=(above||l).id;state.soloTool=item.tool
   }
   let design={...designs.fox,start:[],hero:'base',cuts:item.id==='cut'?designs.fox.cuts:LessonPattern};
-  if(item.id==='cross'){
+  if(item.id==='strand'){
+   const pieceOf=(id,name,outline,offset)=>{
+    const w=580,h=590,mask=surface(w,h);
+    mask.getContext('2d').fill(new Path2D(outline));
+    return {...paper(id,name),x:-offset,fragment:{x:offset,y:0,w,h,data:Recut.encode(Pieces.mapFor(mask).a)}}
+   };
+   design={w:art.width,h:art.height,start:[],cuts:[]};
+   onShelf(pieceOf('cheeks','얼굴',cheeks,580),pieceOf('fringe','보랏빛 앞머리',fringe,0))
+  }else if(item.id==='cross'){
    const rect=(id,name,x,y,w,h)=>({id,name,x,y,w,h,d:'M'+x+' '+y+'h'+w+'v'+h+'h-'+w+'Z'});
    const cuts=[rect('night','청록색 윗조각',36,48,480,234),rect('dawn','주황색 아랫조각',530,282,176,368)];
    design={w:art.width,h:art.height,start:[],cuts};
@@ -235,7 +325,7 @@ const Practice=(()=>{
   if(gesture||loading||!current)return;
   loading=true;
   try{
-   const art=item.id==='cross'?strips():current.src===designs.fox.src?S.art:await imageLoad(designs.fox.src);
+   const art=item.id==='strand'?portrait():item.id==='cross'?strips():current.src===designs.fox.src?S.art:await imageLoad(designs.fox.src);
    const {design,state}=sample(item,art);
    if(modal.open)hide();
    if(!original){original=remember();mount()}
@@ -246,10 +336,14 @@ const Practice=(()=>{
    sizes={...sizes,trim:12,restore:42,press:64,paint:10,resin:18};
    ink='#fff2d7';opacity=1;force=.74;spot=true;glue=2;resin=1;
    S.load(art,current);updateSnap();
-   byId('practiceName').innerHTML=toolArt[item.tool]+'<span>'+(item.label||tools[item.tool])+'</span>';
-   if(item.id==='cross')Interlock.reset();
+   byId('practiceName').innerHTML=(item.art||toolArt[item.tool])+'<span>'+(item.label||tools[item.tool])+'</span>';
+   if(item.tool==='cross')Interlock.reset(item.id!=='strand');
    restore(state);
-   if(item.id==='cross'||item.id==='bend'){BendTool.enter();render()}
+   if(item.tool==='cross'||item.id==='bend'){
+    BendTool.enter();
+    if(item.id==='strand')AreaTool.enter();
+    render()
+   }
    if(item.id==='side'){
     S.yaw=.22;S.pitch=-.9;S.request();
     if(byId('togglePanel').offsetWidth)main.classList.add('panel')
@@ -282,6 +376,7 @@ const Practice=(()=>{
   hint.classList.toggle('done',complete);
   hint.querySelector('b').innerHTML=complete?icon('check')+'완료':lesson.label||tools[lesson.tool];
   let msg=complete?lesson.result:lesson.task;
+  if(!complete&&lesson.id==='strand'&&AreaTool.pending())msg='추가와 빼기로 다듬고 영역 끼우기를 누르세요.';
   if(!complete&&lesson.id==='free'&&ShelfTrim.pending())msg='남길 부분을 고르고 재단 확정을 누르세요.';
   if(!complete&&lesson.tool!==tool&&!['frame','border'].includes(lesson.id))msg='선택한 연습 도구로 돌아가세요.';
   hint.querySelector('span').textContent=msg
@@ -289,7 +384,8 @@ const Practice=(()=>{
  // Project these marks through the current camera, even at a tilt. They are
  // never drawn on the paper texture, on the back, or into export images.
  function overlay(c){
-  if(!lesson?.cues||complete||gesture||tool!==lesson.tool||S.back||S.orbit||S.compare||S.stroke.length||ShelfTrim.picking())return;
+  const hair=lesson?.id==='strand';
+  if(!lesson?.cues||complete||(hair?AreaTool.pending():gesture)||tool!==lesson.tool||S.back||S.orbit||S.compare||S.stroke.length||ShelfTrim.picking())return;
   const points=[];
   for(const [id,x,y] of lesson.cues){
    const p=S.ports.get(id),m=S.viewSprites.get(id);if(!p||!m)return;
@@ -299,7 +395,13 @@ const Practice=(()=>{
   const [[x,y],end]=points;
   c.translate(x,y);c.lineCap='round';c.lineJoin='round';
   c.shadowColor='#153a38b0';c.shadowBlur=3*S.dpr;
-  if(end){
+  if(hair){
+   c.beginPath();
+   for(const [u,v] of points)c.lineTo(u-x,v-y);
+   c.closePath();
+   c.strokeStyle='#36243f70';c.lineWidth=3.5;c.stroke();
+   c.strokeStyle='#fff9df';c.lineWidth=2.2;c.setLineDash([4,5]);c.stroke();c.setLineDash([])
+  }else if(end){
    const dx=end[0]-x,dy=end[1]-y,len=Math.hypot(dx,dy);
    c.rotate(Math.atan2(dy,dx));
    if(len>24){

@@ -153,6 +153,7 @@ const RestorePaper=(()=>{
    const old=grid(src.w,src.h),next=grid(w,h);
    const offset=op=>({...op,points:op.points.map(([x,y])=>[x+dx,y+dy]),
     ...(op.refine?{refine:op.refine.map(offset)}:{}),
+    ...(op.region?{region:{...op.region,x:op.region.x+dx,y:op.region.y+dy}}:{}),
     ...(op.mask?{mask:pressure.has(op.mode)?pressureMask(op.mask,old,next,dx,dy):
      {...op.mask,x:op.mask.x+dx,y:op.mask.y+dy}}:{})});
    for(const key of ['ops','backOps','edgeStrokes','glaze'])if(l[key])l[key]=l[key].map(offset);
@@ -165,9 +166,70 @@ const RestorePaper=(()=>{
   const print=stock(l);
   if(!print)return null;
   const m=S.sprite(l),b=patch(m,print,points,radius,options);
-  if(!b)return null;
+  return b?deposit(l,m,b,options.tab):null
+ }
+ // Keep the exact user mask, including narrow channels, holes and multiple
+ // locks. A printable pixel can extend a cut only if a four-neighbour path
+ // inside the selection connects it to existing material.
+ function reachable(l,mask,alpha){
+  const src=stock(l);
+  if(!src)return null;
+  const {x,y,w,h}=mask,m=S.sprite(l),old=Pieces.mapFor(m.tex),ink=Pieces.mapFor(src.tex);
+  const ox=x+Math.round(m.x-src.x),oy=y+Math.round(m.y-src.y);
+  const added=new Uint8Array(w*h),queue=new Int32Array(w*h),dist=new Int32Array(w*h);
+  let n=0;
+  for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
+   if(!alpha[k])continue;
+   const u=x+i,v=y+j;
+   const prior=at(old,u,v);if(prior>=96)continue;
+   const target=Math.round(at(ink,i+ox,j+oy)*alpha[k]/255);
+   if(target<=prior)continue;
+   added[k]=target;
+   if(target<96)continue;
+   if(at(old,u-1,v)>=96||at(old,u+1,v)>=96||at(old,u,v-1)>=96||at(old,u,v+1)>=96){
+    dist[k]=1;queue[n++]=k
+   }
+  }
+  if(!n)return null;
+  function step(i,d){
+   if(added[i]>=96&&!dist[i]){dist[i]=d;queue[n++]=i}
+  }
+  for(let head=0;head<n;head++){
+   const k=queue[head],d=dist[k]+1;
+   if(k%w)step(k-1,d);
+   if(k%w!==w-1)step(k+1,d);
+   if(k>=w)step(k-w,d);
+   if(k+w<added.length)step(k+w,d)
+  }
+  return {x,y,w,h,dist,queue,n,added}
+ }
+ // Follow the connected paths back from actual contact. Keep paper across
+ // a gap but trim unreachable islands and excess around the receiver.
+ function extendArea(l,reach,has){
+  if(!reach)return null;
+  const {x,y,w,h,dist,queue,n,added}=reach;
+  let count=0;
+  for(let i=0;i<added.length;i++)if(!dist[i]&&added[i]>=96)added[i]=0;
+  for(let i=n-1;i>=0;i--){
+   const k=queue[i],u=k%w,d=dist[k];
+   if(has(x+u+.5,y+Math.floor(k/w)+.5)||
+     (u&&added[k-1]&&dist[k-1]>d)||(u!==w-1&&added[k+1]&&dist[k+1]>d)||
+     (k>=w&&added[k-w]&&dist[k-w]>d)||(k+w<added.length&&added[k+w]&&dist[k+w]>d))count++;
+   else added[k]=0
+  }
+  if(!count)return null;
+  // Preserve the antialias fringe alongside the retained paper. It cannot
+  // connect islands or make a translucent edge count as a landing.
+  for(let k=0;k<added.length;k++){
+   if(!added[k]||added[k]>=96)continue;
+   if(!(k%w&&added[k-1]>=96)&&!(k%w!==w-1&&added[k+1]>=96)&&
+     !(k>=w&&added[k-w]>=96)&&!(k+w<added.length&&added[k+w]>=96))added[k]=0
+  }
+  return deposit(l,S.sprite(l),{x,y,w,h,added,count},true)
+ }
+ function deposit(l,m,b,tab){
   const old=Pieces.mapFor(m.tex),source=Pieces.mapFor(m.source.tex);
-  const restore=new Uint8Array(b.added.length),remove=options.tab&&new Uint8Array(b.added.length);
+  const restore=new Uint8Array(b.added.length),remove=tab&&new Uint8Array(b.added.length);
   const hide=l.ops?.some(op=>op.mode==='paint'||op.mode==='erasePart')&&new Uint8Array(b.added.length);
   let dx=0,dy=0,right=old.w,bottom=old.h,grow=false;
   for(let j=0,k=0;j<b.h;j++)for(let i=0;i<b.w;i++,k++){
@@ -193,5 +255,5 @@ const RestorePaper=(()=>{
   if(ops.some(op=>cuts.has(op.mode)))ops.push({mode:'restore',points:[],radius:1,mask:mask(restore)});
   return {dx,dy,count:b.count,...(remove?{mask:mask(remove)}:{})}
  }
- return Object.freeze({apply,stock})
+ return Object.freeze({apply,stock,reachable,extendArea})
 })();

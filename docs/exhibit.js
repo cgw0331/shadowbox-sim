@@ -307,19 +307,17 @@ const Exhibit=(()=>{
    rearTarget:null,rearLight:false,pointer:[0,0],fall:null,stableTurn:true
   });
   const plain={width:S.w>S.h?2048:1536,height:S.w>S.h?1536:2048};
-  const initial=S.yaw+(S.back?Math.PI:0),tilt=S.pitch;
-  let angle=initial,pitch=tilt,zoom=1,panX=0,panY=0;
-  let mat=null,print=null,dirty=true,draft=false,raf=null,closed=false;
+  const initial=Reverse.unfold(S);
+  let {turn:angle,pitch,roll}=initial;
+  let zoom=1,panX=0,panY=0;
+  let mat=null,print=null,printRoll=0,dirty=true,draft=false,raf=null,closed=false;
   const fingers=new Map();
   const live=()=>!closed&&pane.isConnected&&modal.open;
   const control=id=>viewer.querySelector('#'+id);
   const less=control('printLess'),more=control('printMore'),pct=control('printPercent');
   function pose(turn,quick){
-   // A continuous global turn folds into one of two local paper faces.
-   const half=Math.floor((turn+Math.PI/2)/Math.PI);
-   camera.back=!!(half&1);
-   camera.yaw=clamp(turn-half*Math.PI,-Math.PI/2+.0008,Math.PI/2-.0008);
-   camera.pitch=pitch;camera.turning=quick?{preview:true}:null;
+   Object.assign(camera,Reverse.fold(turn,pitch,roll));
+   camera.turning=quick?{preview:true}:null;
   }
   function renderModel(canvas,dpr){
    const ctx=canvas.getContext('2d'),{width,height}=size();
@@ -330,6 +328,7 @@ const Exhibit=(()=>{
   }
   function project(quick){
    pose(angle,quick);
+   printRoll=camera.roll;
    const dpr=quick ? .375 : 1;
    const {width,height}=size(),w=Math.round(width*dpr),h=Math.round(height*dpr);
    if(!print||print.width!==w||print.height!==h)print=surface(w,h);
@@ -339,10 +338,17 @@ const Exhibit=(()=>{
   function size(){
    return {width:mat?.width||plain.width,height:mat?.height||plain.height}
   }
-  function composite(ctx,model){
+  function composite(ctx,model,spin){
    const {width:W,height:H}=size(),{width,height}=ctx.canvas;
    ctx.resetTransform();ctx.clearRect(0,0,width,height);
    ctx.setTransform(width/W*zoom,0,0,height/H*zoom,width*((1-zoom)/2+panX),height*((1-zoom)/2+panY));
+   // Roll the paper and both sides of its housing as a single unit. A
+   // vertical half-turn reverses both axes without changing the crop.
+   if(spin){
+    const co=Math.abs(Math.cos(spin)),si=Math.abs(Math.sin(spin));
+    const fit=Math.min(W/(W*co+H*si),H/(W*si+H*co));
+    ctx.translate(W/2,H/2);ctx.rotate(spin);ctx.scale(fit,fit);ctx.translate(-W/2,-H/2)
+   }
    ctx.drawImage(model,0,0,W,H);
    ctx.resetTransform()
   }
@@ -356,7 +362,7 @@ const Exhibit=(()=>{
    pose(angle+progress*TAU,true);
    camera.turning.exporting=true;
    renderModel(raw,dpr);
-   composite(result.getContext('2d'),raw);
+   composite(result.getContext('2d'),raw,camera.roll);
    raw.width=raw.height=1;
    return result
   }
@@ -370,7 +376,7 @@ const Exhibit=(()=>{
     image.width=width;image.height=height;
     pane.style.setProperty('--photoRatio',String(W/H))
    }
-   composite(out,print);
+   composite(out,print,printRoll);
    less.disabled=zoom<=1;more.disabled=zoom>=4;
    const value=Math.round(zoom*100)+'%';
    if(value!==pct.textContent)pct.textContent=value;
@@ -385,7 +391,11 @@ const Exhibit=(()=>{
    draw(false);return image
   }
   function turn(dx,dy){
-   angle+=dx;pitch=clamp(pitch+dy,-1.34,1.34);dirty=true;request()
+   angle+=dx;pitch+=dy;dirty=true;request()
+  }
+  function orbit(dx,dy,sx,sy){
+   const c=Math.cos(roll),s=Math.sin(roll);
+   turn((dx*c+dy*s)*sx,(dx*s-dy*c)*sy)
   }
   function translate(dx,dy){
    const limit=(zoom-1)/2;
@@ -397,7 +407,8 @@ const Exhibit=(()=>{
    translate((1-ratio)*(x-panX),(1-ratio)*(y-panY))
   }
   function reset(front=false){
-   angle=front?0:initial;pitch=front?0:tilt;dirty=true;zoomTo(1)
+   angle=front?0:initial.turn;pitch=front?0:initial.pitch;roll=front?0:initial.roll;
+   dirty=true;zoomTo(1)
   }
   less.onclick=()=>zoomTo(zoom/1.2);more.onclick=()=>zoomTo(zoom*1.2);
   pct.onclick=()=>zoomTo(1);
@@ -415,7 +426,7 @@ const Exhibit=(()=>{
    else{
     const pair={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
     if(!pair)return;
-    if(e.shiftKey)translate(pair[0]*.05,pair[1]*.05);else turn(pair[0]*step,-pair[1]*step)
+    if(e.shiftKey)translate(pair[0]*.05,pair[1]*.05);else orbit(...pair,step,step)
    }
    e.preventDefault()
   };
@@ -444,7 +455,7 @@ const Exhibit=(()=>{
     zoomTo(zoom*ratio,((prev.x+other.x)/2-r.left)/r.width-.5,((prev.y+other.y)/2-r.top)/r.height-.5);
     translate(dx/2/r.width,dy/2/r.height)
    }else if(prev.pan)translate(dx/r.width,dy/r.height);
-   else turn(dx*3.5/Math.max(240,pane.clientWidth),-dy*2.7/Math.max(240,pane.clientHeight));
+   else orbit(dx,dy,3.5/Math.max(240,pane.clientWidth),2.7/Math.max(240,pane.clientHeight));
    prev.x=e.clientX;prev.y=e.clientY
   };
   pane.onpointerup=pane.onpointercancel=pane.onlostpointercapture=e=>{

@@ -61,24 +61,112 @@ const Tuck=(()=>{
   }
   return {u,v,weight}
  }
- function deform(s,offset,target,corrections,insert=false){
+ // Area tucks use the actual paper stencil, not an oriented rectangle.
+ // Contacts are constrained all the way through the receiving lip. Ease
+ // back from them only through selected paper, and let an unsupported lip
+ // settle on the free side without lifting a neighbouring strand.
+ function areaLanding(item,lower,op){
+  const m=op.region,a=pixels(m),ox=item.x-lower.x,oy=item.y-lower.y;
+  const [bx,by]=op.points[1],fade=op.feather??12;
+  const halo=Math.ceil(fade),x0=Math.max(Math.floor(m.x)-halo,Math.min(0,Math.floor(-ox)));
+  const y0=Math.max(Math.floor(m.y)-halo,Math.min(0,Math.floor(-oy)));
+  const w=Math.ceil(m.x+m.w)+halo-x0,h=Math.ceil(m.y+m.h)+halo-y0;
+  if(w<=0||h<=0)return null;
+  const kind=new Uint8Array(w*h),distance=new Float32Array(w*h);
+  let best=Infinity,u,v;
+  // Bit 1 follows the chosen sheet. Bit 2 follows the other sheet.
+  // Only points at actual contact share both bits and seed both ramps.
+  for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
+   const x=x0+i+.5,y=y0+j+.5,p=Math.floor(x-m.x),q=Math.floor(y-m.y);
+   const upper=item.has(x,y),below=lower.has(x+ox,y+oy);
+   if(upper&&p>=0&&p<m.w&&q>=0&&q<m.h&&a[q*m.w+p]>=96){
+    if(below){
+     kind[k]=3;
+     const d=(x-bx)**2+(y-by)**2;
+     if(d<best){best=d;u=x+ox;v=y+oy}
+     continue
+    }
+    kind[k]=1
+   }else if(!upper&&below)kind[k]=2;
+   distance[k]=fade+1
+  }
+  if(!Number.isFinite(best))return null;
+  if(fade){
+   // Shortest paths in print pixels. A cut or a hole interrupts a ramp;
+   // neighbouring strands cannot communicate across transparent air.
+   for(const step of [1,-1]){
+    const row=step*w;
+    for(let j=0,k=step>0?0:w*h-1;j<h;j++)for(let i=0;i<w;i++,k+=step){
+     const bit=kind[k];
+     if(!bit||bit===3)continue;
+     let d=distance[k];
+     if(i&&(kind[k-step]&bit))d=Math.min(d,distance[k-step]+1);
+     if(j){
+      if(kind[k-row]&bit)d=Math.min(d,distance[k-row]+1);
+      if(i&&(kind[k-row-step]&bit))d=Math.min(d,distance[k-row-step]+Math.SQRT2);
+      if(i+1<w&&(kind[k-row+step]&bit))d=Math.min(d,distance[k-row+step]+Math.SQRT2)
+     }
+     distance[k]=d
+    }
+   }
+  }
+  // Pin every vertex incident to a selected contact. Sampling just the
+  // nearest texel would miss narrow tips between two mesh rows.
+  function weight(x,y,pad,f){
+   x-=x0+.5;y-=y0+.5;
+   const rx=(f?.dx||1)-1e-5,ry=(f?.dy||1)-1e-5,bit=pad?2:1;
+   const left=Math.max(0,Math.ceil(x-rx)),right=Math.min(w-1,Math.floor(x+rx));
+   const top=Math.max(0,Math.ceil(y-ry)),bottom=Math.min(h-1,Math.floor(y+ry));
+   let d=fade+1;
+   for(let j=top;j<=bottom;j++)for(let i=left,k=j*w+i;i<=right;i++,k++){
+    if(kind[k]&bit){
+     if(!distance[k])return 1;
+     if(distance[k]<d)d=distance[k]
+    }
+   }
+   return d<fade?1-smooth(d/fade):0
+  }
+  return {u,v,weight,...areaClips(m,a,ox,oy,item.has)}
+ }
+ // A mesh vertex belongs to adjacent texels on both sides of a cut.
+ // Keep the exact print stencil, without retaining the distance field.
+ function areaClips(m,a,ox,oy,has){
+  const chosen=(x,y)=>{
+   const i=Math.floor(x-m.x),j=Math.floor(y-m.y);
+   return i>=0&&i<m.w&&j>=0&&j<m.h&&a[j*m.w+i]>=96
+  };
+  return {chosen,receiving:(x,y)=>!has(x-ox,y-oy)||chosen(x-ox,y-oy)}
+ }
+ function deform(s,offset,target,corrections,insert=false,clip=null){
   const m=s.m,f=m.field||EdgeField.build(m.tex);
   const {cols,rows,dx,dy}=f,top=f.top.slice(),curl=f.curl?.slice()||new Float32Array(top.length);
   const patch=corrections?.(s,f),tucked=insert?(f.tucked?.slice()||new Uint8Array(top.length)):null;
+  // Preserve earlier bends outside the new mask. Unrestricted tucks
+  // applied later still participate in ordinary 3D depth comparisons.
+  let stencil=f.stencil;
+  if(clip){
+   stencil={test:[...(stencil?.test||[]),clip],base:stencil?.base||{curl:f.curl,tucked:f.tucked}}
+  }else if(stencil){
+   stencil={test:stencil.test,base:{curl:stencil.base.curl?.slice()||new Float32Array(top.length),
+    tucked:stencil.base.tucked?.slice()||new Uint8Array(top.length)}}
+  }
   let lo=0,hi=0,changed=false;
   for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++,k++){
    const z=offset(i*dx,j*dy,top[k],k,f,patch?.[k],tucked);
    if(z){curl[k]+=z;top[k]+=z;changed=true}
+   if(stencil&&!clip&&(z||(tucked?.[k]&&!f.tucked?.[k]))){
+    stencil.base.curl[k]=curl[k];stencil.base.tucked[k]=tucked?.[k]||0
+   }
    if(top[k]<lo)lo=top[k];if(top[k]>hi)hi=top[k]
   }
   if(!changed&&!insert)return m;
-  return {...m,field:{...f,top,curl,...(tucked?{tucked}:{}),uncompressed:f.uncompressed||f},range:[lo,hi],front:null,bleedView:null,
+  return {...m,field:{...f,top,curl,stencil,...(tucked?{tucked}:{}),uncompressed:f.uncompressed||f},range:[lo,hi],front:null,bleedView:null,
    ...(target?{tuckTarget:target.name,tuckTargetId:target.id}:{})}
  }
  // Paint the fraction of a crossing, never a fixed z offset. A new contact
  // solution can then replay the strokes at any paper thickness or tape gap.
  // Both grids evaluate the same strokes in the upper piece's coordinates.
- function paint(s,f,item,lower,strokes,weight){
+ function paint(s,f,item,lower,strokes,weight,region){
   const {cols,rows,dx,dy}=f,n=cols*rows;
   const ox=s.x-item.x,oy=s.y-item.y,receiver=s===lower;
   const patch=new Float32Array(n).fill(-1),mask=new Float32Array(n),touched=new Int32Array(n);
@@ -119,7 +207,9 @@ const Tuck=(()=>{
     const k=touched[j],alpha=mask[k],x=(k%cols)*dx+ox,y=Math.floor(k/cols)*dy+oy;
     mask[k]=0;
     if(!covers(item,x,y)||!covers(lower,x+item.x-lower.x,y+item.y-lower.y))continue;
-    const prior=patch[k]<0?weight(x,y,receiver ? .26 : 0):patch[k];
+    const initial=weight(x,y,receiver ? .26 : 0,f);
+    if(region&&!initial)continue;
+    const prior=patch[k]<0?initial:patch[k];
     patch[k]=prior+alpha*((under?1:0)-prior)
    }
   }
@@ -127,14 +217,14 @@ const Tuck=(()=>{
  }
  function apply(item,op,levels,candidates,update,visible){
   const [[ax,ay],[bx,by]]=op.points,len=Math.hypot(bx-ax,by-ay);
-  if(len<1||!candidates.length)return;
-  const dx=(bx-ax)/len,dy=(by-ay)/len,r=op.radius,slack=op.height;
+  if((len<1&&!op.region)||!candidates.length)return;
+  const dx=(bx-ax)/(len||1),dy=(by-ay)/(len||1),r=op.radius,slack=op.height;
   // Prefer material directly underneath the end grip. Search the trailing
   // half of the stroke for a contact if its very tip overhangs the edge.
   const chosen=op.targetId&&candidates.find(p=>p.l.id===op.targetId&&p.l.id!=='base');
   // A selected piece may move away or rise above the strand. Do not
   // silently substitute another sheet while the selected one still exists.
-  if(op.targetId&&!chosen&&(op.mask||visible?.has(op.targetId)))return;
+  if(op.targetId&&!chosen&&(op.mask||op.region||visible?.has(op.targetId)))return;
   const recipients=chosen?[chosen]:candidates;
   let lower=null,U,V;
   function find(x,y){
@@ -149,7 +239,10 @@ const Tuck=(()=>{
    }
    return lower
   }
-  const tab=op.mask&&chosen&&landing(item,chosen,op.mask,ax,ay,dx,dy,len);
+  const tab=op.region?chosen&&areaLanding(item,chosen,op):
+   op.mask&&chosen&&landing(item,chosen,op.mask,ax,ay,dx,dy,len);
+  // An edited-away selection must not fall back to a rectangular tuck.
+  if(op.region&&!tab)return;
   if(tab){lower=chosen;U=tab.u;V=tab.v}
   else for(const along of [1,.94,.85,.75,.65,.55]){
    for(const side of [0,-.18,.18,-.44,.44])
@@ -186,7 +279,8 @@ const Tuck=(()=>{
    return z
   }
   // Flat shoulders and a rounded tip, with zero displacement behind the pivot.
-  function weight(x,y,pad){
+  function weight(x,y,pad,f){
+   if(op.region)return tab.weight(x,y,pad,f);
    const along=(x-ax)*dx+(y-ay)*dy;
    if(along<=0)return 0;
    const side=(y-ay)*dx-(x-ax)*dy;
@@ -194,13 +288,13 @@ const Tuck=(()=>{
    const w=Math.hypot(side,Math.max(0,along-len)*1.35)/r;
    return (1-smooth((w-.47-pad)/.53))*smooth((along/len-.10)/(.78-pad))
   }
-  const corrections=op.refine?.length?(s,f)=>paint(s,f,item,lower,op.refine,weight):null;
+  const corrections=op.refine?.length?(s,f)=>paint(s,f,item,lower,op.refine,weight,op.region):null;
   // If the recipient sits directly on the board, locally lever it up by
   // just the missing clearance. Never push a tip through the backing card.
   let lifted=false,edge=z1-lower.drop(U,V);
   if(underneath.length){
    const lift=(x,y,z,k,f,patch)=>{
-    const u=x-x0,v=y-y0,w=patch>=0?patch:weight(u,v,.26);
+    const u=x-x0,v=y-y0,w=patch>=0?patch:weight(u,v,.26,f);
     if(!w)return 0;
     const support=floor(x+lower.x,y+lower.y);
     if(!Number.isFinite(support))return 0;
@@ -210,13 +304,13 @@ const Tuck=(()=>{
    // An overhang follows the original contact height. Edits inside
    // overlap should not pull the hanging part along with them.
    if(corrections)edge+=lift(U,V);
-   const receiver=deform(lower,lift,null,corrections);
+   const receiver=deform(lower,lift,null,corrections,false,tab?.receiving);
    lifted=receiver!==lower.m;
    update(lower,receiver);
    if(!corrections)edge=z1-lower.drop(U,V)
   }
   const result=deform(item,(x,y,z,k,f,patch,tucked)=>{
-   const w=patch>=0?patch:weight(x,y,0);
+   const w=patch>=0?patch:weight(x,y,0,f);
    if(!w&&!(tab&&patch>=0))return 0;
    // Continue the local edge height into the approach instead of jumping
    // from the far tip's level to the near side of an embossed lip.
@@ -235,7 +329,7 @@ const Tuck=(()=>{
     return (1-w)*over+w*(depth-z0-z)
    }
    return w*Math.min(0,depth-z0-z)
-  },lower.l,corrections,!!tab);
+  },lower.l,corrections,!!tab,tab?.chosen);
   // With coplanar sheets and no spare clearance, the entire displacement
   // can come from the receiver. Keep the crossing active in previews too.
   update(item,lifted&&result===item.m?{...result,tuckTarget:lower.l.name,tuckTargetId:lower.l.id}:result)

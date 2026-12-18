@@ -13,6 +13,7 @@ const MatFrame = (() => {
       for(const op of layer[key]||[]){
         for(const point of op.points){point[0]+=delta;point[1]+=delta}
         for(const stroke of op.refine||[])for(const point of stroke.points){point[0]+=delta;point[1]+=delta}
+        if(op.region){op.region.x+=delta;op.region.y+=delta}
         if(op.mask){op.mask.x+=delta;op.mask.y+=delta}
       }
     }

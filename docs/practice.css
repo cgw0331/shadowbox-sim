@@ -15,6 +15,8 @@
  background:#dfefe6;border-color:#c0decc;margin-bottom:2px
 }
 #practiceMenu button:has(small) b{font-size:16px}
+#practiceMenu button[data-practice=strand]{grid-column:1/-1;background:#f5e9f1;border-color:#e4cddc;color:#643659}
+#practiceMenu button[data-practice=strand] small{color:#78516f}
 #practiceMenu button:has(small) span{flex:1}
 #practiceMenu button:has(small) svg:first-child{width:41px;height:41px}
 #practiceMenu button:has(small) svg:last-child{width:16px;height:16px;color:#3f7664}

@@ -21,7 +21,13 @@ toolArt.cross=`<svg viewBox="0 0 56 56" width="56" height="56" fill="none" strok
 const BendTool=(()=>{
  const cross=()=>tool==='cross',active=()=>tool==='bend'||cross();
  const directional=op=>op?.mode==='bend'&&op.points.length===2;
- const pins=l=>l?.ops?.filter(o=>o.mode===(cross()?'tuck':'bend'))||[];
+ const area=()=>typeof AreaTool!=='undefined'&&AreaTool.active();
+ const pins=l=>l?.ops?.filter(o=>cross()?o.mode==='tuck'&&!!o.region===area():o.mode==='bend')||[];
+ function pickArea(l){
+  if(S.solo)S.joint=l.id;
+  else{const owner=Assembly.owner(l);selected=owner.id;member=l===owner?null:l.id}
+  if(S.back){S.rearTarget=l.id;keepStack()}
+ }
  const folds=new WeakMap(),directions=new WeakMap(),recipients=new WeakMap();
  const selectedPin=new WeakMap(),presets=new WeakMap();
  let lastPin=null;
@@ -50,17 +56,21 @@ const BendTool=(()=>{
   S.rearTogether=true
  }
  function resumeAfterPractice(){
-  const saved={lastPin,moving,show,member,axis,refine,brush},resumeBrush=RepairBrush.resumeAfterPractice();
-  return ()=>{({lastPin,moving,show,member,axis,refine,brush}=saved);resumeBrush()}
+  const saved={lastPin,moving,show,member,axis,refine,brush},resumeBrush=RepairBrush.resumeAfterPractice(),resumeArea=AreaTool.suspend();
+  return ()=>{({lastPin,moving,show,member,axis,refine,brush}=saved);resumeBrush();resumeArea()}
  }
  function selectLayer(){member=null;S.bendHover=null;moving=false;show=true;refine=null}
  function enter(){
+  if(typeof AreaTool!=='undefined')AreaTool.leave();
   const child=!S.solo&&cur()?.attached?.find(p=>p.id===member&&!p.hidden);
   selectLayer();
   if(child)member=child.id;
   if(S.back&&!S.rearTarget&&valid(cur()))S.rearTarget=cur().id;
   axis=!cross()&&directional(pins(target()).at(-1));
-  if(cross()){S.targetSpread=S.explode=0;keepStack()}
+  if(cross()){
+   S.targetSpread=S.explode=0;keepStack();
+   if(typeof AreaTool!=='undefined'&&target()?.ops?.filter(o=>o.mode==='tuck').at(-1)?.region)AreaTool.enter()
+  }
  }
  function chosen(l){
   const list=pins(l);
@@ -79,6 +89,7 @@ const BendTool=(()=>{
   return map.get(l)
  }
  function hint(){
+  if(area())return AreaTool.hint();
   if(!show)return '점 표시를 켜면 다시 조절할 수 있어요';
   if(cross()){
    if(refine)return refine==='under'?'겹친 곳을 문질러 뒤로 더 넣으세요':'겹친 곳을 문질러 앞으로 꺼내세요';
@@ -91,22 +102,29 @@ const BendTool=(()=>{
  function toolbar(){
   const l=target(),side=Math.abs(S.yaw)>.65||Math.abs(S.pitch)>.65,allow=valid(l)&&!!chosen(l);
   const tools=cross()?
-    toggle('crossPlace','끼우기',!refine&&show,icon('layers'))+
+    toggle('crossPlace','빠른 끼움',!area()&&!refine&&show,icon('layers'))+
+    toggle('crossArea','자유 영역',area(),icon('pen'))+
+    (area()?AreaTool.toolbar():
     '<span class="refineLabel">다듬기</span>'+
     toggle('crossUnder','뒤로',refine==='under'&&show,icon('down'),'뒤로 더 넣기',!allow)+
-    toggle('crossOver','앞으로',refine==='over'&&show,icon('up'),'앞으로 꺼내기',!allow):
+    toggle('crossOver','앞으로',refine==='over'&&show,icon('up'),'앞으로 꺼내기',!allow)):
     toggle('bendLift','따라 휘기',!axis&&!moving&&show,'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15Q10 15 10 7Q10 15 18 15M7 6l3-3 3 3"/></svg>')+
     toggle('bendAxis','축으로 휘기',axis&&!moving&&show,'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3v14M2 14h4Q14 14 17 4m-4 1 4-1 1 4"/></svg>')+
     toggle('bendMove','점 이동',moving&&show,icon('center'));
   return tools+'<button id="bendSide" aria-label="'+(side?'정면 보기':'옆에서 보기')+'">'+icon('turn')+'<span>'+(side?'정면 보기':'옆에서 보기')+'</span></button>'+
-    toggle('bendShow','',!show,icon(show?'eye':'hidden'),show?'점 숨기기':'점 표시')+
+    toggle('bendShow','',!show,icon(show?'eye':'hidden'),area()?(show?'영역 숨기기':'영역 표시'):show?'점 숨기기':'점 표시')+
     '<button id="tune" aria-label="'+(cross()?'끼워 맞춤 설정':'구부리기 설정')+'">'+icon('tune')+'</button>'
  }
  function bind(){
   function set(mode){
    if(gesture)return;
    if(mode==='show')show=!show;
+   else if(mode==='area'){
+    show=true;refine=null;moving=false;
+    if(!area())AreaTool.enter()
+   }
    else{
+    if(area())AreaTool.leave();
     show=true;moving=mode==='move';
     if(!cross()&&!moving)axis=mode==='axis';
     refine=mode==='under'||mode==='over'?mode:null
@@ -114,6 +132,8 @@ const BendTool=(()=>{
    keepStack();clearHover();renderProperties();renderContext();S.request();sound()
   }
   action('bendLift',()=>set('lift'));action('bendMove',()=>set('move'));action('bendAxis',()=>set('axis'));
+  action('crossArea',()=>set('area'));
+  if(area())AreaTool.bind();
   action('crossPlace',()=>set('place'));action('crossUnder',()=>set('under'));action('crossOver',()=>set('over'));
   action('bendShow',()=>set('show'));
   action('bendSide',()=>{
@@ -175,7 +195,7 @@ const BendTool=(()=>{
   if(gesture||!valid(l)||(!all&&!op)||cross()&&refine)return;
   const kinds=cross()?['tuck']:['curl','bend'];
   edit(()=>{
-   if(cross())Interlock.remove(l,all?pins(l):[op]);
+   if(cross())Interlock.remove(l,all?l.ops.filter(o=>o.mode==='tuck'):[op]);
    l.ops=(l.ops||[]).filter(o=>all?!kinds.includes(o.mode):o!==op);
    if(all&&!cross()&&l.fragment?.relief?.flex){
     l.fragment={...l.fragment,relief:{...l.fragment.relief}};delete l.fragment.relief.flex
@@ -218,11 +238,12 @@ const BendTool=(()=>{
  }
  function panel(box){
   keepStack();sliderLayer=null;
+  if(area()){AreaTool.panel(box);return}
   const tuck=cross(),l=target(),editable=valid(l),op=editable&&chosen(l);
   if(!tuck||!op)refine=null;
   const points=pins(l),hasAny=editable&&(tuck?points.length:l.fragment?.relief?.flex||l.ops?.some(o=>['curl','bend'].includes(o.mode)));
   const text=!editable?(S.back?'위 목록에서 조각을 골라 주세요.':'레이어나 선반에서 조각을 고르거나 작업대 위의 조각을 눌러 보세요.'):
-    tuck?refine?'겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 끼우기로 돌아가면 점을 옮길 수 있어요.':
+    tuck?refine?'겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 빠른 끼움으로 돌아가면 점을 옮길 수 있어요.':
     op?.mask?'파란 점으로 길이를 바꾸고 폭으로 너비를 조절하세요. 끼움을 풀면 복원한 날개만 사라져요.':
     op?'주황색은 고정점, 파란색은 뒤로 보낼 끝이에요. 위쪽 다듬기에서 경계를 칠해 보세요.':'윗조각 안에서 아랫조각까지 끌어 보세요. 끝이 닿지 않으면 원본에서 날개를 복원해요.':
     moving?'옮길 점을 끌어서 원하는 위치에 놓으세요':
@@ -385,16 +406,18 @@ const BendTool=(()=>{
   return null
  }
  function hover(x,y,hit,shift){
+  if(area()&&show){AreaTool.hover(x,y);return}
   const found=show&&Math.abs(Math.cos(S.yaw)*Math.cos(S.pitch))>.045&&locate(x,y,hit,shift);
   canvas.style.cursor=!show?'default':!found?'default':found.kind==='radius'?'nwse-resize':found.kind==='refine'?'crosshair':found.kind==='move'||(found.kind==='tuck'||found.kind==='axis')&&found.op?'move':found.op?'ns-resize':'crosshair';
   S.bendHover=found?.point?{l:found.l,point:found.point,shift}:null;
   S.request()
  }
- function begin(g,x,y,hit,shift){
+ function begin(g,x,y,hit,shift,alt=false){
   if(!show){gesture=null;show=true;renderContext();S.request();return}
   if(Math.abs(Math.cos(S.yaw)*Math.cos(S.pitch))<.045){
    gesture=null;toast('면이 보이게 조금만 돌려 주세요.');return
   }
+  if(area()){AreaTool.begin(g,x,y,hit,shift,alt);return}
   const picked=locate(x,y,hit,shift);
   if(!picked){
    gesture=null;toast(moving||shift?'옮길 점을 잡고 끌어 주세요.':'구부릴 조각 위를 눌러 주세요.');return
@@ -436,6 +459,7 @@ const BendTool=(()=>{
   renderProperties();S.request()
  }
  function extend(g,x,y){
+  if(g.kind==='area'){AreaTool.extend(g,x,y);return}
   const {op,l,kind,grip,origin}=g,dx=x-g.x,dy=y-g.y;
   if(kind==='refine'){
    const p=S.pixel(x,y,l),list=g.stroke.points,prev=list.at(-1);
@@ -515,6 +539,7 @@ const BendTool=(()=>{
   return false
  }
  function end(g,x,y){
+  if(g.kind==='area'){AreaTool.end(g,x,y);return}
   extend(g,x,y);
   const {op,l,origin}=g;
   if(g.kind==='refine'){
@@ -555,6 +580,7 @@ const BendTool=(()=>{
  }
  function overlay(c){
   if(!show||S.orbit||S.auto||S.turning||S.flipping||S.rawPaper)return;
+  if(area()){AreaTool.overlay(c);return}
   const l=target(),op=valid(l)&&chosen(l),proj=op&&projection(l);
   const preview=S.bendHover;
   const tuck=cross(),draft=gesture?.l===l?gesture.draft:null;
@@ -692,7 +718,7 @@ const BendTool=(()=>{
   }
   c.restore()
  }
- return {active,adjusting,selectLayer,resumeAfterPractice,enter,toolbar,bind,hint,panel,begin,extend,end,remove,hover,overlay,brushSize}
+ return {target,chosen,remember,valid,pickArea,lowerPieces,projection,active,adjusting,selectLayer,resumeAfterPractice,enter,toolbar,bind,hint,panel,begin,extend,end,remove,hover,overlay,brushSize}
 })();
 
 English.add({
@@ -716,7 +742,7 @@ English.add({
  '고정할 곳에서 들어 올릴 끝까지 드래그하세요.':'Drag from the pivot to the tip you want to lift.',
  '고정할 곳에서 들어 올릴 끝까지 드래그 · 끝점으로 높이 조절':'Drag from pivot to tip · Drag the tip vertically to lift',
  '종이를 위아래로 끌면 연결된 부분도 따라 휘어요':'Drag up or down to bend the connected paper',
- '겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 끼우기로 돌아가면 점을 옮길 수 있어요.':'Only the overlap changes. Resize with [ ]. Return to Insert to move the handles.',
+ '겹친 부분만 바뀌어요. [ ] 키로 붓 크기를 바꾸고 빠른 끼움으로 돌아가면 점을 옮길 수 있어요.':'Only the overlap changes. Resize with [ ]. Return to Quick tuck to move the handles.',
  '주황색은 고정점, 파란색은 뒤로 보낼 끝이에요. 위쪽 다듬기에서 경계를 칠해 보세요.':'Orange marks the pivot and blue marks the tucked tip. Use Behind or In front to adjust the seam.',
  '윗조각 안에서 아랫조각까지 끌어 보세요. 끝이 닿지 않으면 원본에서 날개를 복원해요.':'Drag from inside the upper piece onto the lower one. Missing tabs are restored from the print.',
  '고정할 곳에서 끝까지 그으세요. 주황색 점은 축을 옮기고 끝점은 높이를 바꿔요.':'Drag from pivot to tip. Move the orange point to shift the hinge. Drag the tip up or down for height.',

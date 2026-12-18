@@ -119,7 +119,7 @@ const ProjectFile=(()=>{
    check(Array.isArray(ops));operations+=ops.length;check(operations<=30000);
    for(const op of ops){
     record(op,type==='refine'?'points radius under':type==='edgeStrokes'?'points radius color opacity':type==='glaze'?'points radius kind':op.mode==='curl'?'mode points radius rise tip':
-     op.mode==='bend'?'mode points radius height flex':op.mode==='tuck'?'mode points radius height targetId refine mask linked':'mode points radius force color opacity instant sculpt auto all mask face soft');
+     op.mode==='bend'?'mode points radius height flex':op.mode==='tuck'?'mode points radius height targetId refine mask linked region feather':'mode points radius force color opacity instant sculpt auto all mask face soft');
     if(type==='refine'){
      check(typeof op.under==='boolean')
     }else if(type==='edgeStrokes'){
@@ -135,6 +135,11 @@ const ProjectFile=(()=>{
       // A named receiver may be on the shelf while its upper sheet is edited.
       if('targetId' in op)id(op.targetId);
       if('linked' in op)check(op.linked===true&&!!op.targetId);
+      if('region' in op){
+       check(!!op.targetId&&op.linked===true);
+       mask(op.region,false);check(Number.isInteger(op.region.x)&&Number.isInteger(op.region.y))
+      }
+      if('feather' in op){check(!!op.region);number(op.feather,0,100)}
       if('refine' in op)strokes(op.refine,'refine')
      }else if(op.mode==='bend'){
       if('flex' in op)check(typeof op.flex==='boolean');

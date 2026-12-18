@@ -88,6 +88,7 @@ const Weave=(()=>{
   const n=b-a+1,count=n*2;
   const X=new Float64Array(count),Y=new Float64Array(count);
   const Z=new Float32Array(count),D=new Float32Array(count);
+  const stencil=f.stencil,prior=stencil&&new Float32Array(count);
   function tri(A,B,C){
    const ax=X[A],ay=Y[A],bx=X[B],by=Y[B],cx=X[C],cy=Y[C];
    const i0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),i1=Math.min(w-1,Math.floor(Math.max(ax,bx,cx)));
@@ -107,7 +108,15 @@ const Weave=(()=>{
      const tx=x0+i*hx-kx*dz,ty=y0+j*hy-ky*dz;
      if(tx<0||ty<0||tx>=width||ty>=height||mask[(ty|0)*width+(tx|0)]<96)continue;
      depth[k]=z+dz;
-     bend[k]=D[A]*(1-u-v)+D[B]*u+D[C]*v
+     // Adjacent triangles share vertices, whereas a one-pixel hair or a
+     // hole is independent in the printed texture. Limit depth reversal
+     // to the original selection on both the front and reverse views.
+     let attribute=D;
+     if(stencil){
+      attribute=prior;
+      for(const test of stencil.test)if(test(tx,ty)){attribute=D;break}
+     }
+     bend[k]=attribute[A]*(1-u-v)+attribute[B]*u+attribute[C]*v
     }
    }
   }
@@ -117,7 +126,8 @@ const Weave=(()=>{
    for(let i=a,v=j*cols+a,k=row;i<=b;i++,v++,k++){
     const height=back?-f.top[v]-compression*(f.press?.[v]||0):f.top[v];
     X[k]=(i*dx+kx*height-x0)/hx;Y[k]=(j*dy+ky*height-y0)/hy;
-    Z[k]=height;D[k]=(back?-1:1)*crossing(f,v)
+    Z[k]=height;D[k]=(back?-1:1)*crossing(f,v);
+    if(stencil)prior[k]=(back?-1:1)*crossing(stencil.base,v)
    }
    if(j===p)continue;
    for(let i=0;i<n-1;i++){
@@ -132,7 +142,9 @@ const Weave=(()=>{
   // Scale the raster along the foreshortened axes. The cap bounds scratch
   // space even near an edge-on view or a large set of distant curls.
   const sx=Math.hypot(1,kx),sy=Math.hypot(1,ky/sx);
-  const step=Math.max(.8,Math.sqrt((r-l)*(b-t)/(sx*sy*520000)));
+  // A flat area mask already has one coverage sample per print pixel.
+  const precise=kx===0&&ky===0&&(r-l)*(b-t)<=1200000&&sheets.some(s=>s.f?.stencil);
+  const step=precise?1:Math.max(.8,Math.sqrt((r-l)*(b-t)/(sx*sy*520000)));
   const hx=step*sx,hy=step*sy,left=l-hx,top=t-hy;
   const w=Math.ceil((r-l)/hx)+2,h=Math.ceil((b-t)/hy)+2;
   const grid={hx,hy,w,h,left,top,kx,ky,back};

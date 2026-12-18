@@ -66,7 +66,7 @@ const PaperMesh=(()=>{
       brightness=(.93+.09*segment.w*mix(lamp.x,lamp.y,segment.z))*(1.-.19*lower);
       #ifdef LOCAL_GPU
       if(direct){
-        float incidence=clamp(eye.x*5.,0.,1.);
+        float incidence=clamp(eye.x*eye.z*5.,0.,1.);
         brightness=(.93+.09*incidence*segment.w*mix(lamp.x,lamp.y,segment.z))
                    *(.905+.095*incidence*(1.-2.*lower));
       }
@@ -88,7 +88,7 @@ const PaperMesh=(()=>{
                          : clamp(.93*key+.22*shine,-.55,.55);
       #ifdef LOCAL_GPU
       if(direct){
-        brightness*=clamp(eye.x*5.,0.,1.);
+        brightness*=clamp(eye.x*eye.z*5.,0.,1.);
         if(underside){
           float bulk=thickness*(1.-(instant?.999:.99)*clamp(material.y,0.,1.));
           z-=bulk;brightness*=-.74;
@@ -344,7 +344,7 @@ const PaperMesh=(()=>{
     if(surface.height<height)surface.height=height;
     const off=surface.height-height,mirror=dir<0;
     const co=Math.cos(yaw),si=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-    const side=Math.abs(yaw)>1.18;
+    const side=co*cp<Math.cos(1.18);
     const drop=.82*Math.max(0,1-1.2*Math.hypot(si/(co*cp),sp/cp));
     const bounds=items.reduce((b,q)=>Math.max(b,Math.abs(q.x)+q.tex.width+Math.abs(q.y)+q.tex.height+Math.abs(q.z)),512);
     gl.viewport(0,off,width,height);gl.scissor(0,off,width,height);

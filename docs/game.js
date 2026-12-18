@@ -272,7 +272,7 @@ function chooseTool(t){
  if(t==='free'&&editingBase()&&splitMode==='wire')splitMode='loop';
  if(t!=='move')Tweezers.reset();
  tool=t;
- if(t==='bend'||t==='cross')BendTool.enter();
+ if(t==='bend'||t==='cross')BendTool.enter();else AreaTool.leave();
  S.focusUntil=0;sound();render()
 }
 function renderTools(){
@@ -985,10 +985,10 @@ action('orbit',()=>{S.auto=!S.auto;S.orbit=false;S.orbitTime=Math.asin(clamp(S.y
 action('spread',()=>{stopOrbit();S.targetSpread=1-S.targetSpread;if(S.targetSpread&&Math.abs(S.yaw)<.56){S.yaw=-.8;S.pitch=-.18}render();sound()});
 action('compare',()=>{S.compare=!S.compare;clearHover();render()});
 action('undo',()=>{
- if(gesture||ShelfTrim.cancel()||Finder.shortcut('z',true))return;
+ if(gesture||AreaTool.travel(false)||ShelfTrim.cancel()||Finder.shortcut('z',true))return;
  if(tool==='free'&&corners.length){corners.pop();refreshPoints();return}
  travel(undo,redo)
-});action('redo',()=>travel(redo,undo));
+});action('redo',()=>{if(!AreaTool.travel(true))travel(redo,undo)});
 function zoomLabel(){
  byId('scale').title=S.zoom>1?'휠 누르고 드래그로 화면 이동 · 클릭하면 100%':'휠로 확대 · 휠 누르고 드래그로 화면 이동';
  byId('scale').textContent=Math.round(S.zoom*100)+'%';byId('minus').disabled=S.zoom<=1;byId('plus').disabled=S.zoom>=5}
@@ -1007,13 +1007,13 @@ function turnTo(g,e){
  if(!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return;
  const dx=e.clientX-g.x,dy=e.clientY-g.y;
  if(g.spinning){ViewRoll.set(g.roll+dx*Math.PI/300);return}
- Reverse.rotate(g,...S.spinDelta(dx,dy,true));S.request()
+ Reverse.rotate(g,dx,dy);S.request()
 }
 function finishTurn(e,rollback=false){
  const g=gesture;if(g?.type!=='rotate')return;
  if(e)turnTo(g,e);
  gesture=null;
- if(rollback){S.back=g.initialBack;S.yaw=g.a;S.pitch=g.b;S.roll=g.roll}
+ if(rollback){S.back=g.initialBack;S.yaw=g.a;S.pitch=g.b;S.roll=g.roll;if(g.initialPan)S.pan=g.initialPan.slice()}
  Reverse.end(g);renderContext();S.request()
 }
 function cancelAction(){
@@ -1202,7 +1202,7 @@ function beginGesture(e){
   return
  }
  if(tool==='restore'){RepairBrush.begin(gesture,x,y,l);return}
- if(tool==='bend'||tool==='cross'){BendTool.begin(gesture,x,y,l,e.shiftKey);return}
+ if(tool==='bend'||tool==='cross'){BendTool.begin(gesture,x,y,l,e.shiftKey,e.altKey);return}
  if(EdgePaint.active()){
   if(!EdgePaint.begin(gesture,x,y,l))gesture=null;
   return
@@ -1430,6 +1430,10 @@ canvas.addEventListener('wheel',e=>{
 document.addEventListener('keydown',e=>{
  if(modal.open||!S.ready||e.target.tagName==='SELECT')return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+ if(AreaTool.active()&&!gesture&&!S.orbit&&!S.compare&&!e.target.closest?.('input:not([type=range]),textarea,[contenteditable]')&&
+    !(k==='escape'&&main.matches('.panel,.rackOpen'))&&!(k==='enter'&&e.target.closest?.('button'))&&AreaTool.shortcut(k,mod,e.shiftKey)){
+  e.preventDefault();return
+ }
  if(k==='shift'&&!e.repeat&&tool==='free'){
   if(gesture?.type==='cut'){
    gesture.vertical=true;verticalSegment(gesture.start,S.stroke.at(-1)||gesture.start)
@@ -1504,6 +1508,7 @@ action('help',()=>{
   ['move','카드 중력','아래쪽 중력을 켜면 놓은 종이가 카드 면으로만 내려앉아요. 테이프 두께는 유지돼요. 끄면 조각을 움직여도 현재 높이가 고정돼요. 정밀하게 옮길 땐 핀셋을 쓰세요.'],
   ['move','밀착과 자동 받침','윗조각을 고르고 밀착을 누르세요. 잘린 가장자리 중 아랫조각과 겹치는 부분만 붙어요. 안쪽의 엠보싱과 굴곡은 그대로 남아요. 밀착 해제를 누르면 원래 모양으로 돌아가요.'],
   ['bend','구부리기 (B)','따라 휘기로 종이를 위아래로 끌면 연결된 부분도 함께 휘어요. 축으로 휘기는 고정할 곳에서 들어 올릴 끝까지 그으세요. 끝점을 위아래로 끌어 높이를, 점 이동으로 방향을 바꿔요.'],
+  ['cross','자유 영역','윗조각의 끝을 둘러 그리거나 조각 전체를 선택하세요. 추가와 빼기로 다듬은 다음 영역 끼우기를 누르세요.'],
   ['cross','끼워 맞춤 (X)','윗조각 안에서 아래 조각까지 끌면 잘린 부분이 날개처럼 복원돼 밑으로 들어가요. 뒤로와 앞으로로 경계를 다듬으세요.'],
   ['restore','복원','복원할 조각을 선택하고 남은 종이에서 잘린 쪽으로 칠하세요. 원본 보기를 켜면 그림을 맞추기 쉬워요.'],
   ['move','같은 층에 놓기','옮기기에서 다음도 같은 층을 켜고 파츠를 올리세요. 이미 올린 파츠는 층 배치에서 기준 조각을 고르세요. 같은 층은 간격을 함께 조절해요. 순서대로 쌓기를 고르면 다시 분리돼요.'],
