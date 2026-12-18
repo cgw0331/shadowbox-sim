@@ -39,7 +39,7 @@ function file(k,value){
  })
 }
 function sound(kind='click'){
- if(muted)return;
+ if(muted||!GameMusic.effects())return;
  try{
   audio=audio||new (window.AudioContext||window.webkitAudioContext)(); if(audio.state==='suspended')audio.resume();
   const t=audio.currentTime;
@@ -1531,12 +1531,8 @@ action('help',()=>{
  show('튜토리얼 선택','<p class="modalnote">단계별로 따라 해 보세요. 진행 중인 작업은 도안별로 저장돼요.</p><section id="lessons"></section><details class="toolNotes"><summary>도구별 사용법과 단축키</summary><div class="guide">'+info.map(([k,t,help])=>toolArt[k]+'<div><b>'+t+'</b>'+help+'</div>').join('')+'</div><p class="aside">우클릭 드래그로 회전하고 평면 버튼으로 돌아와요. 휠을 굴려 확대하고, 휠을 누른 채 드래그하면 화면이 움직여요. 스페이스를 누르고 드래그해도 돼요. Shift + 클릭은 파편이나 조각 삭제, Ctrl/⌘ Z는 실행 취소예요. 레이어 옆 ↺ 버튼으로 원본부터 시작할 수 있어요.</p></details><div class="dialogActions"><button class="secondary" id="helpSound"></button><button class="cta" id="ok">작업대로 돌아가기</button></div>');
  Tutorial.menu();Practice.menu();
  function soundLabel(){byId('helpSound').innerHTML=icon(muted?'mute':'sound')+(muted?'소리 켜기':'소리 끄기')}
- soundLabel();action('helpSound',()=>{byId('sound').click();soundLabel()});action('ok',hide)
+ soundLabel();action('helpSound',()=>{GameMusic.toggleMute();soundLabel()});action('ok',hide)
 });
-function soundState(){
- let el=byId('sound');el.innerHTML=icon(muted?'mute':'sound');el.title=muted?'소리 켜기':'소리 끄기';el.setAttribute('aria-label',el.title)
-}
-action('sound',()=>{muted=!muted;put('muted',muted);soundState();sound()});
 action('close',hide);
 modal.addEventListener('click',e=>{if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)hide()}});
 function download(c,title){
@@ -1598,7 +1594,7 @@ function shelf(){
 action('shelf',shelf);
 Reverse.bind();
 (async()=>{
- muted=get('muted',false);soundState();
+ muted=get('muted',false);GameMusic.init();
  for(let el of document.querySelectorAll('button[title]'))el.setAttribute('aria-label',el.title);
  English.start();StudioExtras.init();ScoreUI.init();
  const entry=new URLSearchParams(window.location.search).get('card');
