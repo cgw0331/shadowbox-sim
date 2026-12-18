@@ -7,13 +7,13 @@ description: Design and edit layered cards in ShadowBox Sim. Build a JSON recipe
 
 [한국어](SKILL.md) · **[English](SKILL.en.md)** · [Workshop guide](README.en.md)
 
-This guide covers ShadowBox Sim v1.9.11 and project format v1.
+This guide covers ShadowBox Sim v1.9.12 and project format v1.
 
 Identify the requested deliverables. Briefly describe the layout and piece count in the user's language.
 
 - **Start a new card** from the repository root with Python 3.9 or newer. The bundled `tools/make_project.py` uses the standard library to create an editable `.SB`.
 - **Edit an existing project or insert an actual tuck** in the [workshop](https://cgw0331.github.io/shadowbox-sim/) or in `ShadowBoxSim.html` after extracting the local ZIP. Rebuilding an existing project from a recipe loses assemblies, brushwork and tucks. Preserve the original file and active draft, save under a new name and keep the user's artwork and project files local.
-- **Practice the gesture** under **Tutorial → Tool practice → Freeform tuck**. Leaving practice restores the original project. Practice pieces are temporary.
+- **Practice the gesture** from **Tutorial** at the top right. Leaving practice restores the original project. Practice pieces are temporary.
 
 ## Start with a recipe
 
@@ -47,28 +47,28 @@ Use separate paths for each project. If a check fails, correct the indicated lay
 5. Choose `paste`, `tape`, `black` or `foam` for `bond`. Set `gap_mm` from 0 to 5 in 0.1 mm steps. Start with a 0.3–0.8 mm dark spacer, or paste and 0 mm for no gap. Apply physical links and fit the edges to the support in the workshop.
 6. Use `edge` for edge pressure (0–1) and `edge_ink` for edge color (`#rrggbb`). The `bends` array takes up to 128 points with a radius of 0.3–34 mm and a height of −5 to 5 mm. Build broad curves first. Pick `none`, `clear` or `pearl` for `resin`.
 
-The compiler rejects unknown keys. Keep `tuck`, `seam`, `ops`, `region`, `attached` and `conform` out of recipes. Save the workshop's final state as a new `.SB`.
+The compiler rejects unknown keys. Keep `tuck`, `spring`, `rubs`, `ops`, `region`, `attached` and `conform` out of recipes. Save the workshop's final state as a new `.SB`.
 
 ## Tuck a freeform tip in the workshop
 
 Click the design name at the top and choose **Open Project**. Use a fresh or backed-up workbench because opening a project may replace the workbench and shelf for that design.
 
 1. Select the **upper piece** in **Layers**. The receiving piece must be visible below it on the same card or in the same open shelf assembly. The background card and hidden pieces cannot receive a tuck.
-2. Choose **Interlock (X) → Freeform → Lasso**. With **Auto tuck** on by default, outline only the upper tip and release. In the example, use the hanging scarf tip near source pixel `(381, 938)`. The app first looks for the highest lower piece with real overlap inside the selection. If more than one piece could receive it, choose **Lower piece** before drawing.
-3. Where paper already overlaps, only the selected part slips behind. If the ends just touch, include the **outer cut edge** of the upper piece. When the original print continues past that edge, the app can bridge up to 12 source pixels horizontally or vertically and tuck a tab up to 5 pixels under the receiver. There is no need to trace the lower piece.
-4. To refine before applying, switch **Auto tuck** off. Use **Edit selection** to correct a saved tuck or **Select all** to start with the entire piece. Use **Add / Subtract** or hold Shift to add and Alt/Option to subtract. Click **Tuck selection** or press Enter. Esc cancels a draft. Under **Fine settings**, adjust **Fold width** and **Depth**, then check the back. **Release** removes that tuck and its added tab.
-5. If the tip stays in front, retain the draft, check order and visibility and set **Lower piece** to **Auto**. Redraw to include the cut edge. Inner holes, diagonal corner contact, transparent source pixels or a wide gap can prevent an automatic tab. Move the pieces closer. If **Restore cut paper in selection** is checked manually, trace a continuous shape from the upper piece onto the receiver. That mode uses the precise outline with automatic extension off.
+2. Choose **Interlock (X)** to start a freeform lasso. The workshop finds the receiving piece automatically. If several pieces could receive the tip, choose one from **Lower piece** before drawing.
+3. Outline the upper tip and release. For the scarf example, trace around the hanging end near source pixel `(381, 938)`. If the pieces just touch, include the **cut edge of the upper piece**. Where the original print continues past that edge, the workshop restores a short tab and slips it underneath.
+4. Check the front view. Only the part of the selection that **overlaps the receiving piece at the same print coordinates** should go behind it. The nearby paper bends in a gentle slope using a local approximation of its elasticity. The workshop saves the settled shape between edits so rotating the card keeps the tuck in place. If the wrong part goes behind, check the layer order and receiver. For a wide gap, move the pieces closer and try again.
+5. Choose **Edit selection** to change an existing tuck or **Select all** to start with the entire upper piece. Refine with **Add / Subtract** and choose **Tuck selection** or press Enter. Esc cancels the draft. **Release** removes that tuck and its restored tab.
 
-Open **Practice freeform tuck** in the Interlock settings. In step 1, follow the dashed line around the middle violet lock and check that both neighboring locks stay in front of the face. Click **Next step**, outline the teal tip through the seam and look for a small tab behind the orange paper. **Try example** runs either step for you. Click **My project** to return.
+After tucking, choose **Side view** and drag the yellow handle up or down. The tip can pass through the other piece while you hold it. Release it to see the paper spring back and stop against the receiving piece. This test leaves the saved fold and undo history unchanged. Choose **Front view** to continue.
 
-For a simple tab, choose **Quick tuck**, drag from inside the upper piece onto the lower piece and brush along the crossing with **Behind / In front** to refine it.
+### Soften the printed seam
 
-### Adjust a seam
+- For a crisp edge, leave the tuck as it is. To blend the colors, select the tuck on the front face and choose **Smudge**. Adjust brush size and strength. Start with a short stroke along the seam. The original artwork stays intact.
+- Press Ctrl+Z to undo the last stroke. **Reset smudging** removes the color edits for this tuck while keeping the fold. Save a new `.SB` and reopen it to check the fold and brushwork.
 
-1. Finish a **Quick tuck** or **Freeform** selection and select the upper piece. If it has several freeform tucks, choose the one to edit in the saved selection list. Leave either brush by clicking **Quick tuck** again.
-2. Leave **Blend seam** off for the original crisp step. This is the initial setting. To soften the fold, turn on **Blend seam** above the canvas and adjust **Blend width** on the right. Start at 24 px and choose a width from 1 to 100 px. Larger values make the slope gentler. A minimum mesh span protects the paper at very small widths. Printed lines, colors and the original embossing data stay intact.
-3. Hide guides with the eye icon and inspect the front and side views. Toggle **Blend seam** off to compare while keeping the tuck in place. Save a new `.SB` to preserve the individual seam settings.
-4. Only if the user wants to reuse the setting, choose **Fine settings → Use this seam by default**. It applies to new tucks in this browser. To reset, turn blending off and save that as the default. Practice ignores this preference and cannot change it.
+### Practice in two steps
+
+Open **Tutorial → Tool practice → Freeform tuck** at the top right. In step 1, tuck only the middle violet lock behind the face. Click **Next step**, trace the teal tip up to its cut edge and check that a small tab slips behind the orange paper. **Try example** runs either step for you. Click **My project** to return.
 
 Click the desktop tool palette header to **Hide tool names** or **Show tool names**. Hover over an icon to read its name. Keyboard shortcuts still work in compact mode.
 
