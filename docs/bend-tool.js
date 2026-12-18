@@ -129,7 +129,8 @@ const BendTool=(()=>{
     if(!cross()&&!moving)axis=mode==='axis';
     refine=mode==='under'||mode==='over'?mode:null
    }
-   keepStack();clearHover();renderProperties();renderContext();S.request();sound()
+   keepStack();clearHover();renderProperties();renderContext();S.request();sound();
+   if(Practice.active())Practice.sync()
   }
   action('bendLift',()=>set('lift'));action('bendMove',()=>set('move'));action('bendAxis',()=>set('axis'));
   action('crossArea',()=>set('area'));

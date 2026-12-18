@@ -8,6 +8,14 @@ const Practice=(()=>{
  const op=(id,mode)=>part(id)?.ops?.some(o=>o.mode===mode);
  const allPieces=()=>Assembly.all().filter(l=>l.id!=='base');
  const loop=[[277,155],[235,160],[211,177],[220,198],[233,215],[244,240],[246,266],[242,295],[228,330],[200,362],[199,379],[220,378],[254,368],[289,350],[318,328],[340,296],[352,262],[362,212],[359,187],[344,169],[320,159]];
+ // The guide clears the shared edge by four pixels for hand tracing.
+ // The lasso clips it to the upper paper's last row at y=281.
+ const seam=[[429,213],[394,220],[379,246],[379,286],[479,286],[479,246],[465,222]];
+ function tuckedSeam(){
+  const upper=part('night'),lower=part('dawn');
+  if(!upper||!lower||!upper.ops?.some(o=>o.mode==='tuck'&&o.region&&o.mask&&o.targetId===lower.id))return false;
+  return Depth.layout([lower,upper]).sprites?.[1]?.tuckTargetId===lower.id
+ }
  function tuckedStrand(){
   const hair=part('fringe'),face=part('cheeks');
   if(!hair||!face||!hair.ops?.some(o=>o.mode==='tuck'&&o.region&&o.targetId===face.id))return false;
@@ -32,10 +40,16 @@ const Practice=(()=>{
   '<circle cx="17" cy="16" r="4" fill="#ffa453"/></svg>';
  const exercises={
   strand:{
-   tool:'cross',art:strandIcon,label:'자유 영역 끼우기',brief:'가운데 앞머리 한 가닥만 뒤로 넣기',
-   task:'주황 점에서 시작해 점선을 따라 가운데 앞머리만 둘러 그리세요.',
-   result:'가운데 가닥만 뒤로 들어갔어요. 뒷면에서 모양을 확인해 보세요.',
-   cues:loop.map(([x,y])=>['fringe',x,y]),test:tuckedStrand
+   tool:'cross',step:1,art:strandIcon,label:'자유 영역 끼우기',brief:'두 단계로 연습해요. 겹친 앞머리와 끝만 맞닿은 종이를 끼워 보세요.',
+   task:'주황 점에서 시작해 점선을 따라 가운데 앞머리만 둘러 그리고 손을 떼세요.',
+   result:'가운데 가닥만 얼굴 뒤로 들어갔어요. 이번에는 맞닿은 끝을 끼워 볼까요?',
+   cues:loop.map(([x,y])=>['fringe',x,y]),test:tuckedStrand,next:'seam'
+  },
+  seam:{
+   tool:'cross',step:2,label:'자유 영역 끼우기',
+   task:'점선을 따라 청록색 끝과 경계선을 함께 둘러 그리세요. 주황색 조각은 자동으로 찾아요.',
+   result:'끝에 작은 날개가 생겨 주황색 뒤로 들어갔어요. 뒷면에서 확인해 보세요.',
+   cues:seam.map(([x,y])=>['night',x,y]),test:tuckedSeam
   },
   cross:{
    label:'빠른 끼우기',
@@ -127,7 +141,8 @@ const Practice=(()=>{
   }
  };
  const english={
-  strand:['Start at the orange dot and trace the dotted loop around the middle lock.','The middle lock is tucked. Flip to the back to see its shape.'],
+  strand:['Start at the orange dot. Trace around the middle lock and release.','Only the middle lock is behind the face. Next, try two edges that just touch.'],
+  seam:['Trace the teal tip including the seam. The orange sheet is picked automatically.','A small tab now slips behind the orange sheet. Flip to the back to see it.'],
   cross:['Drag from the teal sheet down onto the orange one, following the arrow.','Interlocked! Flip to the back to see the hidden tab.'],
   restore:['Brush from the paper beside the eye into the hole.','The eye is back. Undo to compare the two shapes.'],
   cut:['Click the scarf around the fox’s neck to cut it out.','Scarf cut! Click it on the shelf to zoom in.'],
@@ -149,9 +164,13 @@ const Practice=(()=>{
  }
  English.add({
   '도구별 미니 연습':'Tool practice','연습용 조각으로 해 보세요. 끝내면 내 작업으로 돌아와요.':'Try sample pieces. Exit to return to your project.',
-  '자유 영역 끼우기':'Freeform tuck','가운데 앞머리 한 가닥만 뒤로 넣기':'Tuck just the middle lock of hair',
+  '자유 영역 끼우기':'Freeform tuck','두 단계로 연습해요. 겹친 앞머리와 끝만 맞닿은 종이를 끼워 보세요.':'Two steps. Tuck a lock of hair, then join two edges that just touch.',
+  '예시로 끼우기':'Try example','다음 단계':'Next step','내 작업으로':'My project',
+  '점선 안쪽을 보면 종이 끝이 경계선을 조금 넘었어요.':'Inside the dotted outline, the paper tab extends just past the seam.',
+  '앞면으로 돌리면 점선을 다시 볼 수 있어요.':'Flip to the front to see the guide again.',
+  '다시 자유 영역을 선택하고 점선을 따라 그리세요.':'Choose Freeform again and follow the dotted line.',
+  '실행 취소한 뒤 가운데 앞머리만 점선을 따라 그려 보세요.':'Undo and trace only the middle lock along the dotted line.',
   '보랏빛 앞머리':'Violet bangs','얼굴':'Face','빠른 끼우기':'Quick tuck',
-  '추가와 빼기로 다듬고 영역 끼우기를 누르세요.':'Refine with Add and Subtract, then press Tuck selection.',
   '맞닿은 두 조각 끼우기':'Join two cut edges','오려 낸 눈 되살리기':'Restore a cutout eye',
   '도구 연습':'Tool practice','연습 다시 하기':'Restart practice','연습 끝내기':'Exit practice',
   '연습 계속하기':'Resume practice','다른 도구 연습':'Practice another tool','연습 조각은 저장되지 않아요.':'Practice pieces are not saved.',
@@ -162,19 +181,25 @@ const Practice=(()=>{
   '연습을 끝낸 뒤 그림을 불러오세요.':'Exit practice before importing an image.',
   '선택한 연습 도구로 돌아가세요.':'Return to the practice tool.'
  });
+ const canPractice=()=>active()||!corners.length&&!Finder.progress()&&!ShelfTrim.picking()&&!S.stroke.length;
+ function freeform(){
+  if(!canPractice()){toast('진행 중인 재단을 마치거나 취소한 뒤 연습을 시작하세요.');return}
+  return start(exercises.strand)
+ }
  function menu(){
   const list=byId('lessons'),box=document.createElement('section');
   box.id='practiceMenu';
-  const canStart=active()||!corners.length&&!Finder.progress()&&!ShelfTrim.picking()&&!S.stroke.length;
+  const canStart=canPractice();
   const intro=list.previousElementSibling;
   intro.textContent=canStart?active()?'연습 조각은 저장되지 않아요.':'연습용 조각으로 해 보세요. 끝내면 내 작업으로 돌아와요.':'진행 중인 재단을 마치거나 취소한 뒤 연습을 시작하세요.';
   if(active())byId('ok').textContent='연습 계속하기';
   box.innerHTML='<h3>'+(active()?'다른 도구 연습':'도구별 미니 연습')+'</h3><div></div>';
   for(const item of Object.values(exercises)){
+   if(item.step>1)continue;
    const b=document.createElement('button'),title=item.label||tools[item.tool];
    b.type='button';b.dataset.practice=item.id;b.disabled=!canStart;
    b.setAttribute('aria-label',title);
-   if(lesson===item)b.setAttribute('aria-current','true');
+   if(lesson===item||item.next&&lesson?.id===item.next)b.setAttribute('aria-current','true');
    b.innerHTML=(item.art||toolArt[item.tool])+'<span><b>'+title+'</b>'+(item.brief?'<small>'+item.brief+'</small>':'')+'</span>'+(item.brief?icon('play'):'');
    b.onclick=()=>start(item);box.lastChild.append(b)
   }
@@ -272,7 +297,7 @@ const Practice=(()=>{
    };
    design={w:art.width,h:art.height,start:[],cuts:[]};
    onShelf(pieceOf('cheeks','얼굴',cheeks,580),pieceOf('fringe','보랏빛 앞머리',fringe,0))
-  }else if(item.id==='cross'){
+  }else if(item.id==='cross'||item.id==='seam'){
    const rect=(id,name,x,y,w,h)=>({id,name,x,y,w,h,d:'M'+x+' '+y+'h'+w+'v'+h+'h-'+w+'Z'});
    const cuts=[rect('night','청록색 윗조각',36,48,480,234),rect('dawn','주황색 아랫조각',530,282,176,368)];
    design={w:art.width,h:art.height,start:[],cuts};
@@ -317,15 +342,25 @@ const Practice=(()=>{
   document.body.classList.add('practiceOn');
   document.querySelector('header .home').insertAdjacentHTML('beforeend','<b id="practiceName"></b>');
   byId('finish').insertAdjacentHTML('beforebegin','<button id="practiceReset" type="button" title="연습 다시 하기" aria-label="연습 다시 하기">'+icon('refresh')+'</button><button id="practiceExit" type="button">'+icon('x')+'연습 끝내기</button>');
-  byId('hint').insertAdjacentHTML('beforeend','<div id="practiceHint" role="status" aria-live="polite"><b></b><span></span></div>');
-  action('practiceReset',()=>start(lesson));action('practiceExit',exit);
+  byId('hint').insertAdjacentHTML('beforeend','<div id="practiceHint" role="status" aria-live="polite"><b></b><span></span><button id="practiceAct" type="button" hidden></button></div>');
+  action('practiceReset',()=>start(lesson));action('practiceExit',exit);action('practiceAct',advance);
   for(const k of ['dragover','drop','paste'])window.addEventListener(k,stopFile,true)
  }
- async function start(item){
+ function advance(){
+  if(gesture||loading||!lesson?.step)return;
+  if(complete)return lesson.next?start(exercises[lesson.next]):exit();
+  // Start the same exercise afresh if the user picked another layer,
+  // changed the paper, or left a draft. Trace through the real lasso so
+  // Undo, editing the region and checking the back work as usual.
+  if(undo.length||AreaTool.pending()||!AreaTool.active()||BendTool.target()?.id!==lesson.cues[0][0]||S.back||S.orbit||S.compare)return start(lesson,true);
+  example(lesson)
+ }
+ function example(item){AreaTool.trace(item.cues.map(([,x,y])=>[x,y]))}
+ async function start(item,demo=false){
   if(gesture||loading||!current)return;
   loading=true;
   try{
-   const art=item.id==='strand'?portrait():item.id==='cross'?strips():current.src===designs.fox.src?S.art:await imageLoad(designs.fox.src);
+   const art=item.id==='strand'?portrait():item.tool==='cross'?strips():current.src===designs.fox.src?S.art:await imageLoad(designs.fox.src);
    const {design,state}=sample(item,art);
    if(modal.open)hide();
    if(!original){original=remember();mount()}
@@ -337,12 +372,13 @@ const Practice=(()=>{
    ink='#fff2d7';opacity=1;force=.74;spot=true;glue=2;resin=1;
    S.load(art,current);updateSnap();
    byId('practiceName').innerHTML=(item.art||toolArt[item.tool])+'<span>'+(item.label||tools[item.tool])+'</span>';
-   if(item.tool==='cross')Interlock.reset(item.id!=='strand');
+   if(item.tool==='cross')Interlock.reset(!item.step);
    restore(state);
    if(item.tool==='cross'||item.id==='bend'){
     BendTool.enter();
-    if(item.id==='strand')AreaTool.enter();
-    render()
+    if(item.step)AreaTool.enter();
+    render();
+    if(demo&&item.step)example(item)
    }
    if(item.id==='side'){
     S.yaw=.22;S.pitch=-.9;S.request();
@@ -374,9 +410,19 @@ const Practice=(()=>{
   complete=!!lesson.test();
   const hint=byId('practiceHint');
   hint.classList.toggle('done',complete);
-  hint.querySelector('b').innerHTML=complete?icon('check')+'완료':lesson.label||tools[lesson.tool];
+  const button=byId('practiceAct');
+  button.hidden=!lesson.step;
+  if(lesson.step)button.textContent=complete?(lesson.next?'다음 단계':'내 작업으로'):'예시로 끼우기';
+  const title=lesson.step?lesson.step+' / 2':complete?'완료':lesson.label||tools[lesson.tool];
+  hint.querySelector('b').innerHTML=(complete?icon('check'):'')+title;
   let msg=complete?lesson.result:lesson.task;
-  if(!complete&&lesson.id==='strand'&&AreaTool.pending())msg='추가와 빼기로 다듬고 영역 끼우기를 누르세요.';
+  if(complete&&lesson.id==='seam'&&S.back)msg='점선 안쪽을 보면 종이 끝이 경계선을 조금 넘었어요.';
+  if(!complete&&lesson.step){
+   if(S.back)msg='앞면으로 돌리면 점선을 다시 볼 수 있어요.';
+   else if(!AreaTool.active())msg='다시 자유 영역을 선택하고 점선을 따라 그리세요.';
+   else if(AreaTool.pending())msg=AreaTool.hint();
+   else if(lesson.id==='strand'&&op('fringe','tuck'))msg='실행 취소한 뒤 가운데 앞머리만 점선을 따라 그려 보세요.'
+  }
   if(!complete&&lesson.id==='free'&&ShelfTrim.pending())msg='남길 부분을 고르고 재단 확정을 누르세요.';
   if(!complete&&lesson.tool!==tool&&!['frame','border'].includes(lesson.id))msg='선택한 연습 도구로 돌아가세요.';
   hint.querySelector('span').textContent=msg
@@ -384,8 +430,8 @@ const Practice=(()=>{
  // Project these marks through the current camera, even at a tilt. They are
  // never drawn on the paper texture, on the back, or into export images.
  function overlay(c){
-  const hair=lesson?.id==='strand';
-  if(!lesson?.cues||complete||(hair?AreaTool.pending():gesture)||tool!==lesson.tool||S.back||S.orbit||S.compare||S.stroke.length||ShelfTrim.picking())return;
+  const guide=lesson?.step;
+  if(!lesson?.cues||complete||(guide?!AreaTool.active():gesture)||tool!==lesson.tool||S.back||S.orbit||S.compare||S.stroke.length||ShelfTrim.picking())return;
   const points=[];
   for(const [id,x,y] of lesson.cues){
    const p=S.ports.get(id),m=S.viewSprites.get(id);if(!p||!m)return;
@@ -395,10 +441,11 @@ const Practice=(()=>{
   const [[x,y],end]=points;
   c.translate(x,y);c.lineCap='round';c.lineJoin='round';
   c.shadowColor='#153a38b0';c.shadowBlur=3*S.dpr;
-  if(hair){
+  if(guide){
    c.beginPath();
    for(const [u,v] of points)c.lineTo(u-x,v-y);
    c.closePath();
+   if(!gesture&&!AreaTool.pending()){c.fillStyle='#ffe78933';c.fill()}
    c.strokeStyle='#36243f70';c.lineWidth=3.5;c.stroke();
    c.strokeStyle='#fff9df';c.lineWidth=2.2;c.setLineDash([4,5]);c.stroke();c.setLineDash([])
   }else if(end){
@@ -413,5 +460,5 @@ const Practice=(()=>{
   c.strokeStyle='#fffee9';c.lineWidth=2.5;c.stroke();
   c.beginPath();c.arc(0,0,2.5,0,TAU);c.fillStyle='#fff';c.fill();c.restore()
  }
- return {active,menu,sync,overlay}
+ return {active,menu,sync,overlay,freeform}
 })();

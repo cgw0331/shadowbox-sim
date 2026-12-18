@@ -132,15 +132,20 @@ html:lang(en) #desk.reverse.bending.crossing #inspector .panelhead h2:after{cont
 html:lang(en) #desk.crossing :is(.stencilModes,.stencilActions) button{font-size:12px;gap:2px}
 html:lang(en) #desk.crossing .stencilModes svg{display:none}
 @media(max-width:1280px){
- #desk.crossing #context .choice :is(#crossArea,#areaAll,#areaApply,#crossPlace) svg{display:none}
- #desk.crossing #context .choice :is(#crossArea,#areaAll,#areaApply,#crossPlace){padding-inline:6px}
+ #desk.crossing #context .choice :is(#crossArea,#areaAll,#areaAuto,#areaApply,#crossPlace) svg{display:none}
+ #desk.crossing #context .choice :is(#crossArea,#areaAll,#areaAuto,#areaApply,#crossPlace){padding-inline:6px}
 }
 @media(max-width:650px){
- #desk.crossing #context .choice :is(#crossArea,#areaAll,#areaApply,#crossPlace){padding-inline:3px;font-size:11px}
+ #desk.crossing #context .choice :is(#crossArea,#areaAll,#areaAuto,#areaApply,#crossPlace){padding-inline:3px;font-size:11px}
  #desk.crossing #context .choice #bendSide{margin-left:0}
  #desk.crossing #context .choice :is(#bendShow,#bendSide,#tune){padding-inline:2px;min-width:22px}
- html:lang(en) #desk.crossing #context .choice :is(#crossArea,#areaAll,#areaApply,#crossPlace){font-size:10px}
+ html:lang(en) #desk.crossing #context .choice :is(#crossArea,#areaAll,#areaAuto,#areaApply,#crossPlace){font-size:10px}
 }
 @media(max-width:375px){
  #desk.crossing #context .choice:has(#areaAll) #bendSide{display:none}
 }
+
+#desk.crossing #areaPractice{display:block;background:transparent;color:#286a56;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:6px 0;font-size:12px}
+#desk.crossing #areaPractice:hover{color:#134633}
+#desk.crossing #context #areaAuto[aria-pressed=true]{background:#ffe2a2;color:#543a17}
+#desk.crossing #context #areaAuto[aria-pressed=false]{opacity:.8}

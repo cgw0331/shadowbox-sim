@@ -167,8 +167,8 @@ const Interlock=(()=>{
  }
  const opacityAt=(m,x,y)=>x>=0&&x<m.w&&y>=0&&y<m.h?m.a[x+y*m.w]:0;
  const opaque=(m,x,y)=>opacityAt(m,x,y)>=96;
- // Score the actual overlap, not the bounding box. A void in the top
- // receiver or between strands must not steal the joint below it.
+ // Receivers are ordered from nearest layer to deepest. Even a narrow
+ // contact on the first sheet takes priority over a large backing sheet.
  function areaTarget(l,mask,list,restore=false){
   const a=selection(mask);if(!a||!list?.length)return null;
   const {x,y,w,h}=mask,m=S.sprite(l),old=Pieces.mapFor(m.tex);
@@ -176,20 +176,110 @@ const Interlock=(()=>{
   for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
    if(a[k]<96||(!opaque(old,x+i,y+j)&&!reach?.dist?.[k]))a[k]=0
   }
-  let best=null,high=0;
   for(const p of list){
-   if(!p||p.id==='base'||p.id===l.id)continue;
+   if(!p||p.hidden||p.id==='base'||p.id===l.id)continue;
    const n=S.sprite(p),b=Pieces.mapFor(n.tex);
    const ox=x+Math.floor(m.x+l.x-n.x-p.x+.5),oy=y+Math.floor(m.y+l.y-n.y-p.y+.5);
    const x0=Math.max(0,-ox),x1=Math.min(w,b.w-ox),y0=Math.max(0,-oy),y1=Math.min(h,b.h-oy);
-   let score=0;
    for(let j=y0;j<y1;j++){
     const start=j*w,offset=(j+oy)*b.w+ox;
-    for(let i=x0;i<x1;i++)if(b.a[offset+i]>=96)score+=a[start+i]
+    for(let i=x0;i<x1;i++)if(a[start+i]&&b.a[offset+i]>=96)return p
    }
-   if(score>high){high=score;best=p}
   }
-  return best
+  return null
+ }
+ // Only the outer cut can sprout a tab. A window in the sheet must stay
+ // open, even if there is a receiver visible directly through it.
+ function exterior({w,h,a}){
+  const open=new Uint8Array(w*h),queue=new Int32Array(w*h);
+  let end=0;
+  function visit(k){
+   if(!open[k]&&a[k]<96){open[k]=1;queue[end++]=k}
+  }
+  for(let i=0;i<w;i++){visit(i);visit((h-1)*w+i)}
+  for(let i=0;i<w*h;i+=w){visit(i);visit(i+w-1)}
+  for(let i=0;i<end;i++){
+   const k=queue[i];
+   if(k%w)visit(k-1);
+   if(k%w!==w-1)visit(k+1);
+   if(k>=w)visit(k-w);
+   if(k+w<w*h)visit(k+w)
+  }
+  return (x,y)=>x<0||y<0||x>=w||y>=h||open[y*w+x]
+ }
+ function planArea(l,mask,list,restore=false,receiverId=''){
+  if(!l||l.id==='base'||!list?.length)return null;
+  const choices=list.filter(p=>p&&!p.hidden&&p.id!==l.id&&p.id!=='base'&&(!receiverId||p.id===receiverId));
+  if(!choices.length)return null;
+  const lower=areaTarget(l,mask,choices,restore);
+  if(lower)return {lower,mask,restore,extended:false};
+  // Hand-restored outlines (including edits to a saved tab) are exact.
+  if(restore)return null;
+  const a=selection(mask),src=RestorePaper.stock(l);
+  if(!a||!src)return null;
+  const m=S.sprite(l),old=Pieces.mapFor(m.tex),ink=Pieces.mapFor(src.tex);
+  const ox=Math.round(m.x-src.x),oy=Math.round(m.y-src.y);
+  const {x,y,w,h}=mask,gap=12,bite=5,pad=gap+bite;
+  const sheets=choices.filter(p=>{
+   const n=S.sprite(p),u=n.x+p.x-m.x-l.x-x,v=n.y+p.y-m.y-l.y-y;
+   return u<w+pad&&v<h+pad&&u+n.tex.width>-pad&&v+n.tex.height>-pad
+  });
+  if(!sheets.length)return null;
+  const hits=sheets.map(p=>receiver(l,p,96)),outside=exterior(old);
+  const directions=[[0,1],[0,-1],[1,0],[-1,0]];
+  let best=hits.length,nearest=gap+2;
+  const stride=w+2*pad,alpha=new Uint8Array(stride*(h+2*pad));
+  let left=stride,right=-1,top=h+2*pad,bottom=-1;
+  function mark(i,j,value){
+   i+=pad;j+=pad;alpha[i+j*stride]=value;
+   left=Math.min(left,i);right=Math.max(right,i);top=Math.min(top,j);bottom=Math.max(bottom,j)
+  }
+  // Cast short rays only from selected edge pixels. Choose the smallest
+  // gap first, then rebuild a thin lip along that seam, stopping at holes
+  // and the receiver's far edge. All samples are in upper-local pixels.
+  function scan(draw){
+   for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
+    if(!a[k])continue;
+    const u=x+i,v=y+j;
+    const prior=opacityAt(old,u,v);
+    if(draw&&prior)mark(i,j,a[k]);
+    if(a[k]<96||prior<96)continue;
+    // Whole-sheet selections can cover several million interior pixels.
+    const at=u+v*old.w;
+    if(u>0&&v>0&&u+1<old.w&&v+1<old.h&&old.a[at-1]>=96&&old.a[at+1]>=96&&
+       old.a[at-old.w]>=96&&old.a[at+old.w]>=96)continue;
+    for(const [dx,dy] of directions){
+     if(!outside(u+dx,v+dy))continue;
+     for(let d=1,contact=0;d<=pad;d++){
+      const p=u+d*dx,q=v+d*dy;
+      if(!outside(p,q)||!opaque(ink,p+ox,q+oy))break;
+      if(!draw){
+       if(d>gap+1||d>nearest)break;
+       const id=hits.findIndex(has=>has(p+.5,q+.5));
+       if(id<0)continue;
+       if(d<nearest||id<best){best=id;nearest=d}
+       break
+      }
+      if(!contact&&d>Math.min(gap+1,nearest+2))break;
+      if(!hits[best](p+.5,q+.5)){if(contact)break;continue}
+      if(!contact){
+       contact=d;
+       for(let t=1;t<d;t++)mark(i+t*dx,j+t*dy,255)
+      }
+      mark(i+d*dx,j+d*dy,255);
+      if(d-contact+1>=bite)break
+     }
+    }
+   }
+  }
+  scan(false);
+  if(best===hits.length)return null;
+  scan(true);
+  const rw=right-left+1,rh=bottom-top+1,rx=x+left-pad,ry=y+top-pad;
+  if(Math.max(old.w,rx+rw)-Math.min(0,rx)>2048||Math.max(old.h,ry+rh)-Math.min(0,ry)>2048)return null;
+  const out=new Uint8Array(rw*rh);
+  for(let j=0;j<rh;j++)out.set(alpha.subarray((j+top)*stride+left,(j+top)*stride+right+1),j*rw);
+  return {lower:sheets[best],mask:{x:rx,y:ry,w:rw,h:rh,data:Recut.encode(out)},restore:true,extended:true}
  }
  function area(l,op,mask,lower,options={}){
   const a=selection(mask);
@@ -310,7 +400,7 @@ const Interlock=(()=>{
   const dx=x-root.x,dy=y-root.y;
   for(const item of group)Assembly.translate(item,item.x+dx,item.y+dy)
  }
- return {control,bind,auto,reset,aim,place,remove,move,alignAll,area,areaTarget}
+ return {control,bind,auto,reset,aim,place,remove,move,alignAll,area,areaTarget,planArea}
 })();
 English.add({
  '끼움 날개 자동 복원':'Restore missing tabs',
